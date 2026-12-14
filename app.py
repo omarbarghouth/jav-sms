@@ -453,6 +453,92 @@ def seed():
     app.logger.info('✅ Database ready.')
 
 
+# ─── CLEAN DEMO DATA CLI COMMAND ──────────────────────────────────────────────
+@app.cli.command('clean-demo-data')
+def clean_demo_data_cmd():
+    """Remove all sample/demo records. Preserves users, departments, roles."""
+    from sqlalchemy import text as _t
+
+    PRESERVE = {'users', 'departments', 'safety_roles', 'doc_categories'}
+
+    # Deletion order: children before parents (FK safety)
+    TABLES = [
+        'audit_verification_items','audit_checklists','audit_findings',
+        'audit_actions','audit_schedules','audits','audit_plans',
+        'checklist_template_items','checklist_templates',
+        'ra_checklist_items','ra_controls','ra_mitigations',
+        'ra_review_cycles','ra_reviews','ra_rows',
+        'risk_actions','risk_occurrences','risk_acceptances',
+        'controls','risks','hazards','risk_assessments',
+        'report_feedback','confidential_access_logs','confidential_reports',
+        'voluntary_reports','asr_reports','hazard_reports',
+        'investigation_events','investigation_timelines','findings','investigations',
+        'action_history','actions',
+        'moc_hazards','moc_milestones','moc_stakeholders','moc_updates','moc',
+        'spi_escalations','spi_data','spi_indicators','leading_indicator_configs',
+        'survey_responses','safety_surveys','safety_promo_reads','safety_promo_acks',
+        'safety_campaigns','safety_newsletters','safety_bulletins',
+        'lessons_learned','trainings',
+        'doc_read_records','doc_acknowledgements','doc_distributions',
+        'doc_versions','document_links','distribution_lists',
+        'controlled_docs','sms_documents',
+        'srb_decisions','srb_attendees','srb_agenda_items','srb_meetings',
+        'just_culture_policies','safety_policies','compliance_obligations',
+        'regulatory_notifications','safety_recommendations','governance_audit_log',
+        'employee_notification_log','employees','safety_personnel',
+        'accountable_executives','erp_drills','erp_activations','erp',
+        'sod_violation_blocks','api_tokens','device_tokens','email_logs',
+        'demo_leads',
+    ]
+
+    print('\n── AviaS Demo Data Cleanup ──────────────────────────')
+    total = 0
+    plan  = []
+    with db.engine.connect() as conn:
+        for t in TABLES:
+            if t in PRESERVE:
+                continue
+            try:
+                n = conn.execute(_t(f'SELECT COUNT(*) FROM "{t}"')).scalar() or 0
+                if n:
+                    plan.append((t, n))
+                    total += n
+            except Exception:
+                pass
+
+    if not plan:
+        print('✅  Database already clean — no demo data found.')
+        return
+
+    print(f'\n  Tables with data ({len(plan)}):')
+    for t, n in plan:
+        print(f'    {t:<40} {n:>6} row(s)')
+    print(f'\n  Total records to remove: {total:,}')
+    print('  Preserved: users, departments, safety_roles, doc_categories\n')
+
+    confirm = input('  Type YES to delete, anything else to abort: ').strip()
+    if confirm != 'YES':
+        print('  Aborted — no data deleted.')
+        return
+
+    deleted = 0
+    with db.engine.begin() as conn:
+        seen = set()
+        for t in TABLES:
+            if t in PRESERVE or t in seen:
+                continue
+            seen.add(t)
+            try:
+                r = conn.execute(_t(f'DELETE FROM "{t}"'))
+                if r.rowcount:
+                    print(f'  🗑  {t:<40} {r.rowcount} deleted')
+                    deleted += r.rowcount
+            except Exception as e:
+                print(f'  ⚠  {t}: {e}')
+
+    print(f'\n✅  Done. {deleted:,} records removed. Database is clean.\n')
+
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  PUBLIC REPORTING PORTAL  — no login required
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -14533,7 +14619,7 @@ def ra_wizard_step(hid, step):
             # Update RA summary
             worst_i, _ = compute_ra_summary(ra)
             if worst_i:
-                ra.risk_level_prior = get_tolerance(worst_i)
+                ra.risk_level_prior = worst_i  # already a tolerance string
             db.session.commit()
 
         elif step == 4:
@@ -14595,7 +14681,7 @@ def ra_wizard_step(hid, step):
             # Finalise assessment
             _, worst_r = compute_ra_summary(ra)
             if worst_r:
-                ra.risk_level_after = get_tolerance(worst_r)
+                ra.risk_level_after = worst_r  # already a tolerance string
             ra.status = 'Under Review'
             # Update hazard status
             if ra.hazard_id:
