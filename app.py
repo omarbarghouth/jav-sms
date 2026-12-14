@@ -865,6 +865,84 @@ def book_demo():
     return resp
 
 
+# ─── ADMIN: DATABASE CLEANUP ──────────────────────────────────────────────────
+
+CLEANUP_TABLES = [
+    'audit_verification_items','audit_checklists','audit_findings',
+    'audit_actions','audit_schedules','audits','audit_plans',
+    'checklist_template_items','checklist_templates',
+    'ra_checklist_items','ra_controls','ra_mitigations',
+    'ra_review_cycles','ra_reviews','ra_rows',
+    'risk_actions','risk_occurrences','risk_acceptances',
+    'controls','risks','hazards','risk_assessments',
+    'report_feedback','confidential_access_logs','confidential_reports',
+    'voluntary_reports','asr_reports','hazard_reports',
+    'investigation_events','investigation_timelines','findings','investigations',
+    'action_history','actions',
+    'moc_hazards','moc_milestones','moc_stakeholders','moc_updates','moc',
+    'spi_escalations','spi_data','spi_indicators','leading_indicator_configs',
+    'survey_responses','safety_surveys','safety_promo_reads','safety_promo_acks',
+    'safety_campaigns','safety_newsletters','safety_bulletins',
+    'lessons_learned','trainings',
+    'doc_read_records','doc_acknowledgements','doc_distributions',
+    'doc_versions','document_links','distribution_lists',
+    'controlled_docs','sms_documents',
+    'srb_decisions','srb_attendees','srb_agenda_items','srb_meetings',
+    'just_culture_policies','safety_policies','compliance_obligations',
+    'regulatory_notifications','safety_recommendations','governance_audit_log',
+    'employee_notification_log','employees','safety_personnel',
+    'accountable_executives','erp_drills','erp_activations','erp',
+    'sod_violation_blocks','api_tokens','device_tokens','email_logs',
+    'demo_leads',
+]
+
+@app.route('/admin/cleanup-database', methods=['GET', 'POST'])
+@require_login
+def admin_cleanup_database():
+    if session.get('role') != 'admin':
+        flash('Admin access required.', 'error')
+        return redirect(url_for('dashboard'))
+
+    from sqlalchemy import text as _t
+
+    if request.method == 'POST':
+        confirmed = request.form.get('confirm') == 'YES'
+        if not confirmed:
+            flash('Type YES to confirm deletion.', 'error')
+            return redirect(url_for('admin_cleanup_database'))
+        deleted = 0
+        seen = set()
+        with db.engine.begin() as conn:
+            for t in CLEANUP_TABLES:
+                if t in seen:
+                    continue
+                seen.add(t)
+                try:
+                    r = conn.execute(_t(f'DELETE FROM "{t}"'))
+                    deleted += r.rowcount
+                except Exception:
+                    pass
+        flash(f'✅ Database cleaned — {deleted:,} demo records removed. Users and departments preserved.', 'success')
+        return redirect(url_for('dashboard'))
+
+    # GET — show audit
+    rows = []
+    total = 0
+    seen = set()
+    with db.engine.connect() as conn:
+        for t in CLEANUP_TABLES:
+            if t in seen:
+                continue
+            seen.add(t)
+            try:
+                n = conn.execute(_t(f'SELECT COUNT(*) FROM "{t}"')).scalar() or 0
+                rows.append({'table': t, 'count': n})
+                total += n
+            except Exception:
+                pass
+    return render_template('admin/cleanup_database.html', rows=rows, total=total)
+
+
 # ── Admin: Demo Requests list ──────────────────────────────────────────────────
 
 @app.route('/admin/demo-requests')
