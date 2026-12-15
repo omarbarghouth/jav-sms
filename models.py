@@ -1320,6 +1320,8 @@ class DocChangeRequest(db.Model):
     linked_version_id  = db.Column(db.Integer, db.ForeignKey('doc_versions.id'), nullable=True)
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at         = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    doc                = db.relationship('ControlledDoc', foreign_keys=[doc_id],
+                                         backref=db.backref('change_requests', lazy=True), lazy=True)
 
 
 class DocApprovalStep(db.Model):
@@ -1353,6 +1355,8 @@ class DocPeriodicReview(db.Model):
     comments        = db.Column(db.Text)
     next_review_date= db.Column(db.Date)
     created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+    doc             = db.relationship('ControlledDoc', backref=db.backref('periodic_reviews', lazy=True),
+                                      foreign_keys=[doc_id], lazy=True)
 
 
 class OperationalManual(db.Model):
@@ -1432,6 +1436,7 @@ class ExternalDocument(db.Model):
     __tablename__ = 'external_documents'
     id                   = db.Column(db.Integer, primary_key=True)
     name                 = db.Column(db.String(300), nullable=False)
+    doc_type             = db.Column(db.String(100))  # Regulation/ICAO Doc/Advisory Circular/etc.
     reference_number     = db.Column(db.String(100))
     issuing_authority    = db.Column(db.String(200))
     edition              = db.Column(db.String(50))
@@ -1443,9 +1448,10 @@ class ExternalDocument(db.Model):
     responsible_owner    = db.Column(db.String(150))
     source_url           = db.Column(db.String(800))
     applicability        = db.Column(db.Text)
+    notes                = db.Column(db.Text)
     update_required      = db.Column(db.Boolean, default=False)
     update_notes         = db.Column(db.Text)
-    status               = db.Column(db.String(30), default='Current')  # Current/Update Required/Superseded
+    status               = db.Column(db.String(30), default='Current')  # Current/Under Review/Superseded/Cancelled/Withdrawn
     created_by           = db.Column(db.String(100))
     created_at           = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at           = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

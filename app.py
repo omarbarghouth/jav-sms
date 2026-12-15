@@ -500,6 +500,11 @@ def _dms_migrate():
     if 'rejection_reason'  not in dv: _add('doc_versions','rejection_reason','TEXT')
     if 'initiated_by'      not in dv: _add('doc_versions','initiated_by','VARCHAR(150)')
 
+    # ── ExternalDocument additions ────────────────────────────────────────────
+    ed = _cols('external_documents')
+    if 'doc_type' not in ed: _add('external_documents','doc_type','VARCHAR(100)')
+    if 'notes'    not in ed: _add('external_documents','notes','TEXT')
+
     # ── Seed default DMS categories if none exist ──────────────────────────────
     try:
         from models import DocCategory
@@ -17762,11 +17767,23 @@ def dms_dashboard():
         if cnt > 0:
             cat_data.append({'name': cat.name, 'icon': cat.icon, 'count': cnt})
 
+    # DCR pending counts
+    dcr_submitted, dcr_review = 0, 0
+    om_count = 0
+    try:
+        from models import DocChangeRequest, OperationalManual
+        dcr_submitted = DocChangeRequest.query.filter_by(status='Submitted').count()
+        dcr_review    = DocChangeRequest.query.filter_by(status='Under Review').count()
+        om_count      = OperationalManual.query.count()
+    except Exception:
+        pass
+
     return render_template('dms/dashboard.html',
         total_docs=total_docs, active_docs=active_docs, archived_docs=archived_docs,
         ver_draft=ver_draft, ver_review=ver_review, ver_approved=ver_approved, ver_published=ver_published,
-        mandatory_stats=mandatory_stats, overdue_reviews=overdue_reviews,
+        mandatory_stats=mandatory_stats, overdue_reviews=len(overdue_reviews),
         upcoming_reviews=upcoming_reviews, recent_dcrs=recent_dcrs, cat_data=cat_data,
+        dcr_submitted=dcr_submitted, dcr_review=dcr_review, om_count=om_count,
     )
 
 
@@ -17901,12 +17918,22 @@ def dms_review_change_request(dcr_id):
 def dms_periodic_reviews():
     from models import DocPeriodicReview
     from datetime import date as _d
-    today = _d.today()
-    reviews = (DocPeriodicReview.query
-               .join(ControlledDoc, DocPeriodicReview.doc_id == ControlledDoc.id)
-               .order_by(DocPeriodicReview.review_due_date)
-               .all())
-    return render_template('dms/periodic_reviews.html', reviews=reviews, today=today)
+    today    = _d.today()
+    status_f = request.args.get('status','')
+    q = DocPeriodicReview.query
+    if status_f:
+        q = q.filter_by(status=status_f)
+    reviews = q.order_by(DocPeriodicReview.review_due_date).all()
+    # Auto-mark overdue
+    for rev in reviews:
+        if rev.status == 'Scheduled' and rev.review_due_date and rev.review_due_date < today:
+            rev.status = 'Overdue'
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    return render_template('dms/periodic_reviews.html', reviews=reviews,
+                           today=today, status_f=status_f)
 
 
 @app.route('/dms/<doc_id>/schedule-review', methods=['POST'])
@@ -17994,11 +18021,12 @@ def dms_operational_manuals():
     q       = OperationalManual.query
     if type_f:   q = q.filter_by(manual_type=type_f)
     if status_f: q = q.filter_by(status=status_f)
+    from datetime import date as _today
     manuals = q.order_by(OperationalManual.manual_ref).all()
     manual_types = ['OM-A','OM-B','OM-C','OM-D','ERM','DGM','SMS','QMS','FOM','GMM','TMM','CAM','SRM']
     return render_template('dms/operational_manuals.html',
                            manuals=manuals, manual_types=manual_types,
-                           type_f=type_f, status_f=status_f)
+                           type_f=type_f, status_f=status_f, today=_today.today())
 
 
 @app.route('/dms/operational-manuals/new', methods=['GET', 'POST'])
@@ -18038,10 +18066,28 @@ def dms_new_om():
         )
         db.session.add(om)
         db.session.commit()
+        # Handle file attachment
+        direct_url = request.form.get('direct_file_url','').strip()
+        if direct_url:
+            om.file_url  = direct_url
+            om.file_name = request.form.get('file_display_name','').strip() or direct_url.split('/')[-1][:200]
+            db.session.commit()
+        elif _dms_cloudinary_ready():
+            f = request.files.get('document_file')
+            if f and f.filename:
+                try:
+                    url, pub_id, _ = _dms_cloudinary_upload(f, f'om-{om.id}', om.issue_number or '01')
+                    om.file_url       = url
+                    om.file_name      = f.filename
+                    om.file_public_id = pub_id
+                    db.session.commit()
+                except Exception:
+                    pass
         flash(f'✓ Operational Manual {om.manual_ref} created.', 'success')
         return redirect(url_for('dms_om_detail', om_id=om.id))
     manual_types = ['OM-A','OM-B','OM-C','OM-D','ERM','DGM','SMS','QMS','FOM','GMM','TMM','CAM','SRM']
-    return render_template('dms/om_new.html', manual_types=manual_types)
+    return render_template('dms/om_new.html', manual_types=manual_types,
+                           cloudinary_ready=_dms_cloudinary_ready())
 
 
 @app.route('/dms/operational-manuals/<int:om_id>')
@@ -18050,7 +18096,8 @@ def dms_om_detail(om_id):
     from models import OperationalManual, OperationalManualRevision
     om = OperationalManual.query.get_or_404(om_id)
     revisions = OperationalManualRevision.query.filter_by(manual_id=om_id).order_by(OperationalManualRevision.id.desc()).all()
-    return render_template('dms/om_detail.html', om=om, revisions=revisions)
+    return render_template('dms/om_detail.html', om=om, revisions=revisions,
+                           cloudinary_ready=_dms_cloudinary_ready())
 
 
 @app.route('/dms/operational-manuals/<int:om_id>/edit', methods=['POST'])
@@ -18104,6 +18151,28 @@ def dms_om_add_revision(om_id):
         status='Current',
     )
     db.session.add(rev)
+    # Handle file for this revision
+    direct_url = request.form.get('direct_file_url','').strip()
+    if direct_url:
+        rev.file_url  = direct_url
+        rev.file_name = request.form.get('file_display_name','').strip() or direct_url.split('/')[-1][:200]
+        # Also update the OM's current file
+        om.file_url  = rev.file_url
+        om.file_name = rev.file_name
+    elif _dms_cloudinary_ready():
+        f = request.files.get('document_file')
+        if f and f.filename:
+            try:
+                rnum = request.form.get('revision_number','').strip() or 'rev'
+                url, pub_id, _ = _dms_cloudinary_upload(f, f'om-{om_id}', rnum)
+                rev.file_url       = url
+                rev.file_name      = f.filename
+                rev.file_public_id = pub_id
+                om.file_url        = url
+                om.file_name       = f.filename
+                om.file_public_id  = pub_id
+            except Exception:
+                pass
     # Update OM header fields
     if request.form.get('revision_number'):
         om.revision_number = request.form.get('revision_number','').strip()
@@ -18145,10 +18214,13 @@ def dms_om_advance(om_id):
 def dms_external_docs():
     from models import ExternalDocument
     status_f = request.args.get('status','')
+    type_f   = request.args.get('doc_type','')
     q        = ExternalDocument.query
     if status_f: q = q.filter_by(status=status_f)
-    ext_docs = q.order_by(ExternalDocument.name).all()
-    return render_template('dms/external_docs.html', ext_docs=ext_docs, status_f=status_f)
+    if type_f:   q = q.filter_by(doc_type=type_f)
+    docs = q.order_by(ExternalDocument.name).all()
+    return render_template('dms/external_docs.html', docs=docs,
+                           status_f=status_f, type_f=type_f)
 
 
 @app.route('/dms/external-docs/new', methods=['GET', 'POST'])
@@ -18161,6 +18233,7 @@ def dms_new_external_doc():
             return datetime.strptime(v,'%Y-%m-%d').date() if v else None
         ed = ExternalDocument(
             name=request.form.get('name','').strip(),
+            doc_type=request.form.get('doc_type','').strip(),
             reference_number=request.form.get('reference_number','').strip(),
             issuing_authority=request.form.get('issuing_authority','').strip(),
             edition=request.form.get('edition','').strip(),
@@ -18172,7 +18245,8 @@ def dms_new_external_doc():
             responsible_owner=request.form.get('responsible_owner','').strip(),
             source_url=request.form.get('source_url','').strip(),
             applicability=request.form.get('applicability','').strip(),
-            status='Current',
+            notes=request.form.get('notes','').strip(),
+            status=request.form.get('status','Current').strip(),
             created_by=session.get('username','system'),
         )
         db.session.add(ed)
@@ -18190,8 +18264,8 @@ def dms_edit_external_doc(ed_id):
     def _pd(k):
         v = request.form.get(k,'').strip()
         return datetime.strptime(v,'%Y-%m-%d').date() if v else None
-    for f in ['name','reference_number','issuing_authority','edition','revision',
-              'responsible_owner','source_url','applicability','status','update_notes']:
+    for f in ['name','doc_type','reference_number','issuing_authority','edition','revision',
+              'responsible_owner','source_url','applicability','notes','status','update_notes']:
         v = request.form.get(f,'').strip()
         if v: setattr(ed, f, v)
     for df in ['publication_date','effective_date','last_verified_date','next_verification_date']:
@@ -18219,10 +18293,22 @@ def dms_delete_external_doc(ed_id):
 @app.route('/dms/reports/master-register')
 @require_login
 def dms_master_register():
-    from datetime import date as _d
-    today  = _d.today()
-    docs   = ControlledDoc.query.order_by(ControlledDoc.doc_number).all()
-    return render_template('dms/master_register.html', docs=docs, today=today)
+    from datetime import datetime as _dt
+    now   = _dt.utcnow()
+    docs  = ControlledDoc.query.order_by(ControlledDoc.doc_number).all()
+    cats  = DocCategory.query.order_by(DocCategory.sort_order).all()
+    # Group docs by category name
+    cat_groups = {}
+    for cat in cats:
+        cat_docs = [d for d in docs if d.category_id == cat.id]
+        if cat_docs:
+            cat_groups[cat.name] = cat_docs
+    # Uncategorised
+    uncat = [d for d in docs if not d.category_id]
+    if uncat:
+        cat_groups['Uncategorised'] = uncat
+    return render_template('dms/master_register.html', docs=docs, cats=cats,
+                           cat_groups=cat_groups, now=now)
 
 
 # ─── Mobile API: DMS ─────────────────────────────────────────────────────────
