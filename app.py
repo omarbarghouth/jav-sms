@@ -18637,6 +18637,36 @@ def _doclib_regex_analyze(text, filename):
             result['doc_type'] = dt.capitalize()
             break
 
+    # Department detection
+    dept_patterns = [
+        (r'FLIGHT\s*OPERATIONS?', 'Flight Operations'),
+        (r'GROUND\s*OPERATIONS?', 'Ground Operations'),
+        (r'MAINTENANCE\s*(?:&|AND)?\s*ENGINEERING', 'Maintenance & Engineering'),
+        (r'CABIN\s*CREW', 'Cabin Crew'),
+        (r'SAFETY\s*(?:DEPARTMENT|DEPT)', 'Safety Department'),
+        (r'QUALITY\s*(?:DEPARTMENT|DEPT|ASSURANCE)', 'Quality Department'),
+        (r'HUMAN\s*RESOURCES?', 'Human Resources'),
+        (r'FINANCE\s*(?:DEPARTMENT|DEPT)?', 'Finance'),
+        (r'OPERATIONS?\s*DEPARTMENT', 'Operations'),
+        (r'TECHNICAL\s*(?:DEPARTMENT|DEPT)', 'Technical'),
+    ]
+    for pattern, dept_name in dept_patterns:
+        if re.search(pattern, combined):
+            result['department'] = dept_name
+            break
+
+    # Revision date — look for second date occurrence
+    date_matches = re.findall(r'\d{1,2}\s+' + months + r'\s+\d{4}', combined)
+    if len(date_matches) >= 2 and not result['revision_date']:
+        try:
+            from datetime import datetime as _dt2
+            result['revision_date'] = _dt2.strptime(date_matches[1], '%d %B %Y').strftime('%Y-%m-%d')
+        except Exception:
+            try:
+                result['revision_date'] = _dt2.strptime(date_matches[1], '%d %b %Y').strftime('%Y-%m-%d')
+            except Exception:
+                pass
+
     name_clean = re.sub(r'\.[A-Z]{2,5}$', '', filename.upper())
     name_clean = re.sub(r'[_\-]+', ' ', name_clean).strip().title()
     if len(name_clean) > 3:
