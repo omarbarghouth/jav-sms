@@ -300,7 +300,7 @@ function analyzeDocument() {
       }
     }
     fill('f_doc_title', data.doc_title);
-    fill('f_doc_number', data.doc_number);
+    fill('f_doc_number', data.doc_number || data.suggested_doc_number);
     fill('f_doc_type', data.doc_type);
     fill('f_manual_type', data.manual_type);
     fill('f_issue_number', data.issue_number);
