@@ -10462,9 +10462,23 @@ def delete_moc(mid):
 
 # ── Admin cleanup dashboard ───────────────────────────────────────────────────
 
-@app.route('/admin/cleanup')
+@app.route('/admin/cleanup', methods=['GET', 'POST'])
 @admin_required
 def admin_cleanup():
+    # ── POST: bulk delete all demo records ───────────────────────────────────
+    if request.method == 'POST' and request.form.get('confirm') == 'YES':
+        from sqlalchemy import text as _t
+        deleted = 0
+        with db.engine.begin() as conn:
+            for t in CLEANUP_TABLES:
+                try:
+                    r = conn.execute(_t(f'DELETE FROM "{t}"'))
+                    deleted += r.rowcount
+                except Exception:
+                    pass
+        flash(f'Database cleaned — {deleted:,} records removed. Users and departments preserved.', 'success')
+        return redirect(url_for('dashboard'))
+
     counts = {
         'hazard_reports':   HazardReport.query.count(),
         'hazards':          Hazard.query.count(),
