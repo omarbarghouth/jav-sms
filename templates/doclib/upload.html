@@ -55,8 +55,8 @@
                style="display:none" onchange="onFileSelected(this)">
 
         <button type="button" id="analyzeBtn" onclick="analyzeDocument()"
-                class="btn-primary" style="width:100%;margin-top:14px;display:none">
-          🤖 Analyze with AI
+                class="btn-outline" style="width:100%;margin-top:14px;display:none;font-size:12px">
+          🔄 Re-analyze
         </button>
 
         {# Direct URL option #}
@@ -215,6 +215,8 @@ function onFileSelected(input) {
     var n = selectedFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
     document.getElementById('f_doc_title').value = n;
   }
+  // Auto-trigger AI analysis immediately
+  analyzeDocument();
 }
 
 function handleDrop(e) {
