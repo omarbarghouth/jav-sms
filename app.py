@@ -19092,5 +19092,684 @@ def doclib_search():
     return render_template('doclib/search.html', files=files, q=q)
 
 
+# ═══════════════════════════════════════════════════════════════════
+# AI DOCUMENT & TEMPLATE GENERATOR
+# ═══════════════════════════════════════════════════════════════════
+
+def _gen_logo_path():
+    base = os.path.dirname(os.path.abspath(__file__))
+    for fname in ('avias-logo-transparent.png', 'avias-logo.jpg', 'logo.png', 'favicon.png'):
+        p = os.path.join(base, 'static', fname)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _gen_oxml_field(run_elem, field_code):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    b = OxmlElement('w:fldChar')
+    b.set(qn('w:fldCharType'), 'begin')
+    run_elem.append(b)
+    t = OxmlElement('w:instrText')
+    t.set(qn('xml:space'), 'preserve')
+    t.text = f' {field_code} '
+    run_elem.append(t)
+    e = OxmlElement('w:fldChar')
+    e.set(qn('w:fldCharType'), 'end')
+    run_elem.append(e)
+
+
+def _gen_set_cell_bg(cell, hex_color):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    shd = OxmlElement('w:shd')
+    shd.set(qn('w:val'), 'clear')
+    shd.set(qn('w:color'), 'auto')
+    shd.set(qn('w:fill'), hex_color)
+    tcPr.append(shd)
+
+
+def _gen_add_header(doc, meta):
+    from docx.shared import Pt, RGBColor, Inches
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    section = doc.sections[0]
+    hdr = section.header
+    p = hdr.paragraphs[0]
+    p.clear()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(2)
+    logo_path = _gen_logo_path()
+    if logo_path:
+        try:
+            rl = p.add_run()
+            rl.add_picture(logo_path, height=Inches(0.28))
+            p.add_run('  ')
+        except Exception:
+            pass
+    r1 = p.add_run('AviaS  —  AVIATION SAFETY MANAGEMENT SYSTEM')
+    r1.bold = True
+    r1.font.size = Pt(9)
+    r1.font.color.rgb = RGBColor(0x0F, 0x1C, 0x3F)
+    r1.add_break()
+    title = meta.get('title', '')
+    if title:
+        r2 = p.add_run(title.upper())
+        r2.bold = True
+        r2.font.size = Pt(11)
+        r2.font.color.rgb = RGBColor(0x0F, 0x1C, 0x3F)
+        r2.add_break()
+    info = '  |  '.join(filter(None, [
+        f"Doc No: {meta.get('doc_number','')}" if meta.get('doc_number') else None,
+        meta.get('department', '') or None,
+        f"Issue {meta.get('issue_number','')}  Rev {meta.get('revision_number','')}" if meta.get('issue_number') else None,
+        f"Rev Date: {meta.get('revision_date','')}" if meta.get('revision_date') else None,
+    ]))
+    r3 = p.add_run(info)
+    r3.font.size = Pt(8)
+    r3.font.color.rgb = RGBColor(0x5E, 0x6E, 0x8C)
+    pPr = p._p.get_or_add_pPr()
+    pBdr = OxmlElement('w:pBdr')
+    bdr = OxmlElement('w:bottom')
+    bdr.set(qn('w:val'), 'single')
+    bdr.set(qn('w:sz'), '6')
+    bdr.set(qn('w:space'), '1')
+    bdr.set(qn('w:color'), '0F1C3F')
+    pBdr.append(bdr)
+    pPr.append(pBdr)
+
+
+def _gen_add_footer(doc, meta):
+    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    section = doc.sections[0]
+    ftr = section.footer
+    p = ftr.paragraphs[0]
+    p.clear()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    doc_info = '  |  '.join(filter(None, [
+        meta.get('doc_number', '') or None,
+        f"Issue {meta.get('issue_number','')}" if meta.get('issue_number') else None,
+        f"Rev {meta.get('revision_number','')}" if meta.get('revision_number') else None,
+        meta.get('revision_date', '') or None,
+    ]))
+    r1 = p.add_run((doc_info + '     Page ') if doc_info else 'Page ')
+    r1.font.size = Pt(8)
+    r1.font.color.rgb = RGBColor(0x5E, 0x6E, 0x8C)
+    r_pg = p.add_run()
+    r_pg.font.size = Pt(8)
+    _gen_oxml_field(r_pg._r, 'PAGE')
+    r_of = p.add_run(' of ')
+    r_of.font.size = Pt(8)
+    r_np = p.add_run()
+    r_np.font.size = Pt(8)
+    _gen_oxml_field(r_np._r, 'NUMPAGES')
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    p2_elem = OxmlElement('w:p')
+    pPr2 = OxmlElement('w:pPr')
+    jc2 = OxmlElement('w:jc')
+    jc2.set(qn('w:val'), 'center')
+    pPr2.append(jc2)
+    p2_elem.append(pPr2)
+    r2 = OxmlElement('w:r')
+    rPr2 = OxmlElement('w:rPr')
+    sz2 = OxmlElement('w:sz')
+    sz2.set(qn('w:val'), '14')
+    rPr2.append(sz2)
+    clr2 = OxmlElement('w:color')
+    clr2.set(qn('w:val'), '94A3B8')
+    rPr2.append(clr2)
+    r2.append(rPr2)
+    t2 = OxmlElement('w:t')
+    t2.text = 'UNCONTROLLED WHEN PRINTED'
+    r2.append(t2)
+    p2_elem.append(r2)
+    p._p.addnext(p2_elem)
+
+
+def _ai_design_form(meta, description):
+    import re as _re_gen
+    api_key = os.environ.get('ANTHROPIC_API_KEY', '')
+    if not api_key:
+        return None
+    try:
+        import anthropic as _anth
+        client = _anth.Anthropic(api_key=api_key)
+        prompt = f"""Design a professional aviation form structure as JSON only.
+
+Form: {meta.get('title')} | Dept: {meta.get('department')} | No: {meta.get('doc_number')}
+Description: {description}
+
+Return ONLY valid JSON (no explanation or markdown):
+{{"sections":[{{"title":"section heading","type":"instruction|table|text_fields|checkbox_list|signature","content":"for instruction type","columns":["col1"],"rows":5,"fields":["Field Name"],"items":["checkbox item"]}}]}}
+
+Rules: type=instruction→content; type=table→columns+rows; type=text_fields→fields; type=checkbox_list→items; type=signature→fields(signer names).
+Always end with a signature section. Use professional aviation terminology. Do not invent regulatory references."""
+        msg = client.messages.create(model='claude-haiku-4-5', max_tokens=1500,
+            messages=[{'role': 'user', 'content': prompt}])
+        raw = msg.content[0].text.strip()
+        m = _re_gen.search(r'\{[\s\S]+\}', raw)
+        if m:
+            return json.loads(m.group())
+    except Exception as e:
+        app.logger.warning(f'AI form design: {e}')
+    return None
+
+
+def _ai_design_manual(meta):
+    import re as _re_gen2
+    api_key = os.environ.get('ANTHROPIC_API_KEY', '')
+    if not api_key:
+        return None
+    try:
+        import anthropic as _anth2
+        client = _anth2.Anthropic(api_key=api_key)
+        prompt = f"""Design a {meta.get('manual_type','Manual')} manual chapter structure as JSON only.
+
+Manual: {meta.get('title')} | Dept: {meta.get('department')}
+
+Return ONLY valid JSON:
+{{"chapters":[{{"number":"1","title":"Chapter Title","placeholder":"[TO BE COMPLETED BY RESPONSIBLE PERSONNEL]","sections":[{{"number":"1.1","title":"Section Title","placeholder":"[TO BE COMPLETED]"}}]}}]}}
+
+Rules: 6-10 chapters, appropriate for {meta.get('manual_type','this manual type')}. All placeholders must say [TO BE COMPLETED BY RESPONSIBLE PERSONNEL]. Never write actual procedures or regulatory text. Include: Introduction, Scope, Definitions, main content chapters, Appendices."""
+        msg = client.messages.create(model='claude-haiku-4-5', max_tokens=2000,
+            messages=[{'role': 'user', 'content': prompt}])
+        raw = msg.content[0].text.strip()
+        m = _re_gen2.search(r'\{[\s\S]+\}', raw)
+        if m:
+            return json.loads(m.group())
+    except Exception as e:
+        app.logger.warning(f'AI manual design: {e}')
+    return None
+
+
+def _gen_default_form_sections(meta, description):
+    return {'sections': [
+        {'type': 'instruction', 'title': 'Instructions',
+         'content': f'Complete all sections of this form accurately. {description}'.strip()},
+        {'type': 'text_fields', 'title': '1. Document Information',
+         'fields': ['Date', 'Reference Number', 'Location', 'Reported By', 'Position / Title', 'Department']},
+        {'type': 'table', 'title': '2. Main Content',
+         'columns': ['No.', 'Description', 'Details', 'Action Required', 'Remarks'], 'rows': 8},
+        {'type': 'text_fields', 'title': '3. Comments',
+         'fields': ['Comments / Additional Information', 'Corrective Actions Taken']},
+        {'type': 'signature', 'title': '4. Approval',
+         'fields': [meta.get('prepared_by') or 'Prepared By',
+                    meta.get('approved_by') or 'Approved By', 'Date']},
+    ]}
+
+
+def _gen_default_manual_chapters(meta):
+    mt = meta.get('manual_type', 'Manual')
+    return {'chapters': [
+        {'number': '1', 'title': 'Introduction', 'placeholder': '[TO BE COMPLETED BY RESPONSIBLE PERSONNEL]',
+         'sections': [{'number': '1.1', 'title': 'Purpose', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '1.2', 'title': 'Scope', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '1.3', 'title': 'Applicability', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': '2', 'title': 'References and Related Documents', 'placeholder': '[TO BE COMPLETED]',
+         'sections': [{'number': '2.1', 'title': 'Regulatory References', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '2.2', 'title': 'Internal References', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': '3', 'title': 'Definitions and Abbreviations', 'placeholder': '[TO BE COMPLETED]',
+         'sections': [{'number': '3.1', 'title': 'Definitions', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '3.2', 'title': 'Abbreviations', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': '4', 'title': 'Responsibilities', 'placeholder': '[TO BE COMPLETED]',
+         'sections': [{'number': '4.1', 'title': 'Accountable Manager', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '4.2', 'title': 'Nominated Personnel', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': '5', 'title': f'{mt} Content', 'placeholder': '[TO BE COMPLETED BY RESPONSIBLE PERSONNEL]',
+         'sections': [{'number': '5.1', 'title': 'Overview', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '5.2', 'title': 'Procedures', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '5.3', 'title': 'Controls and Monitoring', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': '6', 'title': 'Records and Reporting', 'placeholder': '[TO BE COMPLETED]',
+         'sections': [{'number': '6.1', 'title': 'Record Keeping', 'placeholder': '[TO BE COMPLETED]'},
+                      {'number': '6.2', 'title': 'Reporting Requirements', 'placeholder': '[TO BE COMPLETED]'}]},
+        {'number': 'A', 'title': 'Appendix A — Forms and Templates', 'placeholder': '[TO BE COMPLETED]',
+         'sections': []},
+    ]}
+
+
+def _gen_build_form_docx(meta, sections_data):
+    import io as _io_gen
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width = Inches(8.27)
+    sec.page_height = Inches(11.69)
+    sec.left_margin = Inches(1)
+    sec.right_margin = Inches(1)
+    sec.top_margin = Inches(1.5)
+    sec.bottom_margin = Inches(1.2)
+    sec.header_distance = Inches(0.3)
+    sec.footer_distance = Inches(0.3)
+
+    _gen_add_header(doc, meta)
+    _gen_add_footer(doc, meta)
+
+    # Title
+    p_t = doc.add_paragraph()
+    p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    rt = p_t.add_run(meta.get('title', '').upper())
+    rt.bold = True
+    rt.font.size = Pt(14)
+    rt.font.color.rgb = RGBColor(0x0F, 0x1C, 0x3F)
+    doc.add_paragraph()
+
+    for s in sections_data.get('sections', []):
+        stype = s.get('type', 'text_fields')
+        stitle = s.get('title', '')
+        if stitle:
+            ph = doc.add_paragraph()
+            rh = ph.add_run(stitle)
+            rh.bold = True
+            rh.font.size = Pt(11)
+            rh.font.color.rgb = RGBColor(0x0F, 0x1C, 0x3F)
+            ph.paragraph_format.space_before = Pt(10)
+            ph.paragraph_format.space_after = Pt(4)
+
+        if stype == 'instruction':
+            pi = doc.add_paragraph(s.get('content', ''))
+            pi.paragraph_format.left_indent = Inches(0.2)
+            for r in pi.runs:
+                r.italic = True
+                r.font.size = Pt(9)
+                r.font.color.rgb = RGBColor(0x5E, 0x6E, 0x8C)
+
+        elif stype == 'table':
+            cols = s.get('columns', ['Description', 'Details'])
+            nrows = s.get('rows', 6)
+            tbl = doc.add_table(rows=nrows + 1, cols=len(cols))
+            tbl.style = 'Table Grid'
+            tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+            for i, cn in enumerate(cols):
+                cell = tbl.rows[0].cells[i]
+                _gen_set_cell_bg(cell, '0F1C3F')
+                p = cell.paragraphs[0]
+                r = p.add_run(cn)
+                r.bold = True
+                r.font.size = Pt(9)
+                r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            for row in tbl.rows[1:]:
+                for cell in row.cells:
+                    cell.paragraphs[0].paragraph_format.space_after = Pt(14)
+            doc.add_paragraph()
+
+        elif stype == 'text_fields':
+            for fn in s.get('fields', []):
+                pf = doc.add_paragraph()
+                pf.add_run(f'{fn}:   ').bold = True
+                pf.runs[0].font.size = Pt(10)
+                pf.add_run('_' * 55).font.size = Pt(10)
+                pf.paragraph_format.space_after = Pt(8)
+
+        elif stype == 'checkbox_list':
+            for item in s.get('items', []):
+                pc = doc.add_paragraph()
+                pc.add_run('☐  ' + item).font.size = Pt(10)
+                pc.paragraph_format.space_after = Pt(4)
+                pc.paragraph_format.left_indent = Inches(0.3)
+
+        elif stype == 'signature':
+            sig_fields = s.get('fields', ['Prepared By', 'Approved By'])
+            st = doc.add_table(rows=3, cols=max(len(sig_fields), 1))
+            st.style = 'Table Grid'
+            for i, sf in enumerate(sig_fields):
+                _gen_set_cell_bg(st.cell(0, i), 'E9ECF3')
+                p0 = st.cell(0, i).paragraphs[0]
+                p0.add_run(str(sf)).bold = True
+                p0.runs[0].font.size = Pt(9)
+                st.cell(1, i).paragraphs[0].add_run('Name: ___________________________')
+                st.cell(2, i).paragraphs[0].add_run('Signature: __________________  Date: ________')
+                for j in range(3):
+                    st.cell(j, i).paragraphs[0].paragraph_format.space_after = Pt(8)
+                    st.cell(j, i).paragraphs[0].paragraph_format.space_before = Pt(6)
+            doc.add_paragraph()
+
+        doc.add_paragraph()
+
+    buf = _io_gen.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _gen_build_manual_docx(meta, chapters_data):
+    import io as _io_gen2
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    doc = Document()
+    sec = doc.sections[0]
+    sec.page_width = Inches(8.27)
+    sec.page_height = Inches(11.69)
+    sec.left_margin = Inches(1.2)
+    sec.right_margin = Inches(1)
+    sec.top_margin = Inches(1.5)
+    sec.bottom_margin = Inches(1.2)
+
+    _gen_add_header(doc, meta)
+    _gen_add_footer(doc, meta)
+
+    # Cover page
+    for _ in range(5):
+        doc.add_paragraph()
+    p_org = doc.add_paragraph()
+    p_org.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_org = p_org.add_run('AviaS Aviation Safety Management System')
+    r_org.font.size = Pt(13)
+    r_org.font.color.rgb = RGBColor(0x5E, 0x6E, 0x8C)
+    for _ in range(2):
+        doc.add_paragraph()
+    p_mt = doc.add_paragraph()
+    p_mt.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    mt_text = meta.get('manual_type', '') + ('  —  ' if meta.get('manual_type') else '') + meta.get('title', '').upper()
+    r_mt = p_mt.add_run(mt_text)
+    r_mt.bold = True
+    r_mt.font.size = Pt(20)
+    r_mt.font.color.rgb = RGBColor(0x0F, 0x1C, 0x3F)
+    doc.add_paragraph()
+    p_dept = doc.add_paragraph()
+    p_dept.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_dept = p_dept.add_run(meta.get('department', ''))
+    r_dept.font.size = Pt(13)
+    r_dept.font.color.rgb = RGBColor(0x5E, 0x6E, 0x8C)
+    for _ in range(3):
+        doc.add_paragraph()
+
+    cov = doc.add_table(rows=6, cols=2)
+    cov.style = 'Table Grid'
+    cov.alignment = WD_TABLE_ALIGNMENT.CENTER
+    cover_rows = [
+        ('Document Number', meta.get('doc_number', '')),
+        ('Issue Number', meta.get('issue_number', '')),
+        ('Revision Number', meta.get('revision_number', '')),
+        ('Issue Date', meta.get('issue_date', '')),
+        ('Revision Date', meta.get('revision_date', '')),
+        ('Effective Date', meta.get('effective_date', '')),
+    ]
+    for i, (k, v) in enumerate(cover_rows):
+        _gen_set_cell_bg(cov.cell(i, 0), '0F1C3F')
+        r0 = cov.cell(i, 0).paragraphs[0].add_run(k)
+        r0.bold = True
+        r0.font.size = Pt(10)
+        r0.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        cov.cell(i, 1).paragraphs[0].add_run(str(v or '')).font.size = Pt(10)
+    doc.add_page_break()
+
+    # Document Identification
+    doc.add_heading('Document Identification', 1)
+    id_tbl = doc.add_table(rows=8, cols=2)
+    id_tbl.style = 'Table Grid'
+    id_rows = [
+        ('Document Title', meta.get('title', '')),
+        ('Document Number', meta.get('doc_number', '')),
+        ('Manual Type', meta.get('manual_type', '')),
+        ('Department', meta.get('department', '')),
+        ('Document Owner', meta.get('doc_owner', '') or '[TO BE COMPLETED]'),
+        ('Prepared By', meta.get('prepared_by', '') or '[TO BE COMPLETED]'),
+        ('Reviewed By', meta.get('reviewed_by', '') or '[TO BE COMPLETED]'),
+        ('Approved By', meta.get('approved_by', '') or '[TO BE COMPLETED]'),
+    ]
+    for i, (k, v) in enumerate(id_rows):
+        _gen_set_cell_bg(id_tbl.cell(i, 0), 'E9ECF3')
+        id_tbl.cell(i, 0).paragraphs[0].add_run(k).bold = True
+        id_tbl.cell(i, 0).paragraphs[0].runs[0].font.size = Pt(10)
+        id_tbl.cell(i, 1).paragraphs[0].add_run(str(v)).font.size = Pt(10)
+    doc.add_page_break()
+
+    # Approval Page
+    doc.add_heading('Document Approval', 1)
+    app_tbl = doc.add_table(rows=4, cols=3)
+    app_tbl.style = 'Table Grid'
+    for i, label in enumerate(['Prepared By', 'Reviewed By', 'Approved By']):
+        _gen_set_cell_bg(app_tbl.cell(0, i), '0F1C3F')
+        p0 = app_tbl.cell(0, i).paragraphs[0]
+        r0 = p0.add_run(label)
+        r0.bold = True
+        r0.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        key = label.lower().replace(' ', '_')
+        app_tbl.cell(1, i).paragraphs[0].add_run('Name: ' + (meta.get(key, '') or '__________________________'))
+        app_tbl.cell(2, i).paragraphs[0].add_run('Title: __________________________')
+        app_tbl.cell(3, i).paragraphs[0].add_run('Signature: ________________  Date: __________')
+    doc.add_page_break()
+
+    # Revision History
+    doc.add_heading('Record of Revisions', 1)
+    rev_tbl = doc.add_table(rows=6, cols=5)
+    rev_tbl.style = 'Table Grid'
+    for i, h in enumerate(['Issue', 'Revision', 'Date', 'Description of Change', 'Approved By']):
+        _gen_set_cell_bg(rev_tbl.rows[0].cells[i], '0F1C3F')
+        p = rev_tbl.rows[0].cells[i].paragraphs[0]
+        r = p.add_run(h)
+        r.bold = True
+        r.font.size = Pt(9)
+        r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    rev_tbl.cell(1, 0).paragraphs[0].add_run(meta.get('issue_number', '01'))
+    rev_tbl.cell(1, 1).paragraphs[0].add_run(meta.get('revision_number', '00'))
+    rev_tbl.cell(1, 2).paragraphs[0].add_run(meta.get('revision_date', ''))
+    rev_tbl.cell(1, 3).paragraphs[0].add_run('Initial Issue')
+    rev_tbl.cell(1, 4).paragraphs[0].add_run(meta.get('approved_by', ''))
+    doc.add_page_break()
+
+    # Table of Contents
+    doc.add_heading('Table of Contents', 1)
+    toc_p = doc.add_paragraph()
+    toc_run = toc_p.add_run()
+    fc1 = OxmlElement('w:fldChar')
+    fc1.set(qn('w:fldCharType'), 'begin')
+    toc_run._r.append(fc1)
+    instr = OxmlElement('w:instrText')
+    instr.set(qn('xml:space'), 'preserve')
+    instr.text = 'TOC \\o "1-3" \\h \\z \\u'
+    toc_run._r.append(instr)
+    fc2 = OxmlElement('w:fldChar')
+    fc2.set(qn('w:fldCharType'), 'separate')
+    toc_run._r.append(fc2)
+    ph_p = doc.add_paragraph('[Right-click here and select "Update Field" to generate Table of Contents]')
+    ph_p.runs[0].italic = True
+    ph_p.runs[0].font.size = Pt(9)
+    ph_p.runs[0].font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
+    fc3 = OxmlElement('w:fldChar')
+    fc3.set(qn('w:fldCharType'), 'end')
+    toc_run._r.append(fc3)
+    doc.add_page_break()
+
+    # Chapters
+    for chap in chapters_data.get('chapters', []):
+        cn = chap.get('number', '')
+        ct = chap.get('title', '')
+        doc.add_heading(f'{cn}. {ct}', 1)
+        cp = chap.get('placeholder', '[TO BE COMPLETED BY RESPONSIBLE PERSONNEL]')
+        if cp:
+            pi = doc.add_paragraph(cp)
+            if pi.runs:
+                pi.runs[0].italic = True
+                pi.runs[0].font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
+        for sub in chap.get('sections', []):
+            doc.add_heading(f'{sub.get("number","")}  {sub.get("title","")}', 2)
+            sp = doc.add_paragraph(sub.get('placeholder', '[TO BE COMPLETED]'))
+            if sp.runs:
+                sp.runs[0].italic = True
+                sp.runs[0].font.color.rgb = RGBColor(0x94, 0xA3, 0xB8)
+            doc.add_paragraph()
+        doc.add_paragraph()
+
+    buf = _io_gen2.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+
+def _gen_cloudinary_upload(docx_bytes, filename):
+    if not _dms_cloudinary_ready():
+        return None, None
+    try:
+        import cloudinary.uploader
+        _dms_cloudinary_config()
+        result = cloudinary.uploader.upload(
+            docx_bytes,
+            public_id=f'avias/generated/{uuid.uuid4().hex[:10]}_{filename}',
+            resource_type='raw',
+        )
+        return result['secure_url'], result['public_id']
+    except Exception as e:
+        app.logger.warning(f'Generator Cloudinary upload: {e}')
+        return None, None
+
+
+@app.route('/docs-lib/generator')
+@require_login
+def doclib_generator():
+    from models import DocLibFolder
+    folders = DocLibFolder.query.filter_by(parent_id=None).order_by(DocLibFolder.name).all()
+    return render_template('doclib/generator.html', folders=folders)
+
+
+@app.route('/docs-lib/generator/form', methods=['GET', 'POST'])
+@require_login
+def doclib_gen_form():
+    from models import DocLibFolder, DocLibFile
+    all_folders = DocLibFolder.query.order_by(DocLibFolder.name).all()
+    if request.method == 'GET':
+        return render_template('doclib/generator_form.html', folders=all_folders)
+
+    meta = {
+        'title': request.form.get('title', '').strip(),
+        'doc_number': request.form.get('doc_number', '').strip(),
+        'department': request.form.get('department', '').strip(),
+        'issue_number': request.form.get('issue_number', '').strip() or '01',
+        'revision_number': request.form.get('revision_number', '').strip() or '00',
+        'issue_date': request.form.get('issue_date', '').strip(),
+        'revision_date': request.form.get('revision_date', '').strip(),
+        'effective_date': request.form.get('effective_date', '').strip(),
+        'prepared_by': request.form.get('prepared_by', '').strip(),
+        'approved_by': request.form.get('approved_by', '').strip(),
+    }
+    description = request.form.get('description', '').strip()
+    folder_id = request.form.get('folder_id', '').strip()
+
+    sections_data = _ai_design_form(meta, description) or _gen_default_form_sections(meta, description)
+    try:
+        docx_bytes = _gen_build_form_docx(meta, sections_data)
+    except Exception as e:
+        flash(f'Document generation failed: {e}', 'error')
+        return render_template('doclib/generator_form.html', folders=all_folders, meta=meta)
+
+    safe_name = meta.get('doc_number', 'form').replace('/', '_').replace('\\', '_')
+    filename = f'{safe_name}.docx'
+    file_url, cloudinary_id = _gen_cloudinary_upload(docx_bytes, filename)
+
+    if folder_id and file_url:
+        from datetime import datetime as _dtg
+        def _pd(k):
+            v = meta.get(k, '')
+            try:
+                return _dtg.strptime(v, '%Y-%m-%d').date() if v else None
+            except Exception:
+                return None
+        nf = DocLibFile(
+            folder_id=int(folder_id), file_url=file_url, file_name=filename,
+            file_type='docx', file_size=len(docx_bytes), cloudinary_id=cloudinary_id,
+            doc_title=meta['title'], doc_number=meta['doc_number'], doc_type='Form',
+            issue_number=meta['issue_number'], revision_number=meta['revision_number'],
+            issue_date=_pd('issue_date'), revision_date=_pd('revision_date'),
+            effective_date=_pd('effective_date'), department=meta['department'],
+            language='English',
+            ai_confidence='High' if os.environ.get('ANTHROPIC_API_KEY') else 'AI-Generated',
+            is_current=True, uploaded_by=session.get('user_name', ''),
+        )
+        db.session.add(nf)
+        db.session.commit()
+        flash(f'Form "{meta["title"]}" generated and saved to library.', 'success')
+        return redirect(url_for('doclib_file_detail', file_id=nf.id))
+
+    # No folder or no Cloudinary — serve as download
+    import io as _io_dl
+    return send_file(
+        _io_dl.BytesIO(docx_bytes), as_attachment=True, download_name=filename,
+        mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+
+
+@app.route('/docs-lib/generator/manual', methods=['GET', 'POST'])
+@require_login
+def doclib_gen_manual():
+    from models import DocLibFolder, DocLibFile
+    all_folders = DocLibFolder.query.order_by(DocLibFolder.name).all()
+    if request.method == 'GET':
+        return render_template('doclib/generator_manual.html', folders=all_folders)
+
+    meta = {
+        'manual_type': request.form.get('manual_type', '').strip(),
+        'title': request.form.get('title', '').strip(),
+        'doc_number': request.form.get('doc_number', '').strip(),
+        'department': request.form.get('department', '').strip(),
+        'issue_number': request.form.get('issue_number', '').strip() or '01',
+        'revision_number': request.form.get('revision_number', '').strip() or '00',
+        'issue_date': request.form.get('issue_date', '').strip(),
+        'revision_date': request.form.get('revision_date', '').strip(),
+        'effective_date': request.form.get('effective_date', '').strip(),
+        'doc_owner': request.form.get('doc_owner', '').strip(),
+        'prepared_by': request.form.get('prepared_by', '').strip(),
+        'reviewed_by': request.form.get('reviewed_by', '').strip(),
+        'approved_by': request.form.get('approved_by', '').strip(),
+    }
+    folder_id = request.form.get('folder_id', '').strip()
+
+    chapters_data = _ai_design_manual(meta) or _gen_default_manual_chapters(meta)
+    try:
+        docx_bytes = _gen_build_manual_docx(meta, chapters_data)
+    except Exception as e:
+        flash(f'Manual generation failed: {e}', 'error')
+        return render_template('doclib/generator_manual.html', folders=all_folders, meta=meta)
+
+    mt_safe = meta.get('manual_type', '').replace('-', '')
+    safe_name = meta.get('doc_number', 'manual').replace('/', '_').replace('\\', '_')
+    filename = f'{safe_name}_{mt_safe}.docx' if mt_safe else f'{safe_name}.docx'
+    file_url, cloudinary_id = _gen_cloudinary_upload(docx_bytes, filename)
+
+    if folder_id and file_url:
+        from datetime import datetime as _dtg2
+        def _pd2(k):
+            v = meta.get(k, '')
+            try:
+                return _dtg2.strptime(v, '%Y-%m-%d').date() if v else None
+            except Exception:
+                return None
+        nf = DocLibFile(
+            folder_id=int(folder_id), file_url=file_url, file_name=filename,
+            file_type='docx', file_size=len(docx_bytes), cloudinary_id=cloudinary_id,
+            doc_title=meta['title'], doc_number=meta['doc_number'], doc_type='Manual',
+            manual_type=meta['manual_type'],
+            issue_number=meta['issue_number'], revision_number=meta['revision_number'],
+            issue_date=_pd2('issue_date'), revision_date=_pd2('revision_date'),
+            effective_date=_pd2('effective_date'), department=meta['department'],
+            language='English',
+            ai_confidence='High' if os.environ.get('ANTHROPIC_API_KEY') else 'AI-Generated',
+            is_current=True, uploaded_by=session.get('user_name', ''),
+        )
+        db.session.add(nf)
+        db.session.commit()
+        flash(f'Manual "{meta["title"]}" generated and saved to library.', 'success')
+        return redirect(url_for('doclib_file_detail', file_id=nf.id))
+
+    import io as _io_dl2
+    return send_file(
+        _io_dl2.BytesIO(docx_bytes), as_attachment=True, download_name=filename,
+        mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
