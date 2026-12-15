@@ -59,6 +59,18 @@
           🤖 Analyze with AI
         </button>
 
+        {# Direct URL option #}
+        <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px">
+            Or link to an existing file
+          </div>
+          <input type="text" name="direct_file_url" id="directUrl"
+                 class="input" style="width:100%"
+                 placeholder="https://… (Google Drive, SharePoint, OneDrive, Cloudinary…)"
+                 oninput="onDirectUrlChange(this.value)">
+          <div style="font-size:10px;color:var(--muted);margin-top:4px">Paste a shareable link. The file stays at that URL — only the link is saved.</div>
+        </div>
+
         {# AI status #}
         <div id="aiStatus" style="display:none;margin-top:12px;text-align:center">
           <div id="aiSpinner" style="color:var(--muted);font-size:12px">
@@ -166,10 +178,14 @@
           <textarea name="notes" id="f_notes" class="input" rows="2" placeholder="Optional notes"></textarea>
         </div>
 
+        {% if not cloudinary_ready %}
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:var(--r);padding:10px 14px;margin-top:12px;font-size:11px;color:#92400e">
+          <strong>File upload disabled</strong> — Cloudinary not configured. Use the "link to existing file" option on the left, or save metadata only.
+        </div>
+        {% endif %}
         <div style="display:flex;gap:8px;margin-top:18px">
           <a href="{{ url_for('doclib_folder', folder_id=folder.id) }}" class="btn-outline">Cancel</a>
-          <button type="submit" class="btn-primary" style="flex:1"
-                  {% if not cloudinary_ready %}disabled title="Cloudinary not configured"{% endif %}>
+          <button type="submit" id="saveBtn" class="btn-primary" style="flex:1">
             💾 Save Document
           </button>
         </div>
@@ -305,6 +321,16 @@ function analyzeDocument() {
 function toggleNewVersion(cb) {
   document.getElementById('hiddenIsNewVersion').value = cb.checked ? '1' : '0';
   document.getElementById('hiddenReplaceFileId').value = cb.checked ? (potentialMatchId||'') : '';
+}
+
+function onDirectUrlChange(val) {
+  // If a URL is pasted, pre-fill title from URL and enable analyze
+  if (val && !document.getElementById('f_doc_title').value) {
+    var parts = val.split('/');
+    var last = parts[parts.length - 1] || '';
+    var name = decodeURIComponent(last).replace(/[_-]+/g, ' ').replace(/\.[^.]+$/, '').trim();
+    if (name) document.getElementById('f_doc_title').value = name;
+  }
 }
 </script>
 {% endblock %}
