@@ -49,6 +49,33 @@
   {% endfor %}
 </div>
 
+{% if total > 0 %}
+<div class="card" style="border:2px solid #dc2626;background:#fff5f5;margin-bottom:16px">
+  <div style="font-size:15px;font-weight:800;color:#dc2626;margin-bottom:8px">🗑️ Delete ALL {{ total }} Records at Once</div>
+  <div style="font-size:13px;color:#7f1d1d;margin-bottom:16px">
+    This will permanently remove every demo/sample record from all tables.<br>
+    <strong>Users, departments and roles will be preserved.</strong>
+  </div>
+  <form method="POST" onsubmit="return document.getElementById('cfinput').value==='YES'||alert('Type YES to confirm')&&false">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <input id="cfinput" name="confirm" type="text" autocomplete="off" placeholder="Type YES to confirm"
+             style="border:2px solid #dc2626;border-radius:7px;padding:9px 14px;font-size:14px;flex:1;min-width:200px;outline:none">
+      <button type="submit"
+              style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap">
+        Delete All {{ total }} Records
+      </button>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="card" style="border:2px solid #15803d;background:#f0fdf4;text-align:center;padding:24px">
+  <div style="font-size:28px">✅</div>
+  <div style="font-size:16px;font-weight:700;color:#15803d;margin-top:6px">Database is clean</div>
+  <div style="font-size:13px;color:#4b7c5e;margin-top:4px">No demo records found in any table.</div>
+</div>
+{% endif %}
+
 <div class="card" style="border:2px solid #d97706;background:#fffbeb">
   <div class="card-title" style="color:#b45309">📋 Cascade Delete Rules</div>
   <div style="font-size:13px;color:#374151;line-height:2">
