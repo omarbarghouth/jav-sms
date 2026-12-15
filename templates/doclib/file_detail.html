@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}{{ f.doc_title or f.file_name }} — Document Library{% endblock %}
+{% block content %}
+
+{# ── Breadcrumb ── #}
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap">
+  <a href="{{ url_for('doclib_index') }}" class="link-primary">Library</a>
+  {% for bc in breadcrumb %}
+    <span>›</span>
+    <a href="{{ url_for('doclib_folder', folder_id=bc.id) }}" class="link-primary">{{ bc.name }}</a>
+  {% endfor %}
+  <span>›</span><span style="color:var(--text);font-weight:600;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ f.doc_title or f.file_name }}</span>
+</div>
+
+<div class="page-header" style="margin-bottom:20px">
+  <div>
+    <div class="page-title" style="display:flex;align-items:center;gap:10px">
+      {{ f.doc_title or f.file_name }}
+      {% if f.manual_type %}<span class="pill pill-blue">{{ f.manual_type }}</span>{% endif %}
+      {% if f.ai_confidence == 'High' %}<span class="pill pill-green" style="font-size:9px">AI HIGH</span>
+      {% elif f.ai_confidence == 'Medium' %}<span class="pill pill-amber" style="font-size:9px">AI MED</span>
+      {% elif f.ai_confidence == 'Low' %}<span class="pill pill-muted" style="font-size:9px">AI LOW</span>{% endif %}
+    </div>
+    {% if f.doc_number %}<div class="page-sub"><code>{{ f.doc_number }}</code></div>{% endif %}
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    {% if f.file_url %}
+    <a href="{{ f.file_url }}" target="_blank" class="btn-primary">↓ Download</a>
+    {% endif %}
+    <button onclick="document.getElementById('editPanel').open=!document.getElementById('editPanel').open"
+            class="btn-outline">✏ Edit Metadata</button>
+    <form method="post" action="{{ url_for('doclib_file_delete', file_id=f.id) }}"
+          onsubmit="return confirm('Delete this file permanently? This cannot be undone.')" style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-danger">Delete</button>
+    </form>
+  </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:18px;align-items:start">
+
+  {# ── LEFT ── #}
+  <div>
+
+    {# Document info #}
+    <div class="card" style="padding:24px;margin-bottom:16px">
+      <div class="card-title" style="margin-bottom:16px">Document Information</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+        <div class="ig-row"><span class="ig-l">Document Title</span><span class="ig-v">{{ f.doc_title or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Document Number</span><span class="ig-v"><code>{{ f.doc_number or '—' }}</code></span></div>
+        <div class="ig-row"><span class="ig-l">Document Type</span><span class="ig-v">{{ f.doc_type or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Manual Type</span><span class="ig-v">{{ f.manual_type or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Issue Number</span><span class="ig-v">{{ f.issue_number or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Revision Number</span><span class="ig-v">{{ f.revision_number or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Issue Date</span><span class="ig-v">{{ f.issue_date.strftime('%d %B %Y') if f.issue_date else '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Revision Date</span><span class="ig-v">{{ f.revision_date.strftime('%d %B %Y') if f.revision_date else '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Effective Date</span><span class="ig-v">{{ f.effective_date.strftime('%d %B %Y') if f.effective_date else '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Department</span><span class="ig-v">{{ f.department or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Language</span><span class="ig-v">{{ f.language or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">File Type</span><span class="ig-v">
+          <span class="pill {% if f.file_type == 'pdf' %}pill-red{% elif f.file_type in ('docx','doc') %}pill-blue{% else %}pill-green{% endif %}">
+            {{ (f.file_type or '?') | upper }}
+          </span>
+        </span></div>
+        <div class="ig-row"><span class="ig-l">File Size</span><span class="ig-v">{{ '%.1f KB' % (f.file_size/1024) if f.file_size else '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Uploaded By</span><span class="ig-v">{{ f.uploaded_by or '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">Upload Date</span><span class="ig-v">{{ f.uploaded_at.strftime('%d %B %Y %H:%M') if f.uploaded_at else '—' }}</span></div>
+        <div class="ig-row"><span class="ig-l">AI Confidence</span><span class="ig-v">
+          {% if f.ai_confidence == 'High' %}<span class="pill pill-green">High</span>
+          {% elif f.ai_confidence == 'Medium' %}<span class="pill pill-amber">Medium</span>
+          {% elif f.ai_confidence == 'Low' %}<span class="pill pill-muted">Low</span>
+          {% else %}<span style="color:var(--muted)">Not Analyzed</span>{% endif %}
+        </span></div>
+      </div>
+      {% if f.notes %}
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px">Notes</div>
+        <div style="font-size:13px;color:var(--text);line-height:1.6">{{ f.notes }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    {# Edit Metadata #}
+    <details id="editPanel" class="card" style="padding:0;margin-bottom:16px">
+      <summary style="padding:16px 20px;font-weight:700;cursor:pointer;color:var(--navy)">✏ Edit Metadata</summary>
+      <div style="padding:0 20px 20px">
+        <form method="post" action="{{ url_for('doclib_file_edit', file_id=f.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="fg" style="grid-column:1/-1">
+              <label class="fl">Document Title</label>
+              <input name="doc_title" class="input" value="{{ f.doc_title or '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Document Number</label>
+              <input name="doc_number" class="input" value="{{ f.doc_number or '' }}" placeholder="e.g. SMS/MAN/001">
+            </div>
+            <div class="fg">
+              <label class="fl">Document Type</label>
+              <select name="doc_type" class="input">
+                <option value="">— Select —</option>
+                {% for dt in ['Manual','Procedure','Form','Checklist','Policy','Report','Other'] %}
+                <option {% if f.doc_type == dt %}selected{% endif %}>{{ dt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="fg">
+              <label class="fl">Manual Type</label>
+              <select name="manual_type" class="input">
+                <option value="">— None —</option>
+                {% for mt in ['OM-A','OM-B','OM-C','OM-D','GOM','FCM','MEL','QM','SMP','Other'] %}
+                <option {% if f.manual_type == mt %}selected{% endif %}>{{ mt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="fg">
+              <label class="fl">Issue Number</label>
+              <input name="issue_number" class="input" value="{{ f.issue_number or '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Revision Number</label>
+              <input name="revision_number" class="input" value="{{ f.revision_number or '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Issue Date</label>
+              <input name="issue_date" class="input" type="date" value="{{ f.issue_date.strftime('%Y-%m-%d') if f.issue_date else '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Revision Date</label>
+              <input name="revision_date" class="input" type="date" value="{{ f.revision_date.strftime('%Y-%m-%d') if f.revision_date else '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Effective Date</label>
+              <input name="effective_date" class="input" type="date" value="{{ f.effective_date.strftime('%Y-%m-%d') if f.effective_date else '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Department</label>
+              <input name="department" class="input" value="{{ f.department or '' }}">
+            </div>
+            <div class="fg">
+              <label class="fl">Language</label>
+              <input name="language" class="input" value="{{ f.language or '' }}">
+            </div>
+            <div class="fg" style="grid-column:1/-1">
+              <label class="fl">Notes</label>
+              <textarea name="notes" class="input" rows="2">{{ f.notes or '' }}</textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top:10px">Save Changes</button>
+        </form>
+      </div>
+    </details>
+
+    {# Revision history #}
+    {% if all_versions|length > 1 %}
+    <div class="card" style="padding:24px">
+      <div class="card-title" style="margin-bottom:14px">Revision History</div>
+      <table class="data-table" style="margin:0">
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Issue</th>
+            <th>Revision</th>
+            <th>Issue Date</th>
+            <th>Rev Date</th>
+            <th>Uploaded</th>
+            <th>File</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ver in all_versions %}
+          <tr {% if ver.id == f.id %}style="background:rgba(201,168,76,.05)"{% endif %}>
+            <td>
+              {% if ver.is_current %}
+                <span class="pill pill-green">Current</span>
+              {% else %}
+                <span class="pill pill-muted">Superseded</span>
+              {% endif %}
+            </td>
+            <td>{{ ver.issue_number or '—' }}</td>
+            <td>{{ ver.revision_number or '—' }}</td>
+            <td>{{ ver.issue_date.strftime('%d %b %Y') if ver.issue_date else '—' }}</td>
+            <td>{{ ver.revision_date.strftime('%d %b %Y') if ver.revision_date else '—' }}</td>
+            <td style="font-size:11px;color:var(--muted)">{{ ver.uploaded_at.strftime('%d %b %Y') if ver.uploaded_at else '—' }}</td>
+            <td>
+              {% if ver.file_url %}
+              <a href="{{ ver.file_url }}" target="_blank" class="btn-xs">↓</a>
+              {% else %}—{% endif %}
+              {% if ver.id != f.id %}
+              <a href="{{ url_for('doclib_file_detail', file_id=ver.id) }}" class="btn-xs" style="margin-left:4px">View</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+  </div>
+
+  {# ── RIGHT sidebar ── #}
+  <div>
+
+    {# File access #}
+    <div class="card" style="padding:20px;margin-bottom:14px">
+      <div class="card-title" style="margin-bottom:14px">File Access</div>
+      {% if f.file_url %}
+      <a href="{{ f.file_url }}" target="_blank" class="btn-primary" style="display:block;text-align:center;margin-bottom:8px">
+        ↓ Download {{ (f.file_type or '') | upper }}
+      </a>
+      {% if f.file_type == 'pdf' %}
+      <a href="{{ f.file_url }}" target="_blank"
+         style="display:block;text-align:center;padding:6px;border:1px solid var(--border);border-radius:var(--r);font-size:12px;color:var(--navy)">
+        🔍 Open / Preview
+      </a>
+      {% endif %}
+      {% else %}
+      <div class="empty-sub">No file attached.</div>
+      {% endif %}
+    </div>
+
+    {# Quick stats #}
+    <div class="card" style="padding:20px;margin-bottom:14px">
+      <div class="card-title" style="margin-bottom:12px">Record Info</div>
+      <div class="ig-row"><span class="ig-l">Folder</span><span class="ig-v"><a href="{{ url_for('doclib_folder', folder_id=folder.id) }}" class="link-primary">{{ folder.name }}</a></span></div>
+      <div class="ig-row"><span class="ig-l">Versions</span><span class="ig-v">{{ all_versions|length }}</span></div>
+      <div class="ig-row"><span class="ig-l">Uploaded</span><span class="ig-v" style="font-size:11px">{{ f.uploaded_at.strftime('%d %b %Y') if f.uploaded_at else '—' }}</span></div>
+      <div class="ig-row"><span class="ig-l">By</span><span class="ig-v">{{ f.uploaded_by or '—' }}</span></div>
+      {% if f.updated_at and f.updated_at != f.uploaded_at %}
+      <div class="ig-row"><span class="ig-l">Updated</span><span class="ig-v" style="font-size:11px">{{ f.updated_at.strftime('%d %b %Y') }}</span></div>
+      {% endif %}
+    </div>
+
+    {# Move file #}
+    <details class="card" style="padding:0">
+      <summary style="padding:14px 18px;font-weight:600;cursor:pointer;font-size:12px;color:var(--navy)">↷ Move to Another Folder</summary>
+      <div style="padding:0 18px 16px">
+        <form method="post" action="{{ url_for('doclib_file_move', file_id=f.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="fg" style="margin-top:10px">
+            <label class="fl">Destination Folder</label>
+            <select name="folder_id" class="input">
+              {% for af in all_folders %}
+              <option value="{{ af.id }}" {% if af.id == f.folder_id %}selected{% endif %}>{{ af.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;margin-top:8px">Move File</button>
+        </form>
+      </div>
+    </details>
+
+  </div>
+
+</div>
+{% endblock %}

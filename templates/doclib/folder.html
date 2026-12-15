@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}{{ folder.name }} — Document Library{% endblock %}
+{% block content %}
+
+{# ── Breadcrumb ── #}
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap">
+  <a href="{{ url_for('doclib_index') }}" class="link-primary">Library</a>
+  {% for bc in breadcrumb %}
+    <span>›</span>
+    {% if bc.id == folder.id %}
+      <span style="color:var(--text);font-weight:600">{{ bc.name }}</span>
+    {% else %}
+      <a href="{{ url_for('doclib_folder', folder_id=bc.id) }}" class="link-primary">{{ bc.name }}</a>
+    {% endif %}
+  {% endfor %}
+</div>
+
+<div class="page-header">
+  <div>
+    <div class="page-title">📁 {{ folder.name }}</div>
+    <div class="page-sub">{{ files|length }} document{{ 's' if files|length != 1 else '' }} · {{ subfolders|length }} subfolder{{ 's' if subfolders|length != 1 else '' }}</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <form method="get" action="{{ url_for('doclib_search') }}" style="display:flex;gap:6px">
+      <input name="q" placeholder="Search…" class="input" style="width:180px">
+      <button type="submit" class="btn-outline" style="font-size:12px">🔍</button>
+    </form>
+    <button onclick="document.getElementById('subfolderModal').style.display='flex'" class="btn-outline">+ Subfolder</button>
+    <a href="{{ url_for('doclib_upload', folder_id=folder.id) }}" class="btn-primary">⬆ Upload Document</a>
+    <div style="position:relative">
+      <button onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='block'?'none':'block'"
+              class="btn-outline" style="padding:5px 10px">⋮</button>
+      <div style="display:none;position:absolute;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow2);min-width:140px;z-index:50">
+        <button onclick="openRenameModal({{ folder.id }}, '{{ folder.name | e }}')"
+                style="display:block;width:100%;padding:8px 14px;text-align:left;border:none;background:none;cursor:pointer;font-size:12px;color:var(--text)">✏ Rename Folder</button>
+        <form method="post" action="{{ url_for('doclib_delete_folder', folder_id=folder.id) }}"
+              onsubmit="return confirm('Delete this folder? Only works if empty.')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" style="display:block;width:100%;padding:8px 14px;text-align:left;border:none;background:none;cursor:pointer;font-size:12px;color:var(--red)">🗑 Delete Folder</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+{# ── Subfolders ── #}
+{% if subfolders %}
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px">
+  {% for sf in subfolders %}
+  <a href="{{ url_for('doclib_folder', folder_id=sf.id) }}"
+     style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);text-decoration:none;color:var(--text);font-size:12px;font-weight:500;transition:all .12s ease"
+     onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border)'">
+    <span>📁</span>
+    <span>{{ sf.name }}</span>
+    <span style="font-size:10px;color:var(--muted)">({{ subfolder_counts.get(sf.id, 0) }})</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ── Files table ── #}
+{% if files %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table" style="margin:0">
+    <thead>
+      <tr>
+        <th>Document</th>
+        <th>Doc Number</th>
+        <th>Issue</th>
+        <th>Revision</th>
+        <th>Issue Date</th>
+        <th>Rev Date</th>
+        <th>Type</th>
+        <th>AI</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td>
+          <a href="{{ url_for('doclib_file_detail', file_id=f.id) }}" class="link-primary" style="font-weight:600">
+            {{ f.doc_title or f.file_name }}
+          </a>
+          {% if f.manual_type %}
+            <span class="pill pill-blue" style="margin-left:6px">{{ f.manual_type }}</span>
+          {% endif %}
+        </td>
+        <td><code style="font-size:11px">{{ f.doc_number or '—' }}</code></td>
+        <td>{{ f.issue_number or '—' }}</td>
+        <td>{{ f.revision_number or '—' }}</td>
+        <td>{{ f.issue_date.strftime('%d %b %Y') if f.issue_date else '—' }}</td>
+        <td>{{ f.revision_date.strftime('%d %b %Y') if f.revision_date else '—' }}</td>
+        <td>
+          <span class="pill {% if f.file_type == 'pdf' %}pill-red{% elif f.file_type in ('docx','doc') %}pill-blue{% else %}pill-green{% endif %}">
+            {{ (f.file_type or '?') | upper }}
+          </span>
+        </td>
+        <td>
+          {% if f.ai_confidence == 'High' %}
+            <span class="pill pill-green" style="font-size:9px">AI HIGH</span>
+          {% elif f.ai_confidence == 'Medium' %}
+            <span class="pill pill-amber" style="font-size:9px">AI MED</span>
+          {% elif f.ai_confidence == 'Low' %}
+            <span class="pill pill-muted" style="font-size:9px">AI LOW</span>
+          {% else %}
+            <span style="font-size:10px;color:var(--muted)">—</span>
+          {% endif %}
+        </td>
+        <td style="white-space:nowrap">
+          <a href="{{ url_for('doclib_file_detail', file_id=f.id) }}" class="btn-xs">View</a>
+          {% if f.file_url %}
+          <a href="{{ f.file_url }}" target="_blank" class="btn-xs" style="margin-left:4px">↓</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:50px 24px">
+  <div style="font-size:40px;margin-bottom:14px">📄</div>
+  <div style="font-weight:600;color:var(--navy);margin-bottom:8px">No documents yet</div>
+  <div class="empty-sub">Upload your first document with AI-powered metadata extraction.</div>
+  <a href="{{ url_for('doclib_upload', folder_id=folder.id) }}" class="btn-primary" style="margin-top:18px">⬆ Upload Document</a>
+</div>
+{% endif %}
+
+{# ── Subfolder Modal ── #}
+<div id="subfolderModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;align-items:center;justify-content:center">
+  <div class="card" style="width:420px;padding:28px">
+    <div class="card-title" style="margin-bottom:18px">New Subfolder in "{{ folder.name }}"</div>
+    <form method="post" action="{{ url_for('doclib_create_folder') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="parent_id" value="{{ folder.id }}">
+      <div class="fg">
+        <label class="fl">Subfolder Name *</label>
+        <input name="name" class="input" placeholder="e.g. Manuals" autofocus required>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end">
+        <button type="button" onclick="document.getElementById('subfolderModal').style.display='none'"
+                class="btn-outline">Cancel</button>
+        <button type="submit" class="btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── Rename Modal ── #}
+<div id="renameModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;align-items:center;justify-content:center">
+  <div class="card" style="width:420px;padding:28px">
+    <div class="card-title" style="margin-bottom:18px">Rename Folder</div>
+    <form id="renameForm" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="fg">
+        <label class="fl">New Name</label>
+        <input id="renameInput" name="name" class="input" required>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end">
+        <button type="button" onclick="document.getElementById('renameModal').style.display='none'"
+                class="btn-outline">Cancel</button>
+        <button type="submit" class="btn-primary">Rename</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openRenameModal(id, name) {
+  document.getElementById('renameForm').action = '/docs-lib/folder/' + id + '/rename';
+  document.getElementById('renameInput').value = name;
+  document.getElementById('renameModal').style.display = 'flex';
+}
+['subfolderModal','renameModal'].forEach(function(id){
+  document.getElementById(id).addEventListener('click', function(e){
+    if(e.target===this) this.style.display='none';
+  });
+});
+</script>
+{% endblock %}

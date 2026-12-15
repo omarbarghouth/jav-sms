@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Search — Document Library{% endblock %}
+{% block content %}
+
+<div class="page-header" style="margin-bottom:20px">
+  <div>
+    <div class="page-title">🔍 Search Documents</div>
+    {% if q %}<div class="page-sub">{{ files|length }} result{{ 's' if files|length != 1 else '' }} for "{{ q }}"</div>{% endif %}
+  </div>
+  <a href="{{ url_for('doclib_index') }}" class="btn-outline">← Library</a>
+</div>
+
+<form method="get" action="{{ url_for('doclib_search') }}"
+      style="display:flex;gap:10px;margin-bottom:22px;max-width:600px">
+  <input name="q" value="{{ q }}" placeholder="Search by title, number, department, manual type…"
+         class="input" style="flex:1" autofocus>
+  <button type="submit" class="btn-primary">Search</button>
+</form>
+
+{% if q and files %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table" style="margin:0">
+    <thead>
+      <tr>
+        <th>Document</th>
+        <th>Folder</th>
+        <th>Doc Number</th>
+        <th>Issue</th>
+        <th>Revision</th>
+        <th>Rev Date</th>
+        <th>Type</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in files %}
+      <tr>
+        <td>
+          <a href="{{ url_for('doclib_file_detail', file_id=f.id) }}" class="link-primary" style="font-weight:600">
+            {{ f.doc_title or f.file_name }}
+          </a>
+          {% if f.manual_type %}<span class="pill pill-blue" style="margin-left:6px;font-size:9px">{{ f.manual_type }}</span>{% endif %}
+        </td>
+        <td>
+          {% if f.folder %}
+          <a href="{{ url_for('doclib_folder', folder_id=f.folder.id) }}" class="link-primary" style="font-size:11px">
+            {{ f.folder.name }}
+          </a>
+          {% else %}—{% endif %}
+        </td>
+        <td><code style="font-size:11px">{{ f.doc_number or '—' }}</code></td>
+        <td>{{ f.issue_number or '—' }}</td>
+        <td>{{ f.revision_number or '—' }}</td>
+        <td>{{ f.revision_date.strftime('%d %b %Y') if f.revision_date else '—' }}</td>
+        <td>
+          <span class="pill {% if f.file_type == 'pdf' %}pill-red{% elif f.file_type in ('docx','doc') %}pill-blue{% else %}pill-green{% endif %}">
+            {{ (f.file_type or '?') | upper }}
+          </span>
+        </td>
+        <td>
+          <a href="{{ url_for('doclib_file_detail', file_id=f.id) }}" class="btn-xs">View</a>
+          {% if f.file_url %}
+          <a href="{{ f.file_url }}" target="_blank" class="btn-xs" style="margin-left:4px">↓</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif q %}
+<div class="card" style="text-align:center;padding:50px 24px">
+  <div style="font-size:40px;margin-bottom:14px">🔍</div>
+  <div style="font-weight:600;color:var(--navy);margin-bottom:8px">No results for "{{ q }}"</div>
+  <div class="empty-sub">Try different keywords or browse folders directly.</div>
+  <a href="{{ url_for('doclib_index') }}" class="btn-primary" style="margin-top:18px">Browse Library</a>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:50px 24px">
+  <div style="font-size:40px;margin-bottom:14px">📂</div>
+  <div class="empty-sub">Enter a search term above to find documents.</div>
+</div>
+{% endif %}
+{% endblock %}

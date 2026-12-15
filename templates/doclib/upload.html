@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}Upload Document — {{ folder.name }}{% endblock %}
+{% block content %}
+
+{# ── Breadcrumb ── #}
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap">
+  <a href="{{ url_for('doclib_index') }}" class="link-primary">Library</a>
+  {% for bc in breadcrumb %}
+    <span>›</span>
+    <a href="{{ url_for('doclib_folder', folder_id=bc.id) }}" class="link-primary">{{ bc.name }}</a>
+  {% endfor %}
+  <span>›</span><span style="color:var(--text);font-weight:600">Upload</span>
+</div>
+
+<div class="page-header" style="margin-bottom:20px">
+  <div>
+    <div class="page-title">⬆ Upload Document</div>
+    <div class="page-sub">AI will automatically extract document metadata from your file</div>
+  </div>
+  <a href="{{ url_for('doclib_folder', folder_id=folder.id) }}" class="btn-outline">← Back</a>
+</div>
+
+{% if not cloudinary_ready %}
+<div style="background:#fff1f1;border:1px solid #fecaca;border-radius:var(--r);padding:14px 18px;margin-bottom:18px;color:#b91c1c">
+  <strong>File storage not configured.</strong> Please set CLOUDINARY_URL or the three Cloudinary environment variables in your Render.com settings.
+</div>
+{% endif %}
+
+<form id="uploadForm" method="post" enctype="multipart/form-data"
+      action="{{ url_for('doclib_upload', folder_id=folder.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="ai_confidence" id="hiddenConfidence" value="Not Analyzed">
+  <input type="hidden" name="is_new_version" id="hiddenIsNewVersion" value="0">
+  <input type="hidden" name="replace_file_id" id="hiddenReplaceFileId" value="">
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">
+
+    {# ── LEFT: File selection + AI ── #}
+    <div>
+
+      {# File picker #}
+      <div class="card" style="padding:24px;margin-bottom:16px">
+        <div class="card-title" style="margin-bottom:16px">1 · Select File</div>
+        <div id="dropZone" style="border:2px dashed var(--border2);border-radius:var(--r);padding:36px 24px;text-align:center;cursor:pointer;transition:border-color .15s;background:var(--surface)"
+             onclick="document.getElementById('fileInput').click()"
+             ondragover="event.preventDefault();this.style.borderColor='var(--navy)'"
+             ondragleave="this.style.borderColor='var(--border2)'"
+             ondrop="handleDrop(event)">
+          <div style="font-size:36px;margin-bottom:10px">📄</div>
+          <div style="font-weight:600;color:var(--navy);margin-bottom:4px">Click to select or drag & drop</div>
+          <div style="font-size:11px;color:var(--muted)">PDF · DOCX · DOC · XLSX · XLS</div>
+          <div id="fileNameDisplay" style="margin-top:12px;font-weight:600;color:var(--gold);display:none"></div>
+        </div>
+        <input type="file" id="fileInput" name="file" accept=".pdf,.docx,.doc,.xlsx,.xls"
+               style="display:none" onchange="onFileSelected(this)">
+
+        <button type="button" id="analyzeBtn" onclick="analyzeDocument()"
+                class="btn-primary" style="width:100%;margin-top:14px;display:none">
+          🤖 Analyze with AI
+        </button>
+
+        {# AI status #}
+        <div id="aiStatus" style="display:none;margin-top:12px;text-align:center">
+          <div id="aiSpinner" style="color:var(--muted);font-size:12px">
+            <span style="display:inline-block;animation:spin 1s linear infinite">⟳</span> Analyzing document…
+          </div>
+          <div id="aiResult" style="display:none">
+            <div id="confidenceBadge" style="display:inline-block;padding:4px 12px;border-radius:3px;font-size:11px;font-weight:800;letter-spacing:.5px;margin-bottom:8px"></div>
+            <div id="aiSourceNote" style="font-size:11px;color:var(--muted)"></div>
+          </div>
+          <div id="aiError" style="display:none;color:var(--red);font-size:12px"></div>
+        </div>
+      </div>
+
+      {# Potential revision match #}
+      <div id="revisionAlert" style="display:none" class="card" style="padding:16px;background:#fffbeb;border-color:#fde68a;margin-bottom:16px">
+        <div style="display:flex;align-items:flex-start;gap:12px;padding:16px">
+          <div style="font-size:22px">⚠</div>
+          <div>
+            <div style="font-weight:700;color:#92400e;margin-bottom:4px">New revision detected</div>
+            <div style="font-size:12px;color:#78350f" id="revisionAlertText"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;cursor:pointer">
+              <input type="checkbox" id="confirmNewVersion" onchange="toggleNewVersion(this)">
+              <span>Save as new version (preserves previous file)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    {# ── RIGHT: Extracted fields ── #}
+    <div>
+      <div class="card" style="padding:24px">
+        <div class="card-title" style="margin-bottom:4px">2 · Review &amp; Confirm Metadata</div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:18px">AI fills these automatically. Review and correct if needed before saving.</div>
+
+        <div class="fg">
+          <label class="fl">Document Title *</label>
+          <input name="doc_title" id="f_doc_title" class="input" required placeholder="e.g. Operations Manual Part A">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="fg">
+            <label class="fl">Document Number</label>
+            <input name="doc_number" id="f_doc_number" class="input" placeholder="e.g. SMS/MAN/001">
+          </div>
+          <div class="fg">
+            <label class="fl">Document Type</label>
+            <select name="doc_type" id="f_doc_type" class="input">
+              <option value="">— Select —</option>
+              <option>Manual</option>
+              <option>Procedure</option>
+              <option>Form</option>
+              <option>Checklist</option>
+              <option>Policy</option>
+              <option>Report</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="fg">
+          <label class="fl">Manual Type</label>
+          <select name="manual_type" id="f_manual_type" class="input">
+            <option value="">— None —</option>
+            <option>OM-A</option><option>OM-B</option><option>OM-C</option><option>OM-D</option>
+            <option>GOM</option><option>FCM</option><option>MEL</option><option>QM</option>
+            <option>SMP</option><option>Other</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="fg">
+            <label class="fl">Issue Number</label>
+            <input name="issue_number" id="f_issue_number" class="input" placeholder="01">
+          </div>
+          <div class="fg">
+            <label class="fl">Revision Number</label>
+            <input name="revision_number" id="f_revision_number" class="input" placeholder="03">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div class="fg">
+            <label class="fl">Issue Date</label>
+            <input name="issue_date" id="f_issue_date" class="input" type="date">
+          </div>
+          <div class="fg">
+            <label class="fl">Revision Date</label>
+            <input name="revision_date" id="f_revision_date" class="input" type="date">
+          </div>
+          <div class="fg">
+            <label class="fl">Effective Date</label>
+            <input name="effective_date" id="f_effective_date" class="input" type="date">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="fg">
+            <label class="fl">Department</label>
+            <input name="department" id="f_department" class="input" placeholder="e.g. Flight Operations">
+          </div>
+          <div class="fg">
+            <label class="fl">Language</label>
+            <input name="language" id="f_language" class="input" placeholder="English" value="English">
+          </div>
+        </div>
+        <div class="fg">
+          <label class="fl">Notes</label>
+          <textarea name="notes" id="f_notes" class="input" rows="2" placeholder="Optional notes"></textarea>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:18px">
+          <a href="{{ url_for('doclib_folder', folder_id=folder.id) }}" class="btn-outline">Cancel</a>
+          <button type="submit" class="btn-primary" style="flex:1"
+                  {% if not cloudinary_ready %}disabled title="Cloudinary not configured"{% endif %}>
+            💾 Save Document
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</form>
+
+<style>
+@keyframes spin { to { transform: rotate(360deg); } }
+.fg { margin-bottom: 10px; }
+</style>
+
+<script>
+var selectedFile = null;
+var potentialMatchId = null;
+
+function onFileSelected(input) {
+  if (!input.files || !input.files[0]) return;
+  selectedFile = input.files[0];
+  document.getElementById('fileNameDisplay').textContent = selectedFile.name;
+  document.getElementById('fileNameDisplay').style.display = 'block';
+  document.getElementById('analyzeBtn').style.display = 'block';
+  // Pre-fill title from filename
+  if (!document.getElementById('f_doc_title').value) {
+    var n = selectedFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    document.getElementById('f_doc_title').value = n;
+  }
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  e.currentTarget.style.borderColor = 'var(--border2)';
+  var dt = e.dataTransfer;
+  if (dt.files && dt.files[0]) {
+    document.getElementById('fileInput').files = dt.files;
+    onFileSelected(document.getElementById('fileInput'));
+  }
+}
+
+function analyzeDocument() {
+  if (!selectedFile) return;
+  document.getElementById('aiStatus').style.display = 'block';
+  document.getElementById('aiSpinner').style.display = 'block';
+  document.getElementById('aiResult').style.display = 'none';
+  document.getElementById('aiError').style.display = 'none';
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('analyzeBtn').textContent = '⟳ Analyzing…';
+
+  var formData = new FormData();
+  formData.append('file', selectedFile);
+  formData.append('folder_id', '{{ folder.id }}');
+  formData.append('csrf_token', '{{ csrf_token() }}');
+
+  fetch('{{ url_for("doclib_api_analyze") }}', {
+    method: 'POST',
+    body: formData
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    document.getElementById('aiSpinner').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('analyzeBtn').textContent = '🔄 Re-analyze';
+
+    if (data.error) {
+      document.getElementById('aiError').textContent = 'Analysis failed: ' + data.error;
+      document.getElementById('aiError').style.display = 'block';
+      return;
+    }
+
+    // Show confidence
+    var conf = data.confidence || 'Low';
+    document.getElementById('hiddenConfidence').value = conf;
+    var badge = document.getElementById('confidenceBadge');
+    badge.textContent = conf === 'High' ? '✓ AI: High Confidence' : conf === 'Medium' ? '~ AI: Medium Confidence' : '! AI: Low Confidence';
+    badge.style.background = conf === 'High' ? 'var(--green-bg)' : conf === 'Medium' ? 'var(--amber-bg)' : '#f1f5f9';
+    badge.style.color = conf === 'High' ? 'var(--green)' : conf === 'Medium' ? 'var(--amber)' : 'var(--muted)';
+    badge.style.border = conf === 'High' ? '1px solid var(--green-border)' : conf === 'Medium' ? '1px solid var(--amber-border)' : '1px solid var(--border)';
+
+    var src = data.ai_available ? 'Claude AI' : 'Pattern matching (set ANTHROPIC_API_KEY for full AI)';
+    var extracted = data.text_extracted ? 'Text extracted' : 'No text extracted (scanned PDF?)';
+    document.getElementById('aiSourceNote').textContent = src + ' · ' + extracted;
+
+    document.getElementById('aiResult').style.display = 'block';
+
+    // Fill form fields
+    function fill(id, val) {
+      var el = document.getElementById(id);
+      if (!el || !val) return;
+      if (el.tagName === 'SELECT') {
+        for (var i = 0; i < el.options.length; i++) {
+          if (el.options[i].value === val || el.options[i].text === val) {
+            el.selectedIndex = i; break;
+          }
+        }
+      } else {
+        el.value = val;
+      }
+    }
+    fill('f_doc_title', data.doc_title);
+    fill('f_doc_number', data.doc_number);
+    fill('f_doc_type', data.doc_type);
+    fill('f_manual_type', data.manual_type);
+    fill('f_issue_number', data.issue_number);
+    fill('f_revision_number', data.revision_number);
+    fill('f_issue_date', data.issue_date);
+    fill('f_revision_date', data.revision_date);
+    fill('f_effective_date', data.effective_date);
+    fill('f_department', data.department);
+    if (data.language) fill('f_language', data.language);
+
+    // Potential match (new revision)
+    if (data.potential_match) {
+      potentialMatchId = data.potential_match.id;
+      var pm = data.potential_match;
+      document.getElementById('revisionAlertText').textContent =
+        'Document "' + (pm.doc_title||pm.doc_number) + '" already exists in this folder ' +
+        '(Issue ' + (pm.issue_number||'?') + ' Rev ' + (pm.revision_number||'?') + '). ' +
+        'Check the box below to save this as a new version.';
+      document.getElementById('revisionAlert').style.display = 'block';
+    }
+  })
+  .catch(function(err) {
+    document.getElementById('aiSpinner').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = false;
+    document.getElementById('analyzeBtn').textContent = '🤖 Analyze with AI';
+    document.getElementById('aiError').textContent = 'Network error: ' + err;
+    document.getElementById('aiError').style.display = 'block';
+  });
+}
+
+function toggleNewVersion(cb) {
+  document.getElementById('hiddenIsNewVersion').value = cb.checked ? '1' : '0';
+  document.getElementById('hiddenReplaceFileId').value = cb.checked ? (potentialMatchId||'') : '';
+}
+</script>
+{% endblock %}
