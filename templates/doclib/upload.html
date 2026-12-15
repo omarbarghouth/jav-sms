@@ -166,7 +166,18 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="fg">
             <label class="fl">Department</label>
-            <input name="department" id="f_department" class="input" placeholder="e.g. Flight Operations">
+            <input name="department" id="f_department" class="input" placeholder="e.g. Flight Operations"
+                 list="dept-suggestions">
+          <datalist id="dept-suggestions">
+            <option value="Flight Operations">
+            <option value="Ground Operations">
+            <option value="Cabin Crew">
+            <option value="Cabin Crew Training">
+            <option value="Training">
+            <option value="Maintenance &amp; Engineering">
+            <option value="Safety Department">
+            <option value="Quality Department">
+          </datalist>
           </div>
           <div class="fg">
             <label class="fl">Language</label>

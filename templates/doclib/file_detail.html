@@ -141,7 +141,18 @@
             </div>
             <div class="fg">
               <label class="fl">Department</label>
-              <input name="department" class="input" value="{{ f.department or '' }}">
+              <input name="department" class="input" value="{{ f.department or '' }}"
+                     list="dept-suggestions-edit">
+              <datalist id="dept-suggestions-edit">
+                <option value="Flight Operations">
+                <option value="Ground Operations">
+                <option value="Cabin Crew">
+                <option value="Cabin Crew Training">
+                <option value="Training">
+                <option value="Maintenance &amp; Engineering">
+                <option value="Safety Department">
+                <option value="Quality Department">
+              </datalist>
             </div>
             <div class="fg">
               <label class="fl">Language</label>
