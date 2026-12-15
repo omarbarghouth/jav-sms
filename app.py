@@ -18642,6 +18642,9 @@ def _doclib_regex_analyze(text, filename):
         (r'FLIGHT\s*OPERATIONS?', 'Flight Operations'),
         (r'GROUND\s*OPERATIONS?', 'Ground Operations'),
         (r'MAINTENANCE\s*(?:&|AND)?\s*ENGINEERING', 'Maintenance & Engineering'),
+        (r'CABIN\s*CREW\s*TRAINING', 'Cabin Crew Training'),
+        (r'CREW\s*TRAINING', 'Cabin Crew Training'),
+        (r'TRAINING\s*(?:DEPARTMENT|DEPT|DIVISION)', 'Training'),
         (r'CABIN\s*CREW', 'Cabin Crew'),
         (r'SAFETY\s*(?:DEPARTMENT|DEPT)', 'Safety Department'),
         (r'QUALITY\s*(?:DEPARTMENT|DEPT|ASSURANCE)', 'Quality Department'),
@@ -18654,6 +18657,20 @@ def _doclib_regex_analyze(text, filename):
         if re.search(pattern, combined):
             result['department'] = dept_name
             break
+
+    # OM-type → department fallback when not explicitly found
+    if not result['department'] and result.get('manual_type'):
+        om_dept_map = {
+            'OM-A': 'Flight Operations',
+            'OM-B': 'Flight Operations',
+            'OM-C': 'Flight Operations',
+            'OM-D': 'Training',
+            'GOM': 'Ground Operations',
+            'FCM': 'Flight Operations',
+            'MEL': 'Maintenance & Engineering',
+            'QM': 'Quality Department',
+        }
+        result['department'] = om_dept_map.get(result['manual_type'])
 
     # Revision date — look for second date occurrence
     date_matches = re.findall(r'\d{1,2}\s+' + months + r'\s+\d{4}', combined)
