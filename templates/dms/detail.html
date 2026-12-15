@@ -42,12 +42,12 @@
   <form method="post" action="{{ url_for('dms_schedule_review', doc_id=doc.id) }}" style="margin-top:12px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-      <div>
-        <label class="form-label">Review Due Date *</label>
+      <div class="fg">
+        <label class="fl">Review Due Date *</label>
         <input name="review_due_date" type="date" class="input" required>
       </div>
-      <div>
-        <label class="form-label">Frequency (months)</label>
+      <div class="fg">
+        <label class="fl">Frequency (months)</label>
         <select name="frequency_months" class="input">
           <option value="6">6 months</option>
           <option value="12" selected>12 months (annual)</option>
@@ -55,8 +55,8 @@
           <option value="36">36 months</option>
         </select>
       </div>
-      <div>
-        <label class="form-label">Review Owner</label>
+      <div class="fg">
+        <label class="fl">Review Owner</label>
         <input name="review_owner" class="input" placeholder="Name or role">
       </div>
     </div>

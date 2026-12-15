@@ -1,136 +1,148 @@
 {% extends "base.html" %}
 {% block title %}New Operational Manual — AviaS{% endblock %}
 {% block content %}
+
 <div class="page-header">
   <div>
     <div class="page-sub"><a href="{{ url_for('dms_operational_manuals') }}">Operational Manuals</a> › New</div>
-    <div class="page-title">📘 New Operational Manual</div>
+    <div class="page-title">New Operational Manual</div>
   </div>
+  <a href="{{ url_for('dms_operational_manuals') }}" class="btn btn-nav btn-sm">← Back</a>
 </div>
 
-<form method="post" action="{{ url_for('dms_new_om') }}">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<form method="post" action="{{ url_for('dms_new_om') }}" enctype="multipart/form-data"
+      style="display:flex;flex-direction:column;gap:14px;max-width:900px">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-  <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;margin-bottom:14px">Manual Identification</div>
+  {# ── Identification ── #}
+  <div class="card">
+    <div class="card-title">Manual Identification</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-      <div>
-        <label class="form-label">Manual Type *</label>
+      <div class="fg">
+        <label class="fl">Manual Type <span style="color:var(--red)">*</span></label>
         <select name="manual_type" class="input" required>
           {% for t in manual_types %}
           <option value="{{ t }}">{{ t }}</option>
           {% endfor %}
         </select>
+        <div class="fh">Reference number is auto-generated</div>
       </div>
-      <div>
-        <label class="form-label">Issue Number</label>
-        <input name="issue_number" class="input" value="01" placeholder="01">
+      <div class="fg">
+        <label class="fl">Title <span style="color:var(--red)">*</span></label>
+        <input name="title" class="input" placeholder="e.g. Operations Manual Part A" required>
       </div>
-      <div>
-        <label class="form-label">Revision Number</label>
-        <input name="revision_number" class="input" value="00" placeholder="00">
+      <div class="fg">
+        <label class="fl">Description</label>
+        <input name="description" class="input" placeholder="Brief description">
       </div>
     </div>
-    <div style="margin-top:12px">
-      <label class="form-label">Title *</label>
-      <input name="title" class="input" required placeholder="Full title of the manual">
-    </div>
-    <div style="margin-top:12px">
-      <label class="form-label">Description / Scope</label>
-      <textarea name="description" class="input" rows="3" placeholder="Scope and applicability"></textarea>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px">
+      <div class="fg">
+        <label class="fl">Applicable Department</label>
+        <input name="applicable_dept" class="input" placeholder="e.g. Flight Operations">
+      </div>
+      <div class="fg">
+        <label class="fl">Applicable Fleet / Aircraft Type</label>
+        <input name="applicable_fleet" class="input" placeholder="e.g. A320, B737">
+      </div>
     </div>
   </div>
 
-  <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;margin-bottom:14px">Applicability &amp; Responsibility</div>
+  {# ── Accountability ── #}
+  <div class="card">
+    <div class="card-title">Accountability</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div class="fg"><label class="fl">Document Owner</label><input name="document_owner" class="input" placeholder="Name / Post"></div>
+      <div class="fg"><label class="fl">Responsible Post Holder</label><input name="responsible_post_holder" class="input" placeholder="e.g. Accountable Manager"></div>
+      <div class="fg"><label class="fl">Prepared By</label><input name="prepared_by" class="input"></div>
+      <div class="fg"><label class="fl">Reviewed By</label><input name="reviewed_by" class="input"></div>
+      <div class="fg"><label class="fl">Approved By</label><input name="approved_by" class="input"></div>
+    </div>
+  </div>
+
+  {# ── Version info ── #}
+  <div class="card">
+    <div class="card-title">Issue / Revision</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px">
+      <div class="fg"><label class="fl">Issue Number</label><input name="issue_number" class="input" value="01" placeholder="01"></div>
+      <div class="fg"><label class="fl">Revision Number</label><input name="revision_number" class="input" value="00" placeholder="00"></div>
+      <div class="fg"><label class="fl">Issue Date</label><input type="date" name="issue_date" class="input"></div>
+      <div class="fg"><label class="fl">Revision Date</label><input type="date" name="revision_date" class="input"></div>
+      <div class="fg"><label class="fl">Effective Date</label><input type="date" name="effective_date" class="input"></div>
+      <div class="fg"><label class="fl">Next Review Date</label><input type="date" name="next_review_date" class="input"></div>
+    </div>
+  </div>
+
+  {# ── Regulatory ── #}
+  <div class="card">
+    <div class="card-title">Regulatory Compliance</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-      <div>
-        <label class="form-label">Applicable Departments</label>
-        <input name="applicable_dept" class="input" placeholder="e.g. Flight Operations, Maintenance">
-      </div>
-      <div>
-        <label class="form-label">Applicable Fleet</label>
-        <input name="applicable_fleet" class="input" placeholder="e.g. All Aircraft / B737 / A320">
-      </div>
-      <div>
-        <label class="form-label">Document Owner</label>
-        <input name="document_owner" class="input" placeholder="Person responsible for content">
-      </div>
-      <div>
-        <label class="form-label">Responsible Post Holder</label>
-        <input name="responsible_post_holder" class="input" placeholder="e.g. Director of Flight Operations">
-      </div>
+      <div class="fg"><label class="fl">Regulatory Reference</label><input name="regulatory_reference" class="input" placeholder="e.g. CARC-OPS 1 / JAR-OPS 1"></div>
+      <div class="fg"><label class="fl">Reg. Authority</label><input name="reg_authority" class="input" placeholder="e.g. CARC, GCAA, EASA"></div>
     </div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;margin-bottom:14px">Review &amp; Approval</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-      <div>
-        <label class="form-label">Prepared By</label>
-        <input name="prepared_by" class="input">
-      </div>
-      <div>
-        <label class="form-label">Reviewed By</label>
-        <input name="reviewed_by" class="input">
-      </div>
-      <div>
-        <label class="form-label">Approved By</label>
-        <input name="approved_by" class="input">
-      </div>
-      <div>
-        <label class="form-label">Issue Date</label>
-        <input name="issue_date" type="date" class="input">
-      </div>
-      <div>
-        <label class="form-label">Revision Date</label>
-        <input name="revision_date" type="date" class="input">
-      </div>
-      <div>
-        <label class="form-label">Effective Date</label>
-        <input name="effective_date" type="date" class="input">
-      </div>
-      <div>
-        <label class="form-label">Next Review Date</label>
-        <input name="next_review_date" type="date" class="input">
-      </div>
-      <div>
-        <label class="form-label">Regulatory Reference</label>
-        <input name="regulatory_reference" class="input" placeholder="e.g. CARC CARS Part VI, CAR-OPS 1.030">
-      </div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px">
-    <div style="font-weight:700;margin-bottom:14px">Regulatory Approval</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-      <div>
-        <label class="form-label">Regulatory Authority</label>
-        <input name="reg_authority" class="input" placeholder="e.g. CARC, EASA, FAA">
-      </div>
-      <div>
-        <label class="form-label">Approval Required?</label>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:4px">
+      <div class="fg">
+        <label class="fl">Approval Required?</label>
         <select name="reg_approval_required" class="input">
           <option value="">No</option>
           <option value="1">Yes</option>
         </select>
       </div>
-      <div>
-        <label class="form-label">Approval Status</label>
+      <div class="fg">
+        <label class="fl">Approval Status</label>
         <select name="reg_approval_status" class="input">
           <option value="Not Required">Not Required</option>
           <option value="Pending Submission">Pending Submission</option>
           <option value="Submitted">Submitted</option>
           <option value="Under Authority Review">Under Authority Review</option>
           <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
         </select>
+      </div>
+      <div class="fg"><label class="fl">Approval Reference</label><input name="reg_approval_ref" class="input" placeholder="Authority approval ref"></div>
+    </div>
+  </div>
+
+  {# ── File Upload ── #}
+  <div class="card">
+    <div class="card-title">Attach Manual File <span style="font-weight:400;font-size:11px;color:var(--muted)">(optional — can be added later)</span></div>
+
+    <div class="upload-box" style="margin-bottom:12px">
+      <div class="upload-box-title">🔗 Option 1 — Paste a Direct File URL</div>
+      <div class="fg">
+        <input name="direct_file_url" class="input" placeholder="https://drive.google.com/file/d/…  or  SharePoint/OneDrive link">
+        <div class="fh">Google Drive, SharePoint, OneDrive, Dropbox — must be shareable link</div>
+      </div>
+      <div class="fg" style="margin-top:8px">
+        <label class="fl">Display Name</label>
+        <input name="file_display_name" class="input" placeholder="e.g. Operations Manual Part A v1.pdf">
+      </div>
+    </div>
+
+    <div style="text-align:center;color:var(--muted);font-size:11px;font-weight:600;margin:8px 0">— OR —</div>
+
+    <div class="upload-box">
+      <div class="upload-box-title">☁ Option 2 — Upload File
+        {% if not cloudinary_ready %}<span style="font-weight:400;color:#b91c1c"> (requires CLOUDINARY_URL in Render env)</span>{% endif %}
+      </div>
+      <div class="fg">
+        <input type="file" name="document_file" class="input" accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls"
+               {% if not cloudinary_ready %}disabled{% endif %}>
+        <div class="fh">PDF, DOCX, XLSX, PPTX — max 20 MB{% if not cloudinary_ready %} · Cloudinary not configured{% endif %}</div>
       </div>
     </div>
   </div>
 
   <div style="display:flex;gap:10px">
-    <button type="submit" class="btn-primary">Create Manual</button>
-    <a href="{{ url_for('dms_operational_manuals') }}" class="btn-outline">Cancel</a>
+    <button type="submit" class="btn-primary" style="padding:10px 24px">Create Operational Manual</button>
+    <a href="{{ url_for('dms_operational_manuals') }}" style="padding:10px 20px;font-size:12px;font-weight:600;color:var(--muted);text-decoration:none">Cancel</a>
   </div>
 </form>
+
 {% endblock %}

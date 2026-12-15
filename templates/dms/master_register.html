@@ -1,76 +1,108 @@
 {% extends "base.html" %}
 {% block title %}Master Document Register — AviaS{% endblock %}
 {% block content %}
-<div class="page-header">
+
+<div class="page-header" style="margin-bottom:16px">
   <div>
-    <div class="page-sub"><a href="{{ url_for('dms_library') }}">DMS</a> › Master Register</div>
-    <div class="page-title">📊 Master Document Register</div>
-    <div class="page-sub">Generated {{ today }}</div>
+    <div class="page-sub"><a href="{{ url_for('dms_dashboard') }}">Document Control</a> › Master Register</div>
+    <div class="page-title">Master Document Register</div>
+    <div class="page-sub" style="margin-top:4px">Generated {{ now.strftime('%d %B %Y') if now else '' }} · All active controlled documents</div>
   </div>
-  <button onclick="window.print()" class="btn-outline">🖨 Print</button>
+  <div style="display:flex;gap:8px">
+    <button onclick="window.print()" class="btn btn-nav btn-sm">🖨 Print</button>
+    <a href="{{ url_for('dms_library') }}" class="btn btn-nav btn-sm">Library</a>
+  </div>
 </div>
 
-<div class="card">
-  <table style="width:100%;border-collapse:collapse;font-size:12px" id="masterTable">
+{# Summary stats #}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px">
+  <div class="mini-stat"><div class="mini-n">{{ docs|length }}</div><div class="mini-l">Total Docs</div></div>
+  <div class="mini-stat"><div class="mini-n">{{ docs|selectattr('status','equalto','Active')|list|length }}</div><div class="mini-l">Active</div></div>
+  <div class="mini-stat"><div class="mini-n">{{ cats|length }}</div><div class="mini-l">Categories</div></div>
+</div>
+
+{# Documents grouped by category #}
+{% if cat_groups %}
+  {% for cat, cat_docs in cat_groups.items() %}
+  <div class="card" style="margin-bottom:16px;padding:0;overflow:hidden">
+    <div style="background:var(--navy);color:#fff;padding:10px 16px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px">
+      {{ cat }}
+      <span style="float:right;font-weight:400;opacity:.7">{{ cat_docs|length }} document{% if cat_docs|length != 1 %}s{% endif %}</span>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Doc Number</th><th>Title</th><th>Issue / Rev</th>
+          <th>Issue Date</th><th>Review Date</th><th>Responsible</th>
+          <th>Classification</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in cat_docs %}
+        <tr>
+          <td style="font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:11px">
+            <a href="{{ url_for('dms_detail', doc_id=d.id) }}" class="link-primary">{{ d.doc_number }}</a>
+          </td>
+          <td style="font-weight:600;font-size:12px">{{ d.title }}</td>
+          <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">
+            {{ d.issue_number or '—' }} / {{ d.revision_number or '—' }}
+          </td>
+          <td style="font-size:11px">{{ d.issue_date.strftime('%d %b %Y') if d.issue_date else '—' }}</td>
+          <td style="font-size:11px">{{ d.next_review_date.strftime('%d %b %Y') if d.next_review_date else '—' }}</td>
+          <td style="font-size:11px">{{ d.responsible_manager or '—' }}</td>
+          <td>
+            {% if d.classification == 'CONFIDENTIAL' %}<span class="pill pill-red">{{ d.classification }}</span>
+            {% elif d.classification == 'RESTRICTED' %}<span class="pill pill-amber">{{ d.classification }}</span>
+            {% elif d.classification == 'INTERNAL' %}<span class="pill pill-blue">{{ d.classification }}</span>
+            {% else %}<span class="pill pill-muted">{{ d.classification or 'INTERNAL' }}</span>{% endif %}
+          </td>
+          <td>
+            {% if d.status == 'Active' %}<span class="pill pill-green">Active</span>
+            {% elif d.status == 'Archived' %}<span class="pill pill-muted">Archived</span>
+            {% elif d.status == 'Draft' %}<span class="pill pill-muted">Draft</span>
+            {% else %}<span class="pill pill-muted">{{ d.status }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+{% elif docs %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table">
     <thead>
-      <tr style="border-bottom:2px solid var(--border);background:var(--surface-hover)">
-        <th style="text-align:left;padding:6px 8px;white-space:nowrap">#</th>
-        <th style="text-align:left;padding:6px 8px;white-space:nowrap">Doc Number</th>
-        <th style="text-align:left;padding:6px 8px">Title</th>
-        <th style="text-align:left;padding:6px 8px">Category</th>
-        <th style="text-align:left;padding:6px 8px">Department</th>
-        <th style="text-align:left;padding:6px 8px">Owner</th>
-        <th style="text-align:left;padding:6px 8px">Classification</th>
-        <th style="text-align:left;padding:6px 8px">Version</th>
-        <th style="text-align:left;padding:6px 8px">Status</th>
-        <th style="text-align:left;padding:6px 8px">Effective Date</th>
-        <th style="text-align:left;padding:6px 8px">Review Due</th>
-        <th style="text-align:left;padding:6px 8px">Mandatory</th>
+      <tr>
+        <th>Doc Number</th><th>Title</th><th>Category</th><th>Issue / Rev</th>
+        <th>Issue Date</th><th>Review Date</th><th>Status</th>
       </tr>
     </thead>
     <tbody>
-    {% for doc in docs %}
-    {% set cv = none %}
-    {% if doc.current_version_id %}
-      {% for v in doc.versions %}{% if v.id == doc.current_version_id %}{% set cv = v %}{% endif %}{% endfor %}
-    {% endif %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:5px 8px;color:var(--muted)">{{ loop.index }}</td>
-      <td style="padding:5px 8px;font-weight:700;white-space:nowrap">
-        <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" style="color:var(--primary)">{{ doc.doc_number }}</a>
-      </td>
-      <td style="padding:5px 8px">{{ doc.title }}</td>
-      <td style="padding:5px 8px">{{ doc.category.name if doc.category else '—' }}</td>
-      <td style="padding:5px 8px">{{ doc.department or '—' }}</td>
-      <td style="padding:5px 8px">{{ doc.document_owner or '—' }}</td>
-      <td style="padding:5px 8px">{{ doc.classification }}</td>
-      <td style="padding:5px 8px">{{ cv.version_number if cv else '—' }}</td>
-      <td style="padding:5px 8px">
-        <span style="padding:2px 6px;border-radius:4px;font-size:11px;
-          background:{% if doc.status=='Active' %}#dcfce7{% else %}#f1f5f9{% endif %};
-          color:{% if doc.status=='Active' %}#16a34a{% else %}#64748b{% endif %}">{{ doc.status }}</span>
-      </td>
-      <td style="padding:5px 8px;white-space:nowrap">{{ cv.effective_date if cv and cv.effective_date else '—' }}</td>
-      <td style="padding:5px 8px;white-space:nowrap">
-        {% set nrd = doc.next_review_date if doc.next_review_date is defined else none %}
-        {% if nrd %}
-          <span style="color:{% if nrd < today %}#dc2626{% elif (nrd - today).days <= 90 %}#d97706{% else %}inherit{% endif %}">{{ nrd }}</span>
-        {% else %}—{% endif %}
-      </td>
-      <td style="padding:5px 8px;text-align:center">{{ '✓' if doc.is_mandatory_reading else '' }}</td>
-    </tr>
-    {% else %}
-    <tr><td colspan="12" style="padding:20px;text-align:center;color:var(--muted)">No documents in register.</td></tr>
-    {% endfor %}
+      {% for d in docs %}
+      <tr>
+        <td style="font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:11px">
+          <a href="{{ url_for('dms_detail', doc_id=d.id) }}" class="link-primary">{{ d.doc_number }}</a>
+        </td>
+        <td style="font-weight:600;font-size:12px">{{ d.title }}</td>
+        <td style="font-size:11px">{{ d.category.name if d.category else '—' }}</td>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:11px">{{ d.issue_number or '—' }} / {{ d.revision_number or '—' }}</td>
+        <td style="font-size:11px">{{ d.issue_date.strftime('%d %b %Y') if d.issue_date else '—' }}</td>
+        <td style="font-size:11px">{{ d.next_review_date.strftime('%d %b %Y') if d.next_review_date else '—' }}</td>
+        <td>
+          {% if d.status == 'Active' %}<span class="pill pill-green">Active</span>
+          {% else %}<span class="pill pill-muted">{{ d.status }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
+{% else %}
+<div class="card"><div class="empty-sub" style="padding:32px 0">No documents in the register.</div></div>
+{% endif %}
 
-<style>
-@media print {
-  .page-header button, nav, .sidebar { display:none; }
-  body { font-size:10px; }
-  table { font-size:10px; }
-}
-</style>
+<div style="margin-top:16px;font-size:10px;color:var(--muted);text-align:center">
+  AviaS Aviation Safety Management System · Document Control Register · Printed {{ now.strftime('%d %B %Y %H:%M') if now else '' }}
+</div>
+
 {% endblock %}

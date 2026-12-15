@@ -1,79 +1,90 @@
 {% extends "base.html" %}
 {% block title %}Document Change Requests — AviaS{% endblock %}
 {% block content %}
+
 <div class="page-header">
   <div>
-    <div class="page-sub"><a href="{{ url_for('dms_library') }}">DMS</a> › Change Requests</div>
-    <div class="page-title">📝 Document Change Requests</div>
+    <div class="page-sub"><a href="{{ url_for('dms_dashboard') }}">Document Control</a> › Change Requests</div>
+    <div class="page-title">Document Change Requests</div>
   </div>
-  <div style="display:flex;gap:8px">
-    <a href="{{ url_for('dms_new_change_request') }}" class="btn-primary">+ New DCR</a>
-  </div>
+  <a href="{{ url_for('dms_new_change_request') }}" class="btn btn-gold btn-sm">+ New DCR</a>
+</div>
+
+{# Status filter #}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+  <form method="get" style="display:flex;gap:8px;flex-wrap:wrap">
+    <select name="status" class="input" style="width:auto;min-width:160px" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for s in ['Submitted','Under Review','Accepted','Rejected','In Progress','Completed'] %}
+      <option value="{{ s }}" {% if status_f == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    {% if status_f %}
+    <a href="{{ url_for('dms_change_requests') }}" class="btn btn-nav btn-sm" style="align-self:center">✕ Clear</a>
+    {% endif %}
+  </form>
+  <span style="font-size:11px;color:var(--muted);margin-left:auto">{{ dcrs|length }} request{% if dcrs|length != 1 %}s{% endif %}</span>
 </div>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% for cat, msg in messages %}
-    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
   {% endfor %}
 {% endwith %}
 
-{# Filter #}
-<form method="get" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
-  <select name="status" class="input" onchange="this.form.submit()">
-    <option value="">All Statuses</option>
-    {% for s in ['Submitted','Under Review','Accepted','Rejected','In Progress','Completed'] %}
-    <option value="{{ s }}" {% if status_f == s %}selected{% endif %}>{{ s }}</option>
-    {% endfor %}
-  </select>
-  {% if status_f %}<a href="{{ url_for('dms_change_requests') }}" class="btn-outline">Clear</a>{% endif %}
-</form>
-
 {% if dcrs %}
-<div class="card">
-  <table style="width:100%;border-collapse:collapse;font-size:13px">
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table">
     <thead>
-      <tr style="border-bottom:2px solid var(--border)">
-        <th style="text-align:left;padding:6px 10px">DCR No.</th>
-        <th style="text-align:left;padding:6px 10px">Document</th>
-        <th style="text-align:left;padding:6px 10px">Requester</th>
-        <th style="text-align:left;padding:6px 10px">Dept</th>
-        <th style="text-align:left;padding:6px 10px">Urgency</th>
-        <th style="text-align:left;padding:6px 10px">Status</th>
-        <th style="text-align:left;padding:6px 10px">Date</th>
-        <th style="padding:6px 10px"></th>
+      <tr>
+        <th>DCR No.</th>
+        <th>Document</th>
+        <th>Reason</th>
+        <th>Urgency</th>
+        <th>Requester</th>
+        <th>Status</th>
+        <th>Submitted</th>
       </tr>
     </thead>
     <tbody>
-    {% for dcr in dcrs %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 10px;font-weight:700">{{ dcr.request_number }}</td>
-      <td style="padding:8px 10px">
-        {% if dcr.doc_id %}
-          <a href="{{ url_for('dms_detail', doc_id=dcr.doc_id) }}" style="color:var(--primary)">{{ dcr.doc_number or dcr.doc_id }}</a>
-        {% else %}
-          {{ (dcr.doc_number or dcr.doc_title or '—')|truncate(40) }}
-        {% endif %}
-      </td>
-      <td style="padding:8px 10px">{{ dcr.requester }}</td>
-      <td style="padding:8px 10px;color:var(--muted)">{{ dcr.requester_dept or '—' }}</td>
-      <td style="padding:8px 10px">
-        <span class="pill {% if dcr.urgency == 'Critical' %}pill-red{% elif dcr.urgency == 'Urgent' %}pill-orange{% else %}pill-muted{% endif %}">{{ dcr.urgency }}</span>
-      </td>
-      <td style="padding:8px 10px">
-        <span class="pill {% if dcr.status in ['Accepted','Completed'] %}pill-green{% elif dcr.status == 'Rejected' %}pill-red{% elif dcr.status == 'Under Review' %}pill-navy{% else %}pill-muted{% endif %}">{{ dcr.status }}</span>
-      </td>
-      <td style="padding:8px 10px;color:var(--muted)">{{ dcr.request_date }}</td>
-      <td style="padding:8px 10px">
-        <a href="{{ url_for('dms_change_request_detail', dcr_id=dcr.id) }}" class="btn-outline" style="font-size:12px">View</a>
-      </td>
-    </tr>
-    {% endfor %}
+      {% for dcr in dcrs %}
+      <tr>
+        <td><a href="{{ url_for('dms_change_request_detail', dcr_id=dcr.id) }}" class="link-primary" style="font-family:'IBM Plex Mono',monospace">{{ dcr.request_number }}</a></td>
+        <td>
+          {% if dcr.doc %}
+          <div style="font-weight:600;font-size:12px">{{ dcr.doc.title }}</div>
+          <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ dcr.doc.id }}</div>
+          {% else %}—{% endif %}
+        </td>
+        <td style="max-width:220px;color:var(--text)">{{ (dcr.reason or '—')|truncate(70) }}</td>
+        <td>
+          {% if dcr.urgency == 'Critical' %}<span class="pill pill-red">Critical</span>
+          {% elif dcr.urgency == 'Urgent' %}<span class="pill pill-amber">Urgent</span>
+          {% else %}<span class="pill pill-muted">Routine</span>{% endif %}
+        </td>
+        <td style="font-size:12px">{{ dcr.requester or '—' }}</td>
+        <td>
+          {% if dcr.status == 'Submitted' %}<span class="pill pill-blue">Submitted</span>
+          {% elif dcr.status == 'Under Review' %}<span class="pill pill-blue">Under Review</span>
+          {% elif dcr.status == 'Accepted' %}<span class="pill pill-green">Accepted</span>
+          {% elif dcr.status == 'Rejected' %}<span class="pill pill-red">Rejected</span>
+          {% elif dcr.status == 'In Progress' %}<span class="pill pill-amber">In Progress</span>
+          {% elif dcr.status == 'Completed' %}<span class="pill pill-muted">Completed</span>
+          {% else %}<span class="pill pill-muted">{{ dcr.status }}</span>{% endif %}
+        </td>
+        <td style="font-size:11px">{{ dcr.created_at.strftime('%d %b %Y') if dcr.created_at else '—' }}</td>
+      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
 {% else %}
-<div class="card" style="text-align:center;padding:40px;color:var(--muted)">
-  No change requests found. <a href="{{ url_for('dms_new_change_request') }}" style="color:var(--primary)">Submit the first one</a>.
+<div class="card">
+  <div class="empty-sub" style="padding:32px 0">
+    No change requests found.
+    <div style="margin-top:10px"><a href="{{ url_for('dms_new_change_request') }}" class="btn-primary">+ Submit First DCR</a></div>
+  </div>
 </div>
 {% endif %}
+
 {% endblock %}

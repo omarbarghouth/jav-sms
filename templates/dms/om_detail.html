@@ -1,201 +1,258 @@
 {% extends "base.html" %}
 {% block title %}{{ om.manual_ref }} — {{ om.title }}{% endblock %}
 {% block content %}
+
 <div class="page-header">
   <div>
     <div class="page-sub"><a href="{{ url_for('dms_operational_manuals') }}">Operational Manuals</a> › {{ om.manual_ref }}</div>
-    <div class="page-title">📘 {{ om.manual_ref }} — {{ om.title }}</div>
-    <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+    <div class="page-title">{{ om.manual_ref }} — {{ om.title }}</div>
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
       <span class="pill pill-navy">{{ om.manual_type }}</span>
-      <span class="pill {% if om.status == 'Effective' %}pill-green{% elif om.status == 'Released' %}pill-navy{% elif om.status in ['Draft','Under Review'] %}pill-muted{% elif om.status in ['Superseded','Obsolete'] %}pill-red{% else %}pill-muted{% endif %}">{{ om.status }}</span>
+      {% if om.status == 'Effective' %}<span class="pill pill-green">{{ om.status }}</span>
+      {% elif om.status == 'Released' %}<span class="pill pill-blue">{{ om.status }}</span>
+      {% elif om.status == 'Approved' %}<span class="pill pill-blue">{{ om.status }}</span>
+      {% elif om.status in ['Under Review','Under Revision'] %}<span class="pill pill-amber">{{ om.status }}</span>
+      {% elif om.status == 'Draft' %}<span class="pill pill-muted">{{ om.status }}</span>
+      {% elif om.status in ['Superseded','Obsolete'] %}<span class="pill pill-red">{{ om.status }}</span>
+      {% else %}<span class="pill pill-muted">{{ om.status }}</span>{% endif %}
       <span class="pill pill-muted">Issue {{ om.issue_number or '—' }} / Rev {{ om.revision_number or '—' }}</span>
     </div>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start">
     {% set transitions = {'Draft':'Under Review','Under Review':'Approved','Approved':'Released','Released':'Effective','Effective':'Under Revision','Under Revision':'Released'} %}
     {% if om.status in transitions %}
     <form method="post" action="{{ url_for('dms_om_advance', om_id=om.id) }}"
           onsubmit="return confirm('Advance status to {{ transitions[om.status] }}?')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn-primary">Advance → {{ transitions[om.status] }}</button>
+      <button class="btn btn-gold btn-sm">Advance → {{ transitions[om.status] }}</button>
     </form>
+    {% endif %}
+    {% if om.file_url %}
+    <a href="{{ om.file_url }}" target="_blank" class="btn btn-nav btn-sm">📄 View Manual</a>
     {% endif %}
   </div>
 </div>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% for cat, msg in messages %}
-    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
   {% endfor %}
 {% endwith %}
 
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
-  {# Main info #}
-  <div>
-    <div class="card" style="margin-bottom:16px">
-      <div style="font-weight:700;margin-bottom:12px">Manual Details</div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px">
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+
+  {# ══ LEFT COLUMN ══ #}
+  <div style="display:flex;flex-direction:column;gap:14px">
+
+    {# Manual Details #}
+    <div class="card">
+      <div class="card-title">Manual Details</div>
+      <div class="info-grid">
         {% for label, val in [
-          ('Manual Type', om.manual_type),
-          ('Issue Number', om.issue_number or '—'),
-          ('Revision Number', om.revision_number or '—'),
-          ('Issue Date', om.issue_date or '—'),
-          ('Revision Date', om.revision_date or '—'),
-          ('Effective Date', om.effective_date or '—'),
-          ('Next Review Date', om.next_review_date or '—'),
-          ('Applicable Departments', om.applicable_dept or '—'),
-          ('Applicable Fleet', om.applicable_fleet or '—'),
-          ('Document Owner', om.document_owner or '—'),
+          ('Manual Type',           om.manual_type),
+          ('Issue Number',          om.issue_number or '—'),
+          ('Revision Number',       om.revision_number or '—'),
+          ('Issue Date',            om.issue_date.strftime('%d %b %Y') if om.issue_date else '—'),
+          ('Revision Date',         om.revision_date.strftime('%d %b %Y') if om.revision_date else '—'),
+          ('Effective Date',        om.effective_date.strftime('%d %b %Y') if om.effective_date else '—'),
+          ('Next Review Date',      om.next_review_date.strftime('%d %b %Y') if om.next_review_date else '—'),
+          ('Applicable Dept.',      om.applicable_dept or '—'),
+          ('Applicable Fleet',      om.applicable_fleet or '—'),
+          ('Document Owner',        om.document_owner or '—'),
           ('Responsible Post Holder', om.responsible_post_holder or '—'),
-          ('Prepared By', om.prepared_by or '—'),
-          ('Reviewed By', om.reviewed_by or '—'),
-          ('Approved By', om.approved_by or '—'),
-          ('Regulatory Reference', om.regulatory_reference or '—'),
+          ('Prepared By',           om.prepared_by or '—'),
+          ('Reviewed By',           om.reviewed_by or '—'),
+          ('Approved By',           om.approved_by or '—'),
+          ('Regulatory Reference',  om.regulatory_reference or '—'),
         ] %}
-        <tr><td style="padding:4px 0;color:var(--muted);width:200px">{{ label }}</td><td>{{ val }}</td></tr>
+        <div class="ig-row"><div class="ig-l">{{ label }}</div><div class="ig-v">{{ val }}</div></div>
         {% endfor %}
-      </table>
-      {% if om.description %}
-      <div style="margin-top:12px">
-        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">SCOPE / DESCRIPTION</div>
-        <div style="font-size:13px">{{ om.description }}</div>
+        {% if om.description %}
+        <div class="ig-row"><div class="ig-l">Scope / Description</div><div class="ig-v">{{ om.description }}</div></div>
+        {% endif %}
       </div>
-      {% endif %}
     </div>
 
-    {# Regulatory approval #}
+    {# Regulatory Approval #}
     {% if om.reg_approval_required %}
-    <div class="card" style="margin-bottom:16px">
-      <div style="font-weight:700;margin-bottom:10px">⚖️ Regulatory Approval</div>
-      <table style="width:100%;border-collapse:collapse;font-size:13px">
-        <tr><td style="padding:4px 0;color:var(--muted);width:200px">Authority</td><td>{{ om.reg_authority or '—' }}</td></tr>
-        <tr><td style="padding:4px 0;color:var(--muted)">Approval Status</td>
-            <td><span class="pill {% if om.reg_approval_status == 'Approved' %}pill-green{% elif om.reg_approval_status in ['Submitted','Under Authority Review'] %}pill-navy{% elif om.reg_approval_status == 'Rejected' %}pill-red{% else %}pill-muted{% endif %}">{{ om.reg_approval_status }}</span></td></tr>
-        <tr><td style="padding:4px 0;color:var(--muted)">Approval Reference</td><td>{{ om.reg_approval_ref or '—' }}</td></tr>
-        <tr><td style="padding:4px 0;color:var(--muted)">Approval Date</td><td>{{ om.reg_approval_date or '—' }}</td></tr>
-      </table>
+    <div class="card">
+      <div class="card-title">Regulatory Approval</div>
+      <div class="info-grid">
+        <div class="ig-row"><div class="ig-l">Authority</div><div class="ig-v">{{ om.reg_authority or '—' }}</div></div>
+        <div class="ig-row">
+          <div class="ig-l">Approval Status</div>
+          <div class="ig-v">
+            {% if om.reg_approval_status == 'Approved' %}<span class="pill pill-green">{{ om.reg_approval_status }}</span>
+            {% elif om.reg_approval_status in ['Submitted','Under Authority Review'] %}<span class="pill pill-blue">{{ om.reg_approval_status }}</span>
+            {% elif om.reg_approval_status == 'Rejected' %}<span class="pill pill-red">{{ om.reg_approval_status }}</span>
+            {% else %}<span class="pill pill-muted">{{ om.reg_approval_status or 'Not Required' }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="ig-row"><div class="ig-l">Approval Reference</div><div class="ig-v">{{ om.reg_approval_ref or '—' }}</div></div>
+        <div class="ig-row"><div class="ig-l">Approval Date</div><div class="ig-v">{{ om.reg_approval_date.strftime('%d %b %Y') if om.reg_approval_date else '—' }}</div></div>
+        {% if om.reg_approval_letter_url %}
+        <div class="ig-row"><div class="ig-l">Approval Letter</div><div class="ig-v"><a href="{{ om.reg_approval_letter_url }}" target="_blank" class="link-primary">📎 View Letter</a></div></div>
+        {% endif %}
+      </div>
     </div>
     {% endif %}
 
-    {# Revision history #}
-    <div class="card" style="margin-bottom:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div style="font-weight:700">Revision History</div>
+    {# Current File #}
+    <div class="card">
+      <div class="card-title">Current Manual File</div>
+      {% if om.file_url %}
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
+        <span style="font-size:28px">📄</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ om.file_name or 'Manual File' }}</div>
+          <div class="fh">Issue {{ om.issue_number or '—' }} / Rev {{ om.revision_number or '—' }}</div>
+        </div>
+        <a href="{{ om.file_url }}" target="_blank" class="btn-primary" style="white-space:nowrap">View / Download</a>
       </div>
+      {% else %}
+      <div class="empty-sub">No file attached yet. Upload one below or via Add Revision.</div>
+      {% endif %}
+
+      {# Upload / replace file #}
+      <details style="margin-top:14px">
+        <summary class="details-toggle">⬆ {{ 'Replace' if om.file_url else 'Upload' }} Manual File</summary>
+        <form method="post" action="{{ url_for('dms_om_add_revision', om_id=om.id) }}"
+              enctype="multipart/form-data" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">
+            Uploading a file here creates a new revision record and replaces the current manual file.
+          </div>
+
+          <div class="upload-box">
+            <div class="upload-box-title">🔗 Option 1 — Paste a Direct File URL</div>
+            <div class="fg">
+              <input name="direct_file_url" class="input" placeholder="https://drive.google.com/… or SharePoint link">
+              <div class="fh">Must be a publicly accessible or team-shared link</div>
+            </div>
+            <div class="fg" style="margin-top:8px">
+              <label class="fl">Display Name</label>
+              <input name="file_display_name" class="input" placeholder="e.g. OM-A Issue 02 Rev 01.pdf">
+            </div>
+          </div>
+
+          <div style="text-align:center;color:var(--muted);font-size:11px;font-weight:600">— OR —</div>
+
+          <div class="upload-box">
+            <div class="upload-box-title">☁ Option 2 — Upload File
+              {% if not cloudinary_ready %}<span style="font-weight:400;color:#b91c1c"> (Cloudinary not configured)</span>{% endif %}
+            </div>
+            <div class="fg">
+              <input type="file" name="document_file" class="input" accept=".pdf,.docx,.xlsx,.doc"
+                     {% if not cloudinary_ready %}disabled{% endif %}>
+            </div>
+          </div>
+
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px">
+            <div class="upload-box-title" style="margin-bottom:10px">Revision Record (required)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="fg"><label class="fl">Issue No. <span style="color:var(--red)">*</span></label><input name="issue_number" class="input" value="{{ om.issue_number or '' }}" required></div>
+              <div class="fg"><label class="fl">Revision No. <span style="color:var(--red)">*</span></label><input name="revision_number" class="input" placeholder="e.g. 01" required></div>
+              <div class="fg"><label class="fl">Revision Date</label><input type="date" name="revision_date" class="input"></div>
+              <div class="fg"><label class="fl">Effective Date</label><input type="date" name="effective_date" class="input"></div>
+            </div>
+            <div class="fg" style="margin-top:8px"><label class="fl">Description <span style="color:var(--red)">*</span></label><textarea name="description" class="input" rows="2" placeholder="Summary of changes…" required></textarea></div>
+            <div class="fg" style="margin-top:8px"><label class="fl">Chapters Affected</label><input name="chapters_affected" class="input" placeholder="e.g. 3, 4.2, Appendix B"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+              <div class="fg"><label class="fl">Approved By</label><input name="approved_by" class="input"></div>
+              <div class="fg"><label class="fl">Approval Date</label><input type="date" name="approval_date" class="input"></div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary">Save Revision &amp; Update File</button>
+        </form>
+      </details>
+    </div>
+
+    {# Revision History Table #}
+    <div class="card">
+      <div class="card-title">Revision History</div>
       {% if revisions %}
-      <table style="width:100%;border-collapse:collapse;font-size:12px">
-        <thead><tr style="border-bottom:2px solid var(--border)">
-          <th style="text-align:left;padding:4px 8px">Issue</th>
-          <th style="text-align:left;padding:4px 8px">Rev.</th>
-          <th style="text-align:left;padding:4px 8px">Date</th>
-          <th style="text-align:left;padding:4px 8px">Chapters</th>
-          <th style="text-align:left;padding:4px 8px">Description</th>
-          <th style="text-align:left;padding:4px 8px">Approved By</th>
-          <th style="text-align:left;padding:4px 8px">Status</th>
-        </tr></thead>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Issue</th><th>Rev.</th><th>Date</th><th>Chapters</th>
+            <th>Description</th><th>Approved By</th><th>File</th><th>Status</th>
+          </tr>
+        </thead>
         <tbody>
-        {% for rev in revisions %}
-        <tr style="border-bottom:1px solid var(--border){% if rev.status=='Current' %};background:var(--surface-hover){% endif %}">
-          <td style="padding:4px 8px">{{ rev.issue_number or '—' }}</td>
-          <td style="padding:4px 8px;font-weight:700">{{ rev.revision_number }}</td>
-          <td style="padding:4px 8px">{{ rev.revision_date or '—' }}</td>
-          <td style="padding:4px 8px;color:var(--muted)">{{ (rev.chapters_affected or '—')|truncate(30) }}</td>
-          <td style="padding:4px 8px">{{ rev.description|truncate(60) }}</td>
-          <td style="padding:4px 8px">{{ rev.approved_by or '—' }}</td>
-          <td style="padding:4px 8px"><span class="pill {% if rev.status=='Current' %}pill-green{% else %}pill-muted{% endif %}">{{ rev.status }}</span></td>
-        </tr>
-        {% endfor %}
+          {% for rev in revisions %}
+          <tr {% if rev.status == 'Current' %}style="background:#f0fdf4"{% endif %}>
+            <td style="font-family:'IBM Plex Mono',monospace">{{ rev.issue_number or '—' }}</td>
+            <td style="font-family:'IBM Plex Mono',monospace;font-weight:700">{{ rev.revision_number }}</td>
+            <td>{{ rev.revision_date.strftime('%d %b %Y') if rev.revision_date else '—' }}</td>
+            <td style="color:var(--muted)">{{ (rev.chapters_affected or '—')|truncate(25) }}</td>
+            <td>{{ rev.description|truncate(55) }}</td>
+            <td>{{ rev.approved_by or '—' }}</td>
+            <td>{% if rev.file_url %}<a href="{{ rev.file_url }}" target="_blank" class="link-primary" style="font-size:11px">📄 View</a>{% else %}—{% endif %}</td>
+            <td><span class="pill {% if rev.status == 'Current' %}pill-green{% else %}pill-muted{% endif %}">{{ rev.status }}</span></td>
+          </tr>
+          {% endfor %}
         </tbody>
       </table>
       {% else %}
-      <div style="color:var(--muted);font-size:13px">No revision history yet.</div>
+      <div class="empty-sub">No revision records yet.</div>
       {% endif %}
     </div>
+
   </div>
 
-  {# Sidebar: Edit + Add Revision #}
-  <div>
-    {# Edit #}
-    <details class="card" style="margin-bottom:16px">
-      <summary style="font-weight:700;cursor:pointer">✏️ Edit Manual</summary>
-      <form method="post" action="{{ url_for('dms_om_edit', om_id=om.id) }}" style="margin-top:12px">
+  {# ══ RIGHT COLUMN ══ #}
+  <div style="display:flex;flex-direction:column;gap:14px">
+
+    {# Edit panel #}
+    <details class="card">
+      <summary class="details-toggle">✏ Edit Manual Details</summary>
+      <form method="post" action="{{ url_for('dms_om_edit', om_id=om.id) }}"
+            style="margin-top:12px;display:flex;flex-direction:column;gap:8px">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Status</label>
+        <div class="fg">
+          <label class="fl">Status</label>
           <select name="status" class="input">
             {% for s in ['Draft','Under Review','Approved','Released','Effective','Under Revision','Superseded','Obsolete'] %}
             <option value="{{ s }}" {% if om.status == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
           </select>
         </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Reg. Approval Status</label>
+        <div class="fg"><label class="fl">Document Owner</label><input name="document_owner" class="input" value="{{ om.document_owner or '' }}"></div>
+        <div class="fg"><label class="fl">Reg. Approval Status</label>
           <select name="reg_approval_status" class="input">
             {% for s in ['Not Required','Pending Submission','Submitted','Under Authority Review','Approved','Rejected'] %}
             <option value="{{ s }}" {% if om.reg_approval_status == s %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
           </select>
         </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Reg. Approval Reference</label>
-          <input name="reg_approval_ref" class="input" value="{{ om.reg_approval_ref or '' }}">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Reg. Approval Date</label>
-          <input name="reg_approval_date" type="date" class="input" value="{{ om.reg_approval_date or '' }}">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Next Review Date</label>
-          <input name="next_review_date" type="date" class="input" value="{{ om.next_review_date or '' }}">
-        </div>
-        <button type="submit" class="btn-primary" style="width:100%;font-size:13px">Save Changes</button>
+        <div class="fg"><label class="fl">Approval Reference</label><input name="reg_approval_ref" class="input" value="{{ om.reg_approval_ref or '' }}"></div>
+        <div class="fg"><label class="fl">Approval Date</label><input name="reg_approval_date" type="date" class="input" value="{{ om.reg_approval_date|string if om.reg_approval_date else '' }}"></div>
+        <div class="fg"><label class="fl">Next Review Date</label><input name="next_review_date" type="date" class="input" value="{{ om.next_review_date|string if om.next_review_date else '' }}"></div>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:4px">Save Changes</button>
       </form>
     </details>
 
-    {# Add Revision #}
-    <div class="card" style="border:1px solid var(--primary)">
-      <div style="font-weight:700;margin-bottom:12px">+ Add Revision</div>
-      <form method="post" action="{{ url_for('dms_om_add_revision', om_id=om.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Issue No. *</label>
-          <input name="issue_number" class="input" placeholder="e.g. 02" required>
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Revision No. *</label>
-          <input name="revision_number" class="input" placeholder="e.g. 03" required>
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Revision Date</label>
-          <input name="revision_date" type="date" class="input">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Effective Date</label>
-          <input name="effective_date" type="date" class="input">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Chapters Affected</label>
-          <input name="chapters_affected" class="input" placeholder="e.g. 3, 4.2, Appendix B">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Description *</label>
-          <textarea name="description" class="input" rows="2" required></textarea>
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Reason</label>
-          <textarea name="reason" class="input" rows="2"></textarea>
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Approved By</label>
-          <input name="approved_by" class="input">
-        </div>
-        <div style="margin-bottom:8px">
-          <label class="form-label" style="font-size:11px">Approval Date</label>
-          <input name="approval_date" type="date" class="input">
-        </div>
-        <button type="submit" class="btn-primary" style="width:100%;font-size:13px">Save Revision</button>
-      </form>
+    {# Quick stats #}
+    <div class="card">
+      <div class="card-title">Summary</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="mini-stat"><div class="mini-n">{{ revisions|length }}</div><div class="mini-l">Revisions</div></div>
+        <div class="mini-stat"><div class="mini-n">{{ revisions|selectattr('status','equalto','Current')|list|length }}</div><div class="mini-l">Current</div></div>
+      </div>
     </div>
+
+    {# Metadata #}
+    <div class="card">
+      <div class="card-title">Record Info</div>
+      <div class="info-grid">
+        <div class="ig-row"><div class="ig-l">Created By</div><div class="ig-v">{{ om.created_by or '—' }}</div></div>
+        <div class="ig-row"><div class="ig-l">Created</div><div class="ig-v">{{ om.created_at.strftime('%d %b %Y %H:%M') if om.created_at else '—' }}</div></div>
+        <div class="ig-row"><div class="ig-l">Last Updated</div><div class="ig-v">{{ om.updated_at.strftime('%d %b %Y %H:%M') if om.updated_at else '—' }}</div></div>
+      </div>
+    </div>
+
   </div>
 </div>
+
 {% endblock %}
