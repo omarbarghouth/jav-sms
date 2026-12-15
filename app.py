@@ -18843,25 +18843,40 @@ def doclib_upload(folder_id):
             folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
 
     file = request.files.get('file')
-    if not file or not file.filename:
-        flash('Please select a file to upload.', 'error')
+    direct_url = request.form.get('direct_file_url', '').strip()
+    has_file = file and file.filename
+    has_url = bool(direct_url)
+
+    if not has_file and not has_url and not request.form.get('doc_title', '').strip():
+        flash('Please select a file, provide a URL, or enter a document title.', 'error')
         return render_template('doclib/upload.html',
             folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
 
-    filename = file.filename
-    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    file_url = cloudinary_id = None
+    file_size = 0
+    filename = ''
+    ext = ''
 
-    if not cloudinary_ready:
-        flash('File storage (Cloudinary) is not configured. Contact your administrator.', 'error')
-        return render_template('doclib/upload.html',
-            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
-
-    try:
-        file_url, cloudinary_id, file_size = _doclib_cloudinary_upload(file, filename)
-    except Exception as e:
-        flash(f'Upload failed: {e}', 'error')
-        return render_template('doclib/upload.html',
-            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+    if has_file:
+        filename = file.filename
+        ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+        if cloudinary_ready:
+            try:
+                file_url, cloudinary_id, file_size = _doclib_cloudinary_upload(file, filename)
+            except Exception as e:
+                flash(f'Upload failed: {e}', 'error')
+                return render_template('doclib/upload.html',
+                    folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+        else:
+            flash('Cloudinary not configured — file not stored. Use the direct URL option instead.', 'error')
+            return render_template('doclib/upload.html',
+                folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+    elif has_url:
+        file_url = direct_url
+        # Guess filename from URL
+        url_parts = direct_url.split('/')
+        filename = url_parts[-1].split('?')[0] if url_parts else 'document'
+        ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
 
     def _pd(k):
         v = request.form.get(k, '').strip()
@@ -18874,14 +18889,15 @@ def doclib_upload(folder_id):
     is_new_version = request.form.get('is_new_version') == '1'
     replace_file_id = request.form.get('replace_file_id', '').strip()
 
+    doc_title_input = request.form.get('doc_title', '').strip()
     new_file = DocLibFile(
         folder_id=folder_id,
         file_url=file_url,
-        file_name=filename,
-        file_type=ext,
-        file_size=file_size,
+        file_name=filename or doc_title_input or 'Untitled',
+        file_type=ext or None,
+        file_size=file_size or None,
         cloudinary_id=cloudinary_id,
-        doc_title=request.form.get('doc_title', '').strip() or filename,
+        doc_title=doc_title_input or filename or 'Untitled',
         doc_number=request.form.get('doc_number', '').strip() or None,
         doc_type=request.form.get('doc_type', '').strip() or None,
         manual_type=request.form.get('manual_type', '').strip() or None,
