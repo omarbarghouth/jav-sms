@@ -2780,3 +2780,57 @@ class DemoLead(db.Model):
     sales_notes      = db.Column(db.Text)
     is_archived      = db.Column(db.Boolean, default=False)
     updated_at       = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  AI-POWERED DOCUMENT LIBRARY
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class DocLibFolder(db.Model):
+    """Hierarchical folder for the AI document library."""
+    __tablename__ = 'doclib_folders'
+    id          = db.Column(db.Integer, primary_key=True)
+    name        = db.Column(db.String(200), nullable=False)
+    parent_id   = db.Column(db.Integer, db.ForeignKey('doclib_folders.id'), nullable=True)
+    sort_order  = db.Column(db.Integer, default=0)
+    created_by  = db.Column(db.String(100))
+    created_at  = db.Column(db.DateTime, default=datetime.utcnow)
+    files       = db.relationship('DocLibFile', backref='folder', lazy=True,
+                                   foreign_keys='DocLibFile.folder_id')
+
+
+class DocLibFile(db.Model):
+    """Document file with AI-extracted metadata and version tracking."""
+    __tablename__ = 'doclib_files'
+    id              = db.Column(db.Integer, primary_key=True)
+    folder_id       = db.Column(db.Integer, db.ForeignKey('doclib_folders.id'), nullable=False)
+    # Storage
+    file_url        = db.Column(db.String(800))
+    file_name       = db.Column(db.String(300), nullable=False)
+    file_type       = db.Column(db.String(20))
+    file_size       = db.Column(db.Integer)
+    cloudinary_id   = db.Column(db.String(300))
+    # AI-extracted metadata
+    doc_title       = db.Column(db.String(300))
+    doc_number      = db.Column(db.String(100))
+    doc_type        = db.Column(db.String(100))
+    manual_type     = db.Column(db.String(30))
+    issue_number    = db.Column(db.String(20))
+    revision_number = db.Column(db.String(20))
+    issue_date      = db.Column(db.Date)
+    revision_date   = db.Column(db.Date)
+    effective_date  = db.Column(db.Date)
+    department      = db.Column(db.String(150))
+    language        = db.Column(db.String(50))
+    notes           = db.Column(db.Text)
+    # AI confidence
+    ai_confidence   = db.Column(db.String(20), default='Not Analyzed')
+    ai_analyzed_at  = db.Column(db.DateTime)
+    # Version tracking
+    is_current      = db.Column(db.Boolean, default=True)
+    parent_file_id  = db.Column(db.Integer, db.ForeignKey('doclib_files.id'), nullable=True)
+    version_note    = db.Column(db.String(200))
+    # Upload info
+    uploaded_by     = db.Column(db.String(100))
+    uploaded_at     = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at      = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

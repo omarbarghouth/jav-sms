@@ -451,6 +451,7 @@ def seed():
         app.logger.info('✅ Departments seeded.')
     seed_admin()
     _dms_migrate()
+    _doclib_migrate()
     app.logger.info('✅ Database ready.')
 
 
@@ -18494,6 +18495,527 @@ def api_docs_search():
                            ControlledDoc.keywords.ilike(f'%{q}%')))
             .all())
     return jsonify({'documents': [{'id': d.id, 'doc_number': d.doc_number, 'title': d.title} for d in docs]})
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  AI-POWERED DOCUMENT LIBRARY
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _doclib_migrate():
+    """Ensure doclib tables exist."""
+    try:
+        from models import DocLibFolder, DocLibFile
+        db.create_all()
+    except Exception as e:
+        app.logger.warning(f'doclib migrate: {e}')
+
+
+def _doclib_extract_text(filepath, file_type):
+    """Extract plain text from PDF/DOCX/XLSX for AI analysis. Returns up to 6000 chars."""
+    text = ''
+    try:
+        if file_type == 'pdf':
+            try:
+                import pypdf
+                reader = pypdf.PdfReader(filepath)
+                for page in reader.pages[:8]:
+                    t = page.extract_text()
+                    if t:
+                        text += t + '\n'
+            except Exception:
+                pass
+        elif file_type == 'docx':
+            try:
+                from docx import Document as DocxDocument
+                doc = DocxDocument(filepath)
+                text = '\n'.join(p.text for p in doc.paragraphs[:150] if p.text.strip())
+            except Exception:
+                pass
+        elif file_type in ('xlsx', 'xls'):
+            try:
+                import openpyxl
+                wb = openpyxl.load_workbook(filepath, read_only=True, data_only=True)
+                ws = wb.active
+                rows = []
+                for row in ws.iter_rows(max_row=30, values_only=True):
+                    rows.append(' | '.join(str(c) for c in row if c is not None))
+                text = '\n'.join(rows)
+                wb.close()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return text.strip()[:6000]
+
+
+def _doclib_ai_analyze(text, filename):
+    """Call Claude claude-haiku-4-5 to extract document metadata. Returns dict or None."""
+    import json, re
+    api_key = os.environ.get('ANTHROPIC_API_KEY', '')
+    if not api_key:
+        return None
+    try:
+        import anthropic
+        client = anthropic.Anthropic(api_key=api_key)
+        prompt = f"""You are an aviation document metadata extractor. Extract document metadata from the text below.
+
+Filename: {filename}
+
+Document text (may be truncated):
+---
+{text[:5000] if text else '(no text extracted — use filename clues only)'}
+---
+
+Return ONLY a valid JSON object with these exact keys:
+{{
+  "doc_title": "full document title or null",
+  "doc_number": "document reference/number e.g. SMS/MAN/001 or null",
+  "doc_type": "one of: Manual, Procedure, Form, Checklist, Policy, Report, Other — or null",
+  "manual_type": "e.g. OM-A, OM-B, OM-C, OM-D, GOM, FCM, MEL, QM or null",
+  "issue_number": "issue number as string e.g. '01' or null",
+  "revision_number": "revision number as string e.g. '03' or null",
+  "issue_date": "ISO date YYYY-MM-DD or null",
+  "revision_date": "ISO date YYYY-MM-DD or null",
+  "effective_date": "ISO date YYYY-MM-DD or null",
+  "department": "department name if mentioned or null",
+  "language": "document language e.g. English or null",
+  "confidence": "High if 5+ fields found, Medium if 2-4 fields found, Low if fewer"
+}}
+Rules: NEVER invent information. If field not found use null. Dates must be YYYY-MM-DD."""
+        message = client.messages.create(
+            model='claude-haiku-4-5',
+            max_tokens=512,
+            messages=[{'role': 'user', 'content': prompt}]
+        )
+        raw = message.content[0].text.strip()
+        m = re.search(r'\{[\s\S]+\}', raw)
+        if m:
+            return json.loads(m.group())
+    except Exception as e:
+        app.logger.warning(f'doclib AI analyze failed: {e}')
+    return None
+
+
+def _doclib_regex_analyze(text, filename):
+    """Regex-based metadata extraction fallback when ANTHROPIC_API_KEY is absent."""
+    import re
+    result = {
+        'doc_title': None, 'doc_number': None, 'doc_type': None,
+        'manual_type': None, 'issue_number': None, 'revision_number': None,
+        'issue_date': None, 'revision_date': None, 'effective_date': None,
+        'department': None, 'language': 'English', 'confidence': 'Low'
+    }
+    combined = (filename + '\n' + (text or '')).upper()
+
+    for mt in ['OM-A', 'OM-B', 'OM-C', 'OM-D', 'GOM', 'FCM', 'MEL', 'QM', 'SMP']:
+        if mt.replace('-', '') in combined or mt in combined:
+            result['manual_type'] = mt
+            break
+
+    m = re.search(r'ISSUE\s*[:#]?\s*(\d+)', combined)
+    if m:
+        result['issue_number'] = m.group(1).zfill(2)
+
+    m = re.search(r'REV(?:ISION)?\s*[:#]?\s*(\d+)', combined)
+    if m:
+        result['revision_number'] = m.group(1).zfill(2)
+
+    months = r'(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:TEMBER)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)'
+    dm = re.search(r'(\d{1,2})\s+(' + months + r')\s+(\d{4})', combined)
+    if dm:
+        try:
+            from datetime import datetime
+            result['issue_date'] = datetime.strptime(dm.group(), '%d %B %Y').strftime('%Y-%m-%d')
+        except Exception:
+            try:
+                result['issue_date'] = datetime.strptime(dm.group(), '%d %b %Y').strftime('%Y-%m-%d')
+            except Exception:
+                pass
+
+    for dt in ['MANUAL', 'PROCEDURE', 'CHECKLIST', 'FORM', 'POLICY', 'REPORT']:
+        if dt in combined:
+            result['doc_type'] = dt.capitalize()
+            break
+
+    name_clean = re.sub(r'\.[A-Z]{2,5}$', '', filename.upper())
+    name_clean = re.sub(r'[_\-]+', ' ', name_clean).strip().title()
+    if len(name_clean) > 3:
+        result['doc_title'] = name_clean
+
+    filled = sum(1 for k, v in result.items() if v and k not in ('language', 'confidence'))
+    result['confidence'] = 'Medium' if filled >= 2 else 'Low'
+    return result
+
+
+def _doclib_cloudinary_upload(file_storage, filename):
+    """Upload file to Cloudinary doclib folder. Returns (url, public_id, size)."""
+    import cloudinary.uploader
+    _dms_cloudinary_config()
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'bin'
+    public_id = f'avias/doclib/{uuid.uuid4().hex[:12]}_{filename[:40]}'
+    data = file_storage.read()
+    result = cloudinary.uploader.upload(
+        data,
+        public_id=public_id,
+        resource_type='raw',
+        overwrite=False,
+        use_filename=True,
+    )
+    return result['secure_url'], result['public_id'], len(data)
+
+
+# ── Routes ──────────────────────────────────────────────────────────────────
+
+@app.route('/docs-lib')
+@require_login
+def doclib_index():
+    from models import DocLibFolder, DocLibFile
+    q = request.args.get('q', '').strip()
+    if q:
+        return redirect(url_for('doclib_search', q=q))
+    roots = DocLibFolder.query.filter_by(parent_id=None).order_by(DocLibFolder.sort_order, DocLibFolder.name).all()
+    # file counts
+    folder_counts = {}
+    for f in roots:
+        folder_counts[f.id] = {
+            'files': DocLibFile.query.filter_by(folder_id=f.id, is_current=True).count(),
+            'subfolders': DocLibFolder.query.filter_by(parent_id=f.id).count(),
+        }
+    return render_template('doclib/index.html', folders=roots, folder_counts=folder_counts)
+
+
+@app.route('/docs-lib/folder/<int:folder_id>')
+@require_login
+def doclib_folder(folder_id):
+    from models import DocLibFolder, DocLibFile
+    folder = DocLibFolder.query.get_or_404(folder_id)
+    subfolders = DocLibFolder.query.filter_by(parent_id=folder_id).order_by(DocLibFolder.sort_order, DocLibFolder.name).all()
+    files = DocLibFile.query.filter_by(folder_id=folder_id, is_current=True).order_by(DocLibFile.uploaded_at.desc()).all()
+
+    breadcrumb = []
+    cur = folder
+    while cur:
+        breadcrumb.insert(0, cur)
+        cur = DocLibFolder.query.get(cur.parent_id) if cur.parent_id else None
+
+    subfolder_counts = {sf.id: DocLibFile.query.filter_by(folder_id=sf.id, is_current=True).count() for sf in subfolders}
+
+    q = request.args.get('q', '').strip()
+    if q:
+        return redirect(url_for('doclib_search', q=q))
+    return render_template('doclib/folder.html',
+        folder=folder, subfolders=subfolders, files=files,
+        breadcrumb=breadcrumb, subfolder_counts=subfolder_counts)
+
+
+@app.route('/docs-lib/folder/create', methods=['POST'])
+@require_login
+def doclib_create_folder():
+    from models import DocLibFolder
+    name = request.form.get('name', '').strip()
+    parent_id = request.form.get('parent_id') or None
+    if parent_id:
+        parent_id = int(parent_id)
+    if not name:
+        flash('Folder name is required.', 'error')
+        return redirect(request.referrer or url_for('doclib_index'))
+    folder = DocLibFolder(name=name, parent_id=parent_id, created_by=session.get('user_name', ''))
+    db.session.add(folder)
+    db.session.commit()
+    flash(f'Folder "{name}" created.', 'success')
+    if parent_id:
+        return redirect(url_for('doclib_folder', folder_id=parent_id))
+    return redirect(url_for('doclib_index'))
+
+
+@app.route('/docs-lib/folder/<int:folder_id>/rename', methods=['POST'])
+@require_login
+def doclib_rename_folder(folder_id):
+    from models import DocLibFolder
+    folder = DocLibFolder.query.get_or_404(folder_id)
+    new_name = request.form.get('name', '').strip()
+    if new_name:
+        folder.name = new_name
+        db.session.commit()
+        flash('Folder renamed.', 'success')
+    if folder.parent_id:
+        return redirect(url_for('doclib_folder', folder_id=folder.parent_id))
+    return redirect(url_for('doclib_index'))
+
+
+@app.route('/docs-lib/folder/<int:folder_id>/delete', methods=['POST'])
+@require_login
+def doclib_delete_folder(folder_id):
+    from models import DocLibFolder, DocLibFile
+    folder = DocLibFolder.query.get_or_404(folder_id)
+    sub_count = DocLibFolder.query.filter_by(parent_id=folder_id).count()
+    file_count = DocLibFile.query.filter_by(folder_id=folder_id).count()
+    if sub_count or file_count:
+        flash(f'Cannot delete: folder contains {sub_count} subfolder(s) and {file_count} file(s). Remove them first.', 'error')
+        if folder.parent_id:
+            return redirect(url_for('doclib_folder', folder_id=folder.parent_id))
+        return redirect(url_for('doclib_index'))
+    parent_id = folder.parent_id
+    db.session.delete(folder)
+    db.session.commit()
+    flash('Folder deleted.', 'success')
+    if parent_id:
+        return redirect(url_for('doclib_folder', folder_id=parent_id))
+    return redirect(url_for('doclib_index'))
+
+
+@app.route('/docs-lib/api/analyze', methods=['POST'])
+@require_login
+def doclib_api_analyze():
+    """AJAX: receive file, extract text, run AI/regex analysis, return JSON."""
+    import tempfile
+    from flask import jsonify
+    file = request.files.get('file')
+    if not file or not file.filename:
+        return jsonify({'error': 'No file provided'}), 400
+    filename = file.filename
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+    if ext not in {'pdf', 'docx', 'doc', 'xlsx', 'xls'}:
+        return jsonify({'error': f'Unsupported file type .{ext}'}), 400
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=f'.{ext}') as tmp:
+            file.save(tmp.name)
+            tmp_path = tmp.name
+
+        text = _doclib_extract_text(tmp_path, ext)
+        ai_available = bool(os.environ.get('ANTHROPIC_API_KEY'))
+        result = None
+        if ai_available:
+            result = _doclib_ai_analyze(text, filename)
+        if not result:
+            result = _doclib_regex_analyze(text, filename)
+
+        result['ai_available'] = ai_available
+        result['text_extracted'] = bool(text.strip())
+
+        folder_id = request.form.get('folder_id')
+        if folder_id and result.get('doc_number'):
+            from models import DocLibFile
+            existing = DocLibFile.query.filter_by(
+                folder_id=int(folder_id),
+                doc_number=result['doc_number'],
+                is_current=True
+            ).first()
+            if existing:
+                result['potential_match'] = {
+                    'id': existing.id,
+                    'doc_title': existing.doc_title or existing.file_name,
+                    'doc_number': existing.doc_number,
+                    'issue_number': existing.issue_number,
+                    'revision_number': existing.revision_number,
+                }
+    except Exception as e:
+        result = {'error': str(e), 'confidence': 'Low', 'ai_available': False, 'text_extracted': False}
+        app.logger.error(f'doclib analyze: {e}')
+    finally:
+        if tmp_path:
+            try:
+                import os as _os
+                _os.unlink(tmp_path)
+            except Exception:
+                pass
+    return jsonify(result)
+
+
+@app.route('/docs-lib/folder/<int:folder_id>/upload', methods=['GET', 'POST'])
+@require_login
+def doclib_upload(folder_id):
+    from models import DocLibFolder, DocLibFile
+    folder = DocLibFolder.query.get_or_404(folder_id)
+
+    breadcrumb = []
+    cur = folder
+    while cur:
+        breadcrumb.insert(0, cur)
+        cur = DocLibFolder.query.get(cur.parent_id) if cur.parent_id else None
+
+    cloudinary_ready = _dms_cloudinary_ready()
+
+    if request.method == 'GET':
+        return render_template('doclib/upload.html',
+            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+
+    file = request.files.get('file')
+    if not file or not file.filename:
+        flash('Please select a file to upload.', 'error')
+        return render_template('doclib/upload.html',
+            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+
+    filename = file.filename
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
+
+    if not cloudinary_ready:
+        flash('File storage (Cloudinary) is not configured. Contact your administrator.', 'error')
+        return render_template('doclib/upload.html',
+            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+
+    try:
+        file_url, cloudinary_id, file_size = _doclib_cloudinary_upload(file, filename)
+    except Exception as e:
+        flash(f'Upload failed: {e}', 'error')
+        return render_template('doclib/upload.html',
+            folder=folder, breadcrumb=breadcrumb, cloudinary_ready=cloudinary_ready)
+
+    def _pd(k):
+        v = request.form.get(k, '').strip()
+        try:
+            from datetime import datetime as _dt
+            return _dt.strptime(v, '%Y-%m-%d').date() if v else None
+        except Exception:
+            return None
+
+    is_new_version = request.form.get('is_new_version') == '1'
+    replace_file_id = request.form.get('replace_file_id', '').strip()
+
+    new_file = DocLibFile(
+        folder_id=folder_id,
+        file_url=file_url,
+        file_name=filename,
+        file_type=ext,
+        file_size=file_size,
+        cloudinary_id=cloudinary_id,
+        doc_title=request.form.get('doc_title', '').strip() or filename,
+        doc_number=request.form.get('doc_number', '').strip() or None,
+        doc_type=request.form.get('doc_type', '').strip() or None,
+        manual_type=request.form.get('manual_type', '').strip() or None,
+        issue_number=request.form.get('issue_number', '').strip() or None,
+        revision_number=request.form.get('revision_number', '').strip() or None,
+        issue_date=_pd('issue_date'),
+        revision_date=_pd('revision_date'),
+        effective_date=_pd('effective_date'),
+        department=request.form.get('department', '').strip() or None,
+        language=request.form.get('language', '').strip() or None,
+        notes=request.form.get('notes', '').strip() or None,
+        ai_confidence=request.form.get('ai_confidence', 'Not Analyzed'),
+        is_current=True,
+        uploaded_by=session.get('user_name', ''),
+    )
+
+    if is_new_version and replace_file_id:
+        old = DocLibFile.query.get(int(replace_file_id))
+        if old:
+            old.is_current = False
+            new_file.parent_file_id = old.parent_file_id or old.id
+
+    db.session.add(new_file)
+    db.session.commit()
+    flash(f'"{new_file.doc_title}" uploaded successfully.', 'success')
+    return redirect(url_for('doclib_file_detail', file_id=new_file.id))
+
+
+@app.route('/docs-lib/file/<int:file_id>')
+@require_login
+def doclib_file_detail(file_id):
+    from models import DocLibFolder, DocLibFile
+    f = DocLibFile.query.get_or_404(file_id)
+    folder = DocLibFolder.query.get(f.folder_id)
+
+    breadcrumb = []
+    cur = folder
+    while cur:
+        breadcrumb.insert(0, cur)
+        cur = DocLibFolder.query.get(cur.parent_id) if cur.parent_id else None
+
+    root_id = f.parent_file_id or f.id
+    all_versions = DocLibFile.query.filter(
+        db.or_(DocLibFile.id == root_id, DocLibFile.parent_file_id == root_id)
+    ).order_by(DocLibFile.uploaded_at.desc()).all()
+
+    # All folders for the move dialog
+    all_folders = DocLibFolder.query.order_by(DocLibFolder.name).all()
+
+    return render_template('doclib/file_detail.html',
+        f=f, folder=folder, breadcrumb=breadcrumb,
+        all_versions=all_versions, all_folders=all_folders)
+
+
+@app.route('/docs-lib/file/<int:file_id>/edit', methods=['POST'])
+@require_login
+def doclib_file_edit(file_id):
+    from models import DocLibFile
+    from datetime import datetime as _dt
+    f = DocLibFile.query.get_or_404(file_id)
+
+    def _pd(k):
+        v = request.form.get(k, '').strip()
+        try:
+            return _dt.strptime(v, '%Y-%m-%d').date() if v else None
+        except Exception:
+            return None
+
+    f.doc_title      = request.form.get('doc_title', '').strip() or f.doc_title
+    f.doc_number     = request.form.get('doc_number', '').strip() or None
+    f.doc_type       = request.form.get('doc_type', '').strip() or None
+    f.manual_type    = request.form.get('manual_type', '').strip() or None
+    f.issue_number   = request.form.get('issue_number', '').strip() or None
+    f.revision_number = request.form.get('revision_number', '').strip() or None
+    f.issue_date     = _pd('issue_date')
+    f.revision_date  = _pd('revision_date')
+    f.effective_date = _pd('effective_date')
+    f.department     = request.form.get('department', '').strip() or None
+    f.language       = request.form.get('language', '').strip() or None
+    f.notes          = request.form.get('notes', '').strip() or None
+    f.updated_at     = _dt.utcnow()
+    db.session.commit()
+    flash('Metadata updated.', 'success')
+    return redirect(url_for('doclib_file_detail', file_id=file_id))
+
+
+@app.route('/docs-lib/file/<int:file_id>/move', methods=['POST'])
+@require_login
+def doclib_file_move(file_id):
+    from models import DocLibFile, DocLibFolder
+    f = DocLibFile.query.get_or_404(file_id)
+    new_folder_id = int(request.form.get('folder_id', 0))
+    if new_folder_id:
+        DocLibFolder.query.get_or_404(new_folder_id)
+        f.folder_id = new_folder_id
+        db.session.commit()
+        flash('File moved.', 'success')
+    return redirect(url_for('doclib_file_detail', file_id=file_id))
+
+
+@app.route('/docs-lib/file/<int:file_id>/delete', methods=['POST'])
+@require_login
+def doclib_file_delete(file_id):
+    from models import DocLibFile
+    f = DocLibFile.query.get_or_404(file_id)
+    folder_id = f.folder_id
+    # Also delete from Cloudinary if possible
+    if f.cloudinary_id:
+        _dms_cloudinary_delete(f.cloudinary_id)
+    db.session.delete(f)
+    db.session.commit()
+    flash('File deleted.', 'success')
+    return redirect(url_for('doclib_folder', folder_id=folder_id))
+
+
+@app.route('/docs-lib/search')
+@require_login
+def doclib_search():
+    from models import DocLibFile, DocLibFolder
+    q = request.args.get('q', '').strip()
+    files = []
+    if q:
+        files = DocLibFile.query.filter(
+            db.or_(
+                DocLibFile.doc_title.ilike(f'%{q}%'),
+                DocLibFile.doc_number.ilike(f'%{q}%'),
+                DocLibFile.file_name.ilike(f'%{q}%'),
+                DocLibFile.department.ilike(f'%{q}%'),
+                DocLibFile.manual_type.ilike(f'%{q}%'),
+                DocLibFile.doc_type.ilike(f'%{q}%'),
+            ),
+            DocLibFile.is_current == True
+        ).order_by(DocLibFile.uploaded_at.desc()).limit(100).all()
+    return render_template('doclib/search.html', files=files, q=q)
 
 
 if __name__ == '__main__':
