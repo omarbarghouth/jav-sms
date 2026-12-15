@@ -1265,6 +1265,193 @@ class DocAcknowledgement(db.Model):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+#  DOCUMENT MANAGEMENT SYSTEM — EXTENDED MODELS (Phase 1)
+#  Revision history · Change requests · Approval steps · Periodic reviews
+#  Operational manuals (OM-A etc.) · External documents
+# ═══════════════════════════════════════════════════════════════════════════════
+
+class DocRevisionHistory(db.Model):
+    """Permanent auditable revision log — one row per released version."""
+    __tablename__ = 'doc_revision_history'
+    id                 = db.Column(db.Integer, primary_key=True)
+    doc_id             = db.Column(db.String(30), db.ForeignKey('controlled_docs.id'), nullable=False)
+    version_id         = db.Column(db.Integer, db.ForeignKey('doc_versions.id'), nullable=True)
+    issue_number       = db.Column(db.String(10))          # e.g. "02"
+    revision_number    = db.Column(db.String(10))          # e.g. "03"
+    issue_date         = db.Column(db.Date)
+    revision_date      = db.Column(db.Date)
+    effective_date     = db.Column(db.Date)
+    description        = db.Column(db.Text)                # what changed
+    reason             = db.Column(db.Text)                # why it changed
+    sections_affected  = db.Column(db.Text)                # which chapters/sections
+    prepared_by        = db.Column(db.String(150))
+    reviewed_by        = db.Column(db.String(150))
+    approved_by        = db.Column(db.String(150))
+    approval_date      = db.Column(db.Date)
+    release_date       = db.Column(db.Date)
+    status             = db.Column(db.String(20), default='Current')  # Current/Superseded
+    created_at         = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class DocChangeRequest(db.Model):
+    """Document Change Request — formal request to initiate a document revision."""
+    __tablename__ = 'doc_change_requests'
+    id                 = db.Column(db.Integer, primary_key=True)
+    request_number     = db.Column(db.String(30), unique=True, nullable=False)  # DCR-2026-001
+    doc_id             = db.Column(db.String(30), db.ForeignKey('controlled_docs.id'), nullable=True)
+    doc_number         = db.Column(db.String(100))         # for external/unregistered docs
+    doc_title          = db.Column(db.String(300))
+    requester          = db.Column(db.String(150), nullable=False)
+    requester_dept     = db.Column(db.String(100))
+    request_date       = db.Column(db.Date, default=datetime.utcnow)
+    reason             = db.Column(db.Text, nullable=False)
+    proposed_change    = db.Column(db.Text, nullable=False)
+    justification      = db.Column(db.Text)
+    safety_impact      = db.Column(db.Text)
+    regulatory_impact  = db.Column(db.Text)
+    quality_impact     = db.Column(db.Text)
+    urgency            = db.Column(db.String(20), default='Routine')  # Routine/Urgent/Critical
+    supporting_evidence= db.Column(db.Text)
+    status             = db.Column(db.String(30), default='Submitted')
+    # Submitted/Under Review/Accepted/Rejected/In Progress/Completed
+    reviewer           = db.Column(db.String(150))
+    review_date        = db.Column(db.Date)
+    review_comments    = db.Column(db.Text)
+    linked_version_id  = db.Column(db.Integer, db.ForeignKey('doc_versions.id'), nullable=True)
+    created_at         = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at         = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DocApprovalStep(db.Model):
+    """One approval decision per approver per version."""
+    __tablename__ = 'doc_approval_steps'
+    id             = db.Column(db.Integer, primary_key=True)
+    version_id     = db.Column(db.Integer, db.ForeignKey('doc_versions.id'), nullable=False)
+    step_order     = db.Column(db.Integer, default=1)
+    stage          = db.Column(db.String(50))              # Author/DeptManager/SafetyMgr/QualityMgr/AE
+    approver_name  = db.Column(db.String(150))
+    approver_role  = db.Column(db.String(100))
+    decision       = db.Column(db.String(30))              # Approved/Rejected/Returned
+    comments       = db.Column(db.Text)
+    decided_at     = db.Column(db.DateTime)
+    created_at     = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class DocPeriodicReview(db.Model):
+    """Scheduled periodic review record for each document."""
+    __tablename__ = 'doc_periodic_reviews'
+    id              = db.Column(db.Integer, primary_key=True)
+    doc_id          = db.Column(db.String(30), db.ForeignKey('controlled_docs.id'), nullable=False)
+    review_due_date = db.Column(db.Date, nullable=False)
+    frequency_months= db.Column(db.Integer, default=12)
+    review_owner    = db.Column(db.String(150))
+    status          = db.Column(db.String(30), default='Scheduled')
+    # Scheduled/Due/Overdue/Completed/Waived
+    decision        = db.Column(db.String(30))             # No Change/Revision Required/Withdraw
+    reviewer        = db.Column(db.String(150))
+    review_date     = db.Column(db.Date)
+    comments        = db.Column(db.Text)
+    next_review_date= db.Column(db.Date)
+    created_at      = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class OperationalManual(db.Model):
+    """OM-A and all operational manuals — full controlled document lifecycle."""
+    __tablename__ = 'operational_manuals'
+    id                      = db.Column(db.Integer, primary_key=True)
+    manual_ref              = db.Column(db.String(30), unique=True, nullable=False)  # OM-A-001
+    manual_type             = db.Column(db.String(30), nullable=False)  # OM-A/OM-B/OM-C/OM-D/ERM/DGM etc.
+    title                   = db.Column(db.String(300), nullable=False)
+    applicable_dept         = db.Column(db.String(200))
+    applicable_fleet        = db.Column(db.String(200))
+    document_owner          = db.Column(db.String(150))
+    responsible_post_holder = db.Column(db.String(150))
+    prepared_by             = db.Column(db.String(150))
+    reviewed_by             = db.Column(db.String(150))
+    approved_by             = db.Column(db.String(150))
+    issue_number            = db.Column(db.String(10))
+    revision_number         = db.Column(db.String(10))
+    issue_date              = db.Column(db.Date)
+    revision_date           = db.Column(db.Date)
+    effective_date          = db.Column(db.Date)
+    next_review_date        = db.Column(db.Date)
+    regulatory_reference    = db.Column(db.String(300))
+    approval_ref            = db.Column(db.String(200))    # reg authority approval/acceptance ref
+    # Regulatory approval tracking
+    reg_authority           = db.Column(db.String(100))
+    reg_approval_required   = db.Column(db.Boolean, default=False)
+    reg_approval_status     = db.Column(db.String(30), default='Not Required')
+    # Not Required/Pending Submission/Submitted/Under Authority Review/Approved/Rejected
+    reg_approval_ref        = db.Column(db.String(200))
+    reg_approval_date       = db.Column(db.Date)
+    reg_approval_letter_url = db.Column(db.String(800))
+    # Current file
+    file_url                = db.Column(db.String(800))
+    file_name               = db.Column(db.String(300))
+    file_public_id          = db.Column(db.String(300))
+    status                  = db.Column(db.String(30), default='Draft')
+    # Draft/Under Review/Approved/Released/Effective/Under Revision/Superseded/Obsolete
+    description             = db.Column(db.Text)
+    created_by              = db.Column(db.String(100))
+    created_at              = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at              = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Relationships
+    revisions  = db.relationship('OperationalManualRevision', backref='manual',
+                                 foreign_keys='OperationalManualRevision.manual_id',
+                                 lazy=True, cascade='all, delete-orphan')
+
+
+class OperationalManualRevision(db.Model):
+    """One revision record per OM version — permanent audit trail."""
+    __tablename__ = 'om_revisions'
+    id                   = db.Column(db.Integer, primary_key=True)
+    manual_id            = db.Column(db.Integer, db.ForeignKey('operational_manuals.id'), nullable=False)
+    revision_number      = db.Column(db.String(10), nullable=False)
+    issue_number         = db.Column(db.String(10))
+    revision_date        = db.Column(db.Date)
+    effective_date       = db.Column(db.Date)
+    chapters_affected    = db.Column(db.Text)
+    description          = db.Column(db.Text, nullable=False)
+    reason               = db.Column(db.Text)
+    operational_impact   = db.Column(db.Text)
+    initiated_by         = db.Column(db.String(150))
+    reviewed_by          = db.Column(db.String(150))
+    approved_by          = db.Column(db.String(150))
+    approval_date        = db.Column(db.Date)
+    reg_approval_ref     = db.Column(db.String(200))
+    release_date         = db.Column(db.Date)
+    file_url             = db.Column(db.String(800))
+    file_name            = db.Column(db.String(300))
+    file_public_id       = db.Column(db.String(300))
+    status               = db.Column(db.String(20), default='Current')  # Current/Superseded
+    created_at           = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ExternalDocument(db.Model):
+    """External controlled references — ICAO, EASA, NAA, IOSA, manufacturer."""
+    __tablename__ = 'external_documents'
+    id                   = db.Column(db.Integer, primary_key=True)
+    name                 = db.Column(db.String(300), nullable=False)
+    reference_number     = db.Column(db.String(100))
+    issuing_authority    = db.Column(db.String(200))
+    edition              = db.Column(db.String(50))
+    revision             = db.Column(db.String(50))
+    publication_date     = db.Column(db.Date)
+    effective_date       = db.Column(db.Date)
+    last_verified_date   = db.Column(db.Date)
+    next_verification_date = db.Column(db.Date)
+    responsible_owner    = db.Column(db.String(150))
+    source_url           = db.Column(db.String(800))
+    applicability        = db.Column(db.Text)
+    update_required      = db.Column(db.Boolean, default=False)
+    update_notes         = db.Column(db.Text)
+    status               = db.Column(db.String(30), default='Current')  # Current/Update Required/Superseded
+    created_by           = db.Column(db.String(100))
+    created_at           = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at           = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 #  SAFETY RISK MANAGEMENT (SRM) - EXTENDED MODELS
 #  Extends existing Risk + Control + Hazard with SRM-grade fields
 #  ICAO Annex 19 s5 / Doc 9859 Ch.5 - Added as extension

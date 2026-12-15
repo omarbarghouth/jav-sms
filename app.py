@@ -450,7 +450,77 @@ def seed():
         db.session.commit()
         app.logger.info('✅ Departments seeded.')
     seed_admin()
+    _dms_migrate()
     app.logger.info('✅ Database ready.')
+
+
+def _dms_migrate():
+    """Additive migration — add new DMS columns to existing tables if absent."""
+    from sqlalchemy import text as _t, inspect as _insp
+    insp = _insp(db.engine)
+
+    def _cols(table):
+        try:
+            return {c['name'] for c in insp.get_columns(table)}
+        except Exception:
+            return set()
+
+    def _add(table, col, typedef):
+        try:
+            with db.engine.begin() as conn:
+                conn.execute(_t(f'ALTER TABLE "{table}" ADD COLUMN {col} {typedef}'))
+            app.logger.info('DMS migrate: added %s.%s', table, col)
+        except Exception:
+            pass  # column already exists
+
+    # ── ControlledDoc additions ────────────────────────────────────────────────
+    cd = _cols('controlled_docs')
+    if 'doc_type'            not in cd: _add('controlled_docs','doc_type','VARCHAR(30)')
+    if 'issue_number'        not in cd: _add('controlled_docs','issue_number','VARCHAR(10)')
+    if 'revision_number'     not in cd: _add('controlled_docs','revision_number','VARCHAR(10)')
+    if 'issue_date'          not in cd: _add('controlled_docs','issue_date','DATE')
+    if 'revision_date'       not in cd: _add('controlled_docs','revision_date','DATE')
+    if 'next_review_date'    not in cd: _add('controlled_docs','next_review_date','DATE')
+    if 'review_frequency'    not in cd: _add('controlled_docs','review_frequency','INTEGER DEFAULT 12')
+    if 'responsible_manager' not in cd: _add('controlled_docs','responsible_manager','VARCHAR(150)')
+    if 'prepared_by'         not in cd: _add('controlled_docs','prepared_by','VARCHAR(150)')
+    if 'reviewed_by'         not in cd: _add('controlled_docs','reviewed_by','VARCHAR(150)')
+    if 'regulatory_ref'      not in cd: _add('controlled_docs','regulatory_ref','VARCHAR(300)')
+    if 'applicable_fleet'    not in cd: _add('controlled_docs','applicable_fleet','VARCHAR(200)')
+    if 'superseded_by'       not in cd: _add('controlled_docs','superseded_by','VARCHAR(50)')
+    if 'is_operational'      not in cd: _add('controlled_docs','is_operational','BOOLEAN DEFAULT FALSE')
+
+    # ── DocVersion additions ───────────────────────────────────────────────────
+    dv = _cols('doc_versions')
+    if 'issue_number'      not in dv: _add('doc_versions','issue_number','VARCHAR(10)')
+    if 'revision_number'   not in dv: _add('doc_versions','revision_number','VARCHAR(10)')
+    if 'revision_date'     not in dv: _add('doc_versions','revision_date','DATE')
+    if 'sections_affected' not in dv: _add('doc_versions','sections_affected','TEXT')
+    if 'change_reason'     not in dv: _add('doc_versions','change_reason','TEXT')
+    if 'rejection_reason'  not in dv: _add('doc_versions','rejection_reason','TEXT')
+    if 'initiated_by'      not in dv: _add('doc_versions','initiated_by','VARCHAR(150)')
+
+    # ── Seed default DMS categories if none exist ──────────────────────────────
+    try:
+        from models import DocCategory
+        if DocCategory.query.count() == 0:
+            cats = [
+                DocCategory(name='Manuals',       code='MAN', icon='📘', sort_order=1),
+                DocCategory(name='Procedures',    code='PRO', icon='📋', sort_order=2),
+                DocCategory(name='Forms',         code='FRM', icon='📝', sort_order=3),
+                DocCategory(name='Policies',      code='POL', icon='⚖️',  sort_order=4),
+                DocCategory(name='Checklists',    code='CHK', icon='✅', sort_order=5),
+                DocCategory(name='Work Instructions', code='WI', icon='🔧', sort_order=6),
+                DocCategory(name='External Docs', code='EXT', icon='🌐', sort_order=7),
+                DocCategory(name='Templates',     code='TPL', icon='📄', sort_order=8),
+            ]
+            for c in cats:
+                db.session.add(c)
+            db.session.commit()
+            app.logger.info('DMS migrate: default categories seeded.')
+    except Exception as e:
+        db.session.rollback()
+        app.logger.warning('DMS category seed skipped: %s', e)
 
 
 # ─── CLEAN DEMO DATA CLI COMMAND ──────────────────────────────────────────────
@@ -17631,6 +17701,528 @@ def dms_categories():
         return redirect(url_for('dms_categories'))
     cats = DocCategory.query.order_by(DocCategory.sort_order).all()
     return render_template('dms/categories.html', cats=cats)
+
+
+# ─── DMS Dashboard ───────────────────────────────────────────────────────────
+
+@app.route('/dms/dashboard')
+@require_login
+def dms_dashboard():
+    from datetime import date as _date, timedelta
+    today = _date.today()
+    soon  = today + timedelta(days=90)
+
+    # Document counts
+    total_docs   = ControlledDoc.query.count()
+    active_docs  = ControlledDoc.query.filter_by(status='Active').count()
+    archived_docs= ControlledDoc.query.filter_by(status='Archived').count()
+
+    # Version counts by status
+    ver_draft    = DocVersion.query.filter_by(status='Draft').count()
+    ver_review   = DocVersion.query.filter_by(status='Under Review').count()
+    ver_approved = DocVersion.query.filter_by(status='Approved').count()
+    ver_published= DocVersion.query.filter_by(status='Published').count()
+
+    # Mandatory reading compliance
+    mandatory_docs = ControlledDoc.query.filter_by(is_mandatory_reading=True, status='Active').all()
+    total_emp = Employee.query.count()
+    mandatory_stats = []
+    for md in mandatory_docs:
+        acks = DocAcknowledgement.query.filter_by(doc_id=md.id).count() if md.current_version_id else 0
+        mandatory_stats.append({'doc': md, 'acks': acks, 'total': total_emp,
+                                 'pct': round(acks/total_emp*100) if total_emp else 0})
+
+    # Upcoming reviews (from ControlledDoc.next_review_date)
+    from sqlalchemy import text as _t
+    overdue_reviews, upcoming_reviews = [], []
+    try:
+        all_docs = ControlledDoc.query.filter_by(status='Active').all()
+        for d in all_docs:
+            nrd = getattr(d, 'next_review_date', None)
+            if nrd:
+                if nrd < today:
+                    overdue_reviews.append(d)
+                elif nrd <= soon:
+                    upcoming_reviews.append(d)
+    except Exception:
+        pass
+
+    # Recent DCRs
+    recent_dcrs = []
+    try:
+        from models import DocChangeRequest
+        recent_dcrs = DocChangeRequest.query.order_by(DocChangeRequest.created_at.desc()).limit(5).all()
+    except Exception:
+        pass
+
+    # By category
+    cat_data = []
+    for cat in DocCategory.query.order_by(DocCategory.sort_order).all():
+        cnt = ControlledDoc.query.filter_by(category_id=cat.id, status='Active').count()
+        if cnt > 0:
+            cat_data.append({'name': cat.name, 'icon': cat.icon, 'count': cnt})
+
+    return render_template('dms/dashboard.html',
+        total_docs=total_docs, active_docs=active_docs, archived_docs=archived_docs,
+        ver_draft=ver_draft, ver_review=ver_review, ver_approved=ver_approved, ver_published=ver_published,
+        mandatory_stats=mandatory_stats, overdue_reviews=overdue_reviews,
+        upcoming_reviews=upcoming_reviews, recent_dcrs=recent_dcrs, cat_data=cat_data,
+    )
+
+
+# ─── DMS Revision History ────────────────────────────────────────────────────
+
+@app.route('/dms/<doc_id>/revision-history')
+@require_login
+def dms_revision_history(doc_id):
+    doc = ControlledDoc.query.get_or_404(doc_id)
+    from models import DocRevisionHistory
+    history = DocRevisionHistory.query.filter_by(doc_id=doc_id).order_by(DocRevisionHistory.created_at.desc()).all()
+    return render_template('dms/revision_history.html', doc=doc, history=history)
+
+
+@app.route('/dms/<doc_id>/revision-history/add', methods=['POST'])
+@require_login
+def dms_add_revision_history(doc_id):
+    from models import DocRevisionHistory
+    from datetime import date as _d
+    def _pd(k):
+        v = request.form.get(k,'').strip()
+        return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+    h = DocRevisionHistory(
+        doc_id=doc_id,
+        issue_number=request.form.get('issue_number','').strip(),
+        revision_number=request.form.get('revision_number','').strip(),
+        issue_date=_pd('issue_date'),
+        revision_date=_pd('revision_date'),
+        effective_date=_pd('effective_date'),
+        description=request.form.get('description','').strip(),
+        reason=request.form.get('reason','').strip(),
+        sections_affected=request.form.get('sections_affected','').strip(),
+        prepared_by=request.form.get('prepared_by','').strip(),
+        reviewed_by=request.form.get('reviewed_by','').strip(),
+        approved_by=request.form.get('approved_by','').strip(),
+        approval_date=_pd('approval_date'),
+        release_date=_pd('release_date'),
+    )
+    db.session.add(h)
+    db.session.commit()
+    flash('✓ Revision history entry added.', 'success')
+    return redirect(url_for('dms_revision_history', doc_id=doc_id))
+
+
+# ─── Document Change Requests ─────────────────────────────────────────────────
+
+def _next_dcr_number():
+    from models import DocChangeRequest
+    from datetime import date as _d
+    year = datetime.now().year
+    last = DocChangeRequest.query.filter(
+        DocChangeRequest.request_number.like(f'DCR-{year}-%')
+    ).order_by(DocChangeRequest.id.desc()).first()
+    seq = 1
+    if last:
+        try:
+            seq = int(last.request_number.split('-')[-1]) + 1
+        except Exception:
+            pass
+    return f'DCR-{year}-{seq:03d}'
+
+
+@app.route('/dms/change-requests')
+@require_login
+def dms_change_requests():
+    from models import DocChangeRequest
+    status_f = request.args.get('status', '')
+    q        = DocChangeRequest.query
+    if status_f:
+        q = q.filter_by(status=status_f)
+    dcrs = q.order_by(DocChangeRequest.created_at.desc()).all()
+    return render_template('dms/change_requests.html', dcrs=dcrs, status_f=status_f)
+
+
+@app.route('/dms/change-requests/new', methods=['GET', 'POST'])
+@require_login
+def dms_new_change_request():
+    from models import DocChangeRequest
+    from datetime import date as _d
+    if request.method == 'POST':
+        dcr = DocChangeRequest(
+            request_number=_next_dcr_number(),
+            doc_id=request.form.get('doc_id') or None,
+            doc_number=request.form.get('doc_number','').strip(),
+            doc_title=request.form.get('doc_title','').strip(),
+            requester=request.form.get('requester','').strip(),
+            requester_dept=request.form.get('requester_dept','').strip(),
+            request_date=_d.today(),
+            reason=request.form.get('reason','').strip(),
+            proposed_change=request.form.get('proposed_change','').strip(),
+            justification=request.form.get('justification','').strip(),
+            safety_impact=request.form.get('safety_impact','').strip(),
+            regulatory_impact=request.form.get('regulatory_impact','').strip(),
+            urgency=request.form.get('urgency','Routine'),
+        )
+        db.session.add(dcr)
+        db.session.commit()
+        flash(f'✓ Change Request {dcr.request_number} submitted.', 'success')
+        return redirect(url_for('dms_change_requests'))
+    docs = ControlledDoc.query.filter_by(status='Active').order_by(ControlledDoc.doc_number).all()
+    return render_template('dms/change_request_new.html', docs=docs)
+
+
+@app.route('/dms/change-requests/<int:dcr_id>')
+@require_login
+def dms_change_request_detail(dcr_id):
+    from models import DocChangeRequest
+    dcr = DocChangeRequest.query.get_or_404(dcr_id)
+    doc = ControlledDoc.query.get(dcr.doc_id) if dcr.doc_id else None
+    return render_template('dms/change_request_detail.html', dcr=dcr, doc=doc)
+
+
+@app.route('/dms/change-requests/<int:dcr_id>/review', methods=['POST'])
+@require_login
+def dms_review_change_request(dcr_id):
+    from models import DocChangeRequest
+    from datetime import date as _d
+    dcr = DocChangeRequest.query.get_or_404(dcr_id)
+    dcr.status          = request.form.get('decision', dcr.status)
+    dcr.reviewer        = request.form.get('reviewer', session.get('username',''))
+    dcr.review_date     = _d.today()
+    dcr.review_comments = request.form.get('review_comments','').strip()
+    db.session.commit()
+    flash(f'✓ DCR {dcr.request_number} updated to {dcr.status}.', 'success')
+    return redirect(url_for('dms_change_request_detail', dcr_id=dcr_id))
+
+
+# ─── Periodic Reviews ─────────────────────────────────────────────────────────
+
+@app.route('/dms/periodic-reviews')
+@require_login
+def dms_periodic_reviews():
+    from models import DocPeriodicReview
+    from datetime import date as _d
+    today = _d.today()
+    reviews = (DocPeriodicReview.query
+               .join(ControlledDoc, DocPeriodicReview.doc_id == ControlledDoc.id)
+               .order_by(DocPeriodicReview.review_due_date)
+               .all())
+    return render_template('dms/periodic_reviews.html', reviews=reviews, today=today)
+
+
+@app.route('/dms/<doc_id>/schedule-review', methods=['POST'])
+@require_login
+def dms_schedule_review(doc_id):
+    from models import DocPeriodicReview
+    from datetime import date as _d
+    def _pd(k):
+        v = request.form.get(k,'').strip()
+        return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+    pr = DocPeriodicReview(
+        doc_id=doc_id,
+        review_due_date=_pd('review_due_date') or _d.today(),
+        frequency_months=int(request.form.get('frequency_months', 12)),
+        review_owner=request.form.get('review_owner','').strip(),
+        status='Scheduled',
+    )
+    db.session.add(pr)
+    # Also update next_review_date on the controlled doc
+    doc = ControlledDoc.query.get(doc_id)
+    if doc:
+        try:
+            doc.next_review_date = pr.review_due_date
+        except Exception:
+            pass
+    db.session.commit()
+    flash('✓ Periodic review scheduled.', 'success')
+    return redirect(url_for('dms_detail', doc_id=doc_id))
+
+
+@app.route('/dms/periodic-reviews/<int:rev_id>/complete', methods=['POST'])
+@require_login
+def dms_complete_review(rev_id):
+    from models import DocPeriodicReview
+    from datetime import date as _d
+    from dateutil.relativedelta import relativedelta
+    pr = DocPeriodicReview.query.get_or_404(rev_id)
+    pr.status      = 'Completed'
+    pr.decision    = request.form.get('decision','No Change')
+    pr.reviewer    = request.form.get('reviewer','').strip()
+    pr.review_date = _d.today()
+    pr.comments    = request.form.get('comments','').strip()
+    # Schedule next review
+    try:
+        from dateutil.relativedelta import relativedelta as _rdelta
+        next_due = _d.today() + _rdelta(months=pr.frequency_months)
+    except ImportError:
+        from datetime import timedelta
+        next_due = _d.today() + timedelta(days=pr.frequency_months * 30)
+    pr.next_review_date = next_due
+    # Update doc next_review_date
+    doc = ControlledDoc.query.get(pr.doc_id)
+    if doc:
+        try:
+            doc.next_review_date = next_due
+        except Exception:
+            pass
+    db.session.commit()
+    flash(f'✓ Review completed. Next review due {next_due}.', 'success')
+    return redirect(url_for('dms_periodic_reviews'))
+
+
+# ─── Operational Manuals ──────────────────────────────────────────────────────
+
+def _next_om_ref(manual_type):
+    from models import OperationalManual
+    last = OperationalManual.query.filter(
+        OperationalManual.manual_ref.like(f'{manual_type}-%')
+    ).order_by(OperationalManual.id.desc()).first()
+    seq = 1
+    if last:
+        try:
+            seq = int(last.manual_ref.split('-')[-1]) + 1
+        except Exception:
+            pass
+    return f'{manual_type}-{seq:03d}'
+
+
+@app.route('/dms/operational-manuals')
+@require_login
+def dms_operational_manuals():
+    from models import OperationalManual
+    type_f  = request.args.get('type','')
+    status_f= request.args.get('status','')
+    q       = OperationalManual.query
+    if type_f:   q = q.filter_by(manual_type=type_f)
+    if status_f: q = q.filter_by(status=status_f)
+    manuals = q.order_by(OperationalManual.manual_ref).all()
+    manual_types = ['OM-A','OM-B','OM-C','OM-D','ERM','DGM','SMS','QMS','FOM','GMM','TMM','CAM','SRM']
+    return render_template('dms/operational_manuals.html',
+                           manuals=manuals, manual_types=manual_types,
+                           type_f=type_f, status_f=status_f)
+
+
+@app.route('/dms/operational-manuals/new', methods=['GET', 'POST'])
+@require_login
+def dms_new_om():
+    from models import OperationalManual
+    if request.method == 'POST':
+        def _pd(k):
+            v = request.form.get(k,'').strip()
+            return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+        mtype  = request.form.get('manual_type','OM-A').strip()
+        om = OperationalManual(
+            manual_ref=_next_om_ref(mtype),
+            manual_type=mtype,
+            title=request.form.get('title','').strip(),
+            applicable_dept=request.form.get('applicable_dept','').strip(),
+            applicable_fleet=request.form.get('applicable_fleet','').strip(),
+            document_owner=request.form.get('document_owner','').strip(),
+            responsible_post_holder=request.form.get('responsible_post_holder','').strip(),
+            prepared_by=request.form.get('prepared_by','').strip(),
+            reviewed_by=request.form.get('reviewed_by','').strip(),
+            approved_by=request.form.get('approved_by','').strip(),
+            issue_number=request.form.get('issue_number','01').strip(),
+            revision_number=request.form.get('revision_number','00').strip(),
+            issue_date=_pd('issue_date'),
+            revision_date=_pd('revision_date'),
+            effective_date=_pd('effective_date'),
+            next_review_date=_pd('next_review_date'),
+            regulatory_reference=request.form.get('regulatory_reference','').strip(),
+            reg_authority=request.form.get('reg_authority','').strip(),
+            reg_approval_required=bool(request.form.get('reg_approval_required')),
+            reg_approval_status=request.form.get('reg_approval_status','Not Required'),
+            reg_approval_ref=request.form.get('reg_approval_ref','').strip(),
+            description=request.form.get('description','').strip(),
+            status='Draft',
+            created_by=session.get('username','system'),
+        )
+        db.session.add(om)
+        db.session.commit()
+        flash(f'✓ Operational Manual {om.manual_ref} created.', 'success')
+        return redirect(url_for('dms_om_detail', om_id=om.id))
+    manual_types = ['OM-A','OM-B','OM-C','OM-D','ERM','DGM','SMS','QMS','FOM','GMM','TMM','CAM','SRM']
+    return render_template('dms/om_new.html', manual_types=manual_types)
+
+
+@app.route('/dms/operational-manuals/<int:om_id>')
+@require_login
+def dms_om_detail(om_id):
+    from models import OperationalManual, OperationalManualRevision
+    om = OperationalManual.query.get_or_404(om_id)
+    revisions = OperationalManualRevision.query.filter_by(manual_id=om_id).order_by(OperationalManualRevision.id.desc()).all()
+    return render_template('dms/om_detail.html', om=om, revisions=revisions)
+
+
+@app.route('/dms/operational-manuals/<int:om_id>/edit', methods=['POST'])
+@require_login
+def dms_om_edit(om_id):
+    from models import OperationalManual
+    om = OperationalManual.query.get_or_404(om_id)
+    def _pd(k):
+        v = request.form.get(k,'').strip()
+        return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+    for field in ['title','applicable_dept','applicable_fleet','document_owner',
+                  'responsible_post_holder','prepared_by','reviewed_by','approved_by',
+                  'issue_number','revision_number','regulatory_reference','reg_authority',
+                  'reg_approval_ref','reg_approval_status','description','status']:
+        v = request.form.get(field,'').strip()
+        if v: setattr(om, field, v)
+    for df in ['issue_date','revision_date','effective_date','next_review_date','reg_approval_date']:
+        v = _pd(df)
+        if v: setattr(om, df, v)
+    om.reg_approval_required = bool(request.form.get('reg_approval_required'))
+    db.session.commit()
+    flash('✓ Manual updated.', 'success')
+    return redirect(url_for('dms_om_detail', om_id=om_id))
+
+
+@app.route('/dms/operational-manuals/<int:om_id>/add-revision', methods=['POST'])
+@require_login
+def dms_om_add_revision(om_id):
+    from models import OperationalManual, OperationalManualRevision
+    om = OperationalManual.query.get_or_404(om_id)
+    def _pd(k):
+        v = request.form.get(k,'').strip()
+        return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+    # Supersede previous current revision
+    OperationalManualRevision.query.filter_by(manual_id=om_id, status='Current').update({'status':'Superseded'})
+    rev = OperationalManualRevision(
+        manual_id=om_id,
+        revision_number=request.form.get('revision_number','').strip(),
+        issue_number=request.form.get('issue_number','').strip(),
+        revision_date=_pd('revision_date'),
+        effective_date=_pd('effective_date'),
+        chapters_affected=request.form.get('chapters_affected','').strip(),
+        description=request.form.get('description','').strip(),
+        reason=request.form.get('reason','').strip(),
+        operational_impact=request.form.get('operational_impact','').strip(),
+        initiated_by=request.form.get('initiated_by','').strip(),
+        reviewed_by=request.form.get('reviewed_by','').strip(),
+        approved_by=request.form.get('approved_by','').strip(),
+        approval_date=_pd('approval_date'),
+        release_date=_pd('release_date'),
+        status='Current',
+    )
+    db.session.add(rev)
+    # Update OM header fields
+    if request.form.get('revision_number'):
+        om.revision_number = request.form.get('revision_number','').strip()
+    if request.form.get('issue_number'):
+        om.issue_number = request.form.get('issue_number','').strip()
+    if _pd('effective_date'):
+        om.effective_date = _pd('effective_date')
+    if _pd('revision_date'):
+        om.revision_date = _pd('revision_date')
+    db.session.commit()
+    flash(f'✓ Revision {rev.revision_number} recorded.', 'success')
+    return redirect(url_for('dms_om_detail', om_id=om_id))
+
+
+@app.route('/dms/operational-manuals/<int:om_id>/advance', methods=['POST'])
+@require_login
+def dms_om_advance(om_id):
+    from models import OperationalManual
+    om = OperationalManual.query.get_or_404(om_id)
+    transitions = {
+        'Draft':         'Under Review',
+        'Under Review':  'Approved',
+        'Approved':      'Released',
+        'Released':      'Effective',
+        'Effective':     'Under Revision',
+        'Under Revision':'Released',
+    }
+    if om.status in transitions:
+        om.status = transitions[om.status]
+        db.session.commit()
+        flash(f'✓ Manual status updated to {om.status}.', 'success')
+    return redirect(url_for('dms_om_detail', om_id=om_id))
+
+
+# ─── External Documents ───────────────────────────────────────────────────────
+
+@app.route('/dms/external-docs')
+@require_login
+def dms_external_docs():
+    from models import ExternalDocument
+    status_f = request.args.get('status','')
+    q        = ExternalDocument.query
+    if status_f: q = q.filter_by(status=status_f)
+    ext_docs = q.order_by(ExternalDocument.name).all()
+    return render_template('dms/external_docs.html', ext_docs=ext_docs, status_f=status_f)
+
+
+@app.route('/dms/external-docs/new', methods=['GET', 'POST'])
+@require_login
+def dms_new_external_doc():
+    from models import ExternalDocument
+    if request.method == 'POST':
+        def _pd(k):
+            v = request.form.get(k,'').strip()
+            return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+        ed = ExternalDocument(
+            name=request.form.get('name','').strip(),
+            reference_number=request.form.get('reference_number','').strip(),
+            issuing_authority=request.form.get('issuing_authority','').strip(),
+            edition=request.form.get('edition','').strip(),
+            revision=request.form.get('revision','').strip(),
+            publication_date=_pd('publication_date'),
+            effective_date=_pd('effective_date'),
+            last_verified_date=_pd('last_verified_date'),
+            next_verification_date=_pd('next_verification_date'),
+            responsible_owner=request.form.get('responsible_owner','').strip(),
+            source_url=request.form.get('source_url','').strip(),
+            applicability=request.form.get('applicability','').strip(),
+            status='Current',
+            created_by=session.get('username','system'),
+        )
+        db.session.add(ed)
+        db.session.commit()
+        flash(f'✓ External document "{ed.name}" added.', 'success')
+        return redirect(url_for('dms_external_docs'))
+    return render_template('dms/external_doc_new.html')
+
+
+@app.route('/dms/external-docs/<int:ed_id>/edit', methods=['POST'])
+@require_login
+def dms_edit_external_doc(ed_id):
+    from models import ExternalDocument
+    ed = ExternalDocument.query.get_or_404(ed_id)
+    def _pd(k):
+        v = request.form.get(k,'').strip()
+        return datetime.strptime(v,'%Y-%m-%d').date() if v else None
+    for f in ['name','reference_number','issuing_authority','edition','revision',
+              'responsible_owner','source_url','applicability','status','update_notes']:
+        v = request.form.get(f,'').strip()
+        if v: setattr(ed, f, v)
+    for df in ['publication_date','effective_date','last_verified_date','next_verification_date']:
+        v = _pd(df)
+        if v: setattr(ed, df, v)
+    ed.update_required = bool(request.form.get('update_required'))
+    db.session.commit()
+    flash('✓ External document updated.', 'success')
+    return redirect(url_for('dms_external_docs'))
+
+
+@app.route('/dms/external-docs/<int:ed_id>/delete', methods=['POST'])
+@require_login
+def dms_delete_external_doc(ed_id):
+    from models import ExternalDocument
+    ed = ExternalDocument.query.get_or_404(ed_id)
+    db.session.delete(ed)
+    db.session.commit()
+    flash('✓ External document removed.', 'success')
+    return redirect(url_for('dms_external_docs'))
+
+
+# ─── DMS Master Register Report ───────────────────────────────────────────────
+
+@app.route('/dms/reports/master-register')
+@require_login
+def dms_master_register():
+    from datetime import date as _d
+    today  = _d.today()
+    docs   = ControlledDoc.query.order_by(ControlledDoc.doc_number).all()
+    return render_template('dms/master_register.html', docs=docs, today=today)
 
 
 # ─── Mobile API: DMS ─────────────────────────────────────────────────────────
