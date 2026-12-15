@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Document Generator — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">AI Document Generator</h1>
+  <p class="page-subtitle">Generate professional aviation forms and manual templates as editable Word documents</p>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:900px;margin:40px auto;">
+
+  <a href="{{ url_for('doclib_gen_form') }}" style="text-decoration:none;">
+    <div class="card" style="padding:32px;text-align:center;border:2px solid transparent;transition:border-color .2s,box-shadow .2s;cursor:pointer;"
+         onmouseover="this.style.borderColor='var(--accent)';this.style.boxShadow='0 4px 20px rgba(0,0,0,.12)'"
+         onmouseout="this.style.borderColor='transparent';this.style.boxShadow='none'">
+      <div style="font-size:48px;margin-bottom:16px;">📋</div>
+      <h2 style="color:var(--text);margin:0 0 10px;font-size:1.3rem;">Form Generator</h2>
+      <p style="color:var(--muted);margin:0;font-size:.9rem;">Generate aviation forms — hazard reports, risk assessments, checklists, inspection forms, audit forms</p>
+      <div style="margin-top:20px;">
+        <span class="badge badge-blue">AI-Powered</span>
+        <span class="badge badge-green" style="margin-left:6px;">DOCX Output</span>
+      </div>
+    </div>
+  </a>
+
+  <a href="{{ url_for('doclib_gen_manual') }}" style="text-decoration:none;">
+    <div class="card" style="padding:32px;text-align:center;border:2px solid transparent;transition:border-color .2s,box-shadow .2s;cursor:pointer;"
+         onmouseover="this.style.borderColor='var(--accent)';this.style.boxShadow='0 4px 20px rgba(0,0,0,.12)'"
+         onmouseout="this.style.borderColor='transparent';this.style.boxShadow='none'">
+      <div style="font-size:48px;margin-bottom:16px;">📖</div>
+      <h2 style="color:var(--text);margin:0 0 10px;font-size:1.3rem;">Manual Generator</h2>
+      <p style="color:var(--muted);margin:0;font-size:.9rem;">Generate manual templates — OM-A/B/C/D, SMS Manual, QM, GOM, Training Manual, and more</p>
+      <div style="margin-top:20px;">
+        <span class="badge badge-blue">AI-Powered</span>
+        <span class="badge badge-green" style="margin-left:6px;">DOCX Output</span>
+      </div>
+    </div>
+  </a>
+
+</div>
+
+<div class="card" style="max-width:900px;margin:0 auto 40px;padding:20px 24px;">
+  <h3 style="margin:0 0 12px;font-size:1rem;color:var(--text);">What you get</h3>
+  <ul style="margin:0;padding-left:20px;color:var(--muted);font-size:.9rem;line-height:1.9;">
+    <li>Professional AviaS-branded header on every page</li>
+    <li>Automatic <strong>Page X of Y</strong> numbering using native Word fields</li>
+    <li>Standardized footer with document number, issue, revision, and date</li>
+    <li>AI-generated content structure based on your description</li>
+    <li>Fully editable Microsoft Word (.docx) file</li>
+    <li>Automatic save to your document library folder</li>
+  </ul>
+</div>
+{% endblock %}

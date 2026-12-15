@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block title %}Manual Generator — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="{{ url_for('doclib_generator') }}" class="btn btn-sm btn-outline">← Back</a>
+    <h1 class="page-title" style="margin:0;">📖 Manual Generator</h1>
+  </div>
+  <p class="page-subtitle">Generate a professional aviation manual template as an editable Word document</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<form method="POST" action="{{ url_for('doclib_gen_manual') }}" id="genForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+
+    <!-- Left: Document identity -->
+    <div class="card" style="padding:24px;">
+      <h3 style="margin:0 0 20px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">Manual Identity</h3>
+
+      <div class="form-group">
+        <label class="fl">Manual Type <span style="color:var(--danger)">*</span></label>
+        <select name="manual_type" class="form-control" required id="manualTypeSelect" onchange="suggestTitle()">
+          <option value="">— Select Manual Type —</option>
+          <optgroup label="Operations Manuals">
+            <option value="OM-A">OM-A — General / Basic Operations</option>
+            <option value="OM-B">OM-B — Aeroplane Operating Matters</option>
+            <option value="OM-C">OM-C — Route and Aerodrome Instructions</option>
+            <option value="OM-D">OM-D — Training</option>
+          </optgroup>
+          <optgroup label="Management Manuals">
+            <option value="SMS Manual">Safety Management Manual (SMS)</option>
+            <option value="QM">Quality Management Manual</option>
+            <option value="GOM">Ground Operations Manual</option>
+            <option value="SEM">Security Manual</option>
+            <option value="ERM">Emergency Response Manual</option>
+          </optgroup>
+          <optgroup label="Technical Manuals">
+            <option value="MM">Maintenance Manual</option>
+            <option value="MEL">Minimum Equipment List</option>
+            <option value="FCM">Flight Crew Manual</option>
+          </optgroup>
+          <optgroup label="Other">
+            <option value="Training Manual">Training Manual</option>
+            <option value="HR Manual">Human Resources Manual</option>
+            <option value="Other">Other</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="fl">Manual Title <span style="color:var(--danger)">*</span></label>
+        <input type="text" name="title" class="form-control" required id="manualTitle"
+               placeholder="e.g. Safety Management Manual"
+               value="{{ meta.title if meta else '' }}">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Document Number <span style="color:var(--danger)">*</span></label>
+          <input type="text" name="doc_number" class="form-control" required placeholder="SMS/001"
+                 value="{{ meta.doc_number if meta else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Department</label>
+          <input type="text" name="department" class="form-control" list="dept-list" placeholder="Safety Department"
+                 value="{{ meta.department if meta else '' }}">
+          <datalist id="dept-list">
+            <option value="Safety Department">
+            <option value="Flight Operations">
+            <option value="Ground Operations">
+            <option value="Maintenance & Engineering">
+            <option value="Quality Department">
+            <option value="Training">
+            <option value="Security">
+          </datalist>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Issue Number</label>
+          <input type="text" name="issue_number" class="form-control" placeholder="01"
+                 value="{{ meta.issue_number if meta else '01' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Revision Number</label>
+          <input type="text" name="revision_number" class="form-control" placeholder="00"
+                 value="{{ meta.revision_number if meta else '00' }}">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Issue Date</label>
+          <input type="date" name="issue_date" class="form-control" value="{{ meta.issue_date if meta else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Revision Date</label>
+          <input type="date" name="revision_date" class="form-control" value="{{ meta.revision_date if meta else '' }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="fl">Effective Date</label>
+        <input type="date" name="effective_date" class="form-control" value="{{ meta.effective_date if meta else '' }}">
+      </div>
+    </div>
+
+    <!-- Right: Approval info + save -->
+    <div>
+      <div class="card" style="padding:24px;margin-bottom:16px;">
+        <h3 style="margin:0 0 20px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">Document Control</h3>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group">
+            <label class="fl">Document Owner</label>
+            <input type="text" name="doc_owner" class="form-control" placeholder="Name / Position"
+                   value="{{ meta.doc_owner if meta else '' }}">
+          </div>
+          <div class="form-group">
+            <label class="fl">Prepared By</label>
+            <input type="text" name="prepared_by" class="form-control" placeholder="Name / Position"
+                   value="{{ meta.prepared_by if meta else '' }}">
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group">
+            <label class="fl">Reviewed By</label>
+            <input type="text" name="reviewed_by" class="form-control" placeholder="Name / Position"
+                   value="{{ meta.reviewed_by if meta else '' }}">
+          </div>
+          <div class="form-group">
+            <label class="fl">Approved By</label>
+            <input type="text" name="approved_by" class="form-control" placeholder="Name / Position"
+                   value="{{ meta.approved_by if meta else '' }}">
+          </div>
+        </div>
+
+        <div class="alert" style="background:var(--bg-secondary);border:1px solid var(--border);font-size:.85rem;padding:12px;border-radius:6px;margin-top:8px;">
+          <strong>Note:</strong> The AI generates a chapter structure appropriate for the selected manual type. All content is marked <em>[TO BE COMPLETED BY RESPONSIBLE PERSONNEL]</em>. No actual procedures or regulatory text are invented.
+        </div>
+      </div>
+
+      <div class="card" style="padding:24px;">
+        <h3 style="margin:0 0 16px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">Save to Library (optional)</h3>
+        <div class="form-group">
+          <label class="fl">Select Folder</label>
+          <select name="folder_id" class="form-control">
+            <option value="">— Download only (don't save to library) —</option>
+            {% for f in folders %}
+            <option value="{{ f.id }}">📁 {{ f.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="genBtn" style="width:100%;margin-top:8px;">
+          <span id="genBtnText">⚡ Generate Manual Template</span>
+          <span id="genBtnLoading" style="display:none;">⏳ Generating... this may take a moment</span>
+        </button>
+      </div>
+
+      <div class="card" style="padding:16px 24px;margin-top:16px;background:var(--bg-secondary);">
+        <p style="margin:0;font-size:.85rem;color:var(--muted);"><strong>What's included:</strong> Cover page · Document identification · Approval page · Revision history · Table of Contents · Chapter structure with placeholders · Professional AviaS header & footer · Automatic page numbering</p>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+const titleMap = {
+  'OM-A': 'General Operations Manual — Part A',
+  'OM-B': 'Operations Manual — Part B (Aeroplane Operating Matters)',
+  'OM-C': 'Operations Manual — Part C (Route and Aerodrome Instructions)',
+  'OM-D': 'Operations Manual — Part D (Training)',
+  'SMS Manual': 'Safety Management Manual',
+  'QM': 'Quality Management Manual',
+  'GOM': 'Ground Operations Manual',
+  'SEM': 'Security Manual',
+  'ERM': 'Emergency Response Manual',
+  'MM': 'Maintenance Manual',
+  'MEL': 'Minimum Equipment List',
+  'FCM': 'Flight Crew Manual',
+  'Training Manual': 'Training Manual',
+  'HR Manual': 'Human Resources Manual',
+};
+function suggestTitle() {
+  const mt = document.getElementById('manualTypeSelect').value;
+  const tf = document.getElementById('manualTitle');
+  if (!tf.value && titleMap[mt]) tf.value = titleMap[mt];
+}
+document.getElementById('genForm').addEventListener('submit', function() {
+  document.getElementById('genBtnText').style.display = 'none';
+  document.getElementById('genBtnLoading').style.display = '';
+  document.getElementById('genBtn').disabled = true;
+});
+</script>
+{% endblock %}

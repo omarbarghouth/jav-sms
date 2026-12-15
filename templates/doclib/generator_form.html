@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block title %}Form Generator — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="{{ url_for('doclib_generator') }}" class="btn btn-sm btn-outline">← Back</a>
+    <h1 class="page-title" style="margin:0;">📋 Form Generator</h1>
+  </div>
+  <p class="page-subtitle">Generate a professional aviation form as an editable Word document</p>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<form method="POST" action="{{ url_for('doclib_gen_form') }}" id="genForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is defined else '' }}">
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+
+    <!-- Left column: document identity -->
+    <div class="card" style="padding:24px;">
+      <h3 style="margin:0 0 20px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">Document Identity</h3>
+
+      <div class="form-group">
+        <label class="fl">Form Title <span style="color:var(--danger)">*</span></label>
+        <input type="text" name="title" class="form-control" required placeholder="e.g. Hazard Identification and Risk Assessment"
+               value="{{ meta.title if meta else '' }}">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Form Number <span style="color:var(--danger)">*</span></label>
+          <input type="text" name="doc_number" class="form-control" required placeholder="SMS/HIRA/001"
+                 value="{{ meta.doc_number if meta else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Department</label>
+          <input type="text" name="department" class="form-control" list="dept-list" placeholder="Safety Department"
+                 value="{{ meta.department if meta else '' }}">
+          <datalist id="dept-list">
+            <option value="Safety Department">
+            <option value="Flight Operations">
+            <option value="Ground Operations">
+            <option value="Maintenance & Engineering">
+            <option value="Quality Department">
+            <option value="Training">
+            <option value="Cabin Crew">
+            <option value="Security">
+            <option value="Human Resources">
+          </datalist>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Issue Number</label>
+          <input type="text" name="issue_number" class="form-control" placeholder="01" value="{{ meta.issue_number if meta else '01' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Revision Number</label>
+          <input type="text" name="revision_number" class="form-control" placeholder="00" value="{{ meta.revision_number if meta else '00' }}">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Issue Date</label>
+          <input type="date" name="issue_date" class="form-control" value="{{ meta.issue_date if meta else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Revision Date</label>
+          <input type="date" name="revision_date" class="form-control" value="{{ meta.revision_date if meta else '' }}">
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group">
+          <label class="fl">Prepared By</label>
+          <input type="text" name="prepared_by" class="form-control" placeholder="Name / Position"
+                 value="{{ meta.prepared_by if meta else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="fl">Approved By</label>
+          <input type="text" name="approved_by" class="form-control" placeholder="Name / Position"
+                 value="{{ meta.approved_by if meta else '' }}">
+        </div>
+      </div>
+    </div>
+
+    <!-- Right column: content + save -->
+    <div>
+      <div class="card" style="padding:24px;margin-bottom:16px;">
+        <h3 style="margin:0 0 20px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">
+          Form Content
+          {% if not config.get('ANTHROPIC_API_KEY') and 'ANTHROPIC_API_KEY' not in (request.environ or {}) %}
+          <span class="badge badge-yellow" style="font-size:.7rem;margin-left:8px;">Using template defaults — add ANTHROPIC_API_KEY for AI</span>
+          {% else %}
+          <span class="badge badge-blue" style="font-size:.7rem;margin-left:8px;">AI-powered</span>
+          {% endif %}
+        </h3>
+
+        <div class="form-group">
+          <label class="fl">Describe what this form should contain</label>
+          <textarea name="description" class="form-control" rows="6"
+                    placeholder="Describe the purpose of this form and what fields/sections you need. For example:&#10;&#10;This is a Hazard Identification and Risk Assessment form. It should include sections for identifying hazards, assessing likelihood and severity, risk rating (using a 5x5 matrix), control measures, and final approval by the Safety Manager.">{{ meta.description if meta else '' }}</textarea>
+          <small style="color:var(--muted);">Be specific — the AI will generate sections, tables, and fields based on your description.</small>
+        </div>
+      </div>
+
+      <div class="card" style="padding:24px;">
+        <h3 style="margin:0 0 16px;font-size:1rem;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:10px;">Save to Library (optional)</h3>
+        <div class="form-group">
+          <label class="fl">Select Folder</label>
+          <select name="folder_id" class="form-control">
+            <option value="">— Download only (don't save to library) —</option>
+            {% for f in folders %}
+            <option value="{{ f.id }}">📁 {{ f.name }}</option>
+            {% endfor %}
+          </select>
+          <small style="color:var(--muted);">Requires Cloudinary to be configured. If not configured, the file will be downloaded directly.</small>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="genBtn" style="width:100%;margin-top:8px;">
+          <span id="genBtnText">⚡ Generate Form</span>
+          <span id="genBtnLoading" style="display:none;">⏳ Generating... please wait</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+document.getElementById('genForm').addEventListener('submit', function() {
+  document.getElementById('genBtnText').style.display = 'none';
+  document.getElementById('genBtnLoading').style.display = '';
+  document.getElementById('genBtn').disabled = true;
+});
+</script>
+{% endblock %}
