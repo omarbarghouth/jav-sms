@@ -359,7 +359,8 @@
     <a href="/safety-promotion/training/export/xlsx" class="nav-a" data-tip="Export Excel"><span class="nav-icon">⬇</span><span class="nav-label">Export Excel</span><span class="nav-tag-blue">XLS</span></a>
 
     <div class="sb-section">Documents</div>
-    <a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span><span class="nav-tag">AI</span></a>
+    <a href="/docs-lib" class="nav-a {% if request.path.startswith('/docs-lib') and 'generator' not in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span><span class="nav-tag">AI</span></a>
+    <a href="/docs-lib/generator" class="nav-a {% if 'generator' in request.path %}active{% endif %}" data-tip="Generate Forms & Manuals"><span class="nav-icon">⚡</span><span class="nav-label">Doc Generator</span><span class="nav-tag">New</span></a>
     <a href="/traceability" class="nav-a {% if request.path=='/traceability' %}active{% endif %}" data-tip="Traceability"><span class="nav-icon">🔗</span><span class="nav-label">Traceability</span></a>
 
     <div class="sb-section">Governance &amp; Accountability</div>
