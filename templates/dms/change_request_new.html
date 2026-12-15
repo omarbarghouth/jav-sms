@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}New Document Change Request — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_change_requests') }}">Change Requests</a> › New</div>
+    <div class="page-title">📝 Document Change Request</div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('dms_new_change_request') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Document Information</div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Select Existing Document (optional)</label>
+      <select name="doc_id" class="input" id="docSelect" onchange="fillDocFields(this)">
+        <option value="">— New / External / Not in DMS —</option>
+        {% for d in docs %}
+        <option value="{{ d.id }}" data-number="{{ d.doc_number }}" data-title="{{ d.title }}">{{ d.doc_number }} — {{ d.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Document Number</label>
+        <input name="doc_number" id="docNumber" class="input" placeholder="e.g. SMS/SOP/001">
+      </div>
+      <div>
+        <label class="form-label">Document Title</label>
+        <input name="doc_title" id="docTitle" class="input" placeholder="Document title">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Requester Information</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Your Name *</label>
+        <input name="requester" class="input" required>
+      </div>
+      <div>
+        <label class="form-label">Department</label>
+        <input name="requester_dept" class="input">
+      </div>
+      <div>
+        <label class="form-label">Urgency *</label>
+        <select name="urgency" class="input">
+          <option value="Routine">Routine</option>
+          <option value="Urgent">Urgent</option>
+          <option value="Critical">Critical — Safety Impact</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Change Details</div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Reason for Change *</label>
+      <textarea name="reason" class="input" rows="3" required placeholder="Why is this change needed?"></textarea>
+    </div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Proposed Change *</label>
+      <textarea name="proposed_change" class="input" rows="4" required placeholder="Describe exactly what should be changed / added / removed"></textarea>
+    </div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Justification / Supporting Evidence</label>
+      <textarea name="justification" class="input" rows="3" placeholder="Reference incidents, audit findings, regulatory updates, operational experience, etc."></textarea>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Impact Assessment</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Safety Impact</label>
+        <textarea name="safety_impact" class="input" rows="3" placeholder="Does this change affect any safety risk?"></textarea>
+      </div>
+      <div>
+        <label class="form-label">Regulatory Impact</label>
+        <textarea name="regulatory_impact" class="input" rows="3" placeholder="Does this require regulatory notification?"></textarea>
+      </div>
+      <div>
+        <label class="form-label">Quality / Operational Impact</label>
+        <textarea name="quality_impact" class="input" rows="3" placeholder="Operational / quality implications"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px">
+    <button type="submit" class="btn-primary">Submit Change Request</button>
+    <a href="{{ url_for('dms_change_requests') }}" class="btn-outline">Cancel</a>
+  </div>
+</form>
+
+<script>
+function fillDocFields(sel) {
+  var opt = sel.options[sel.selectedIndex];
+  document.getElementById('docNumber').value = opt.dataset.number || '';
+  document.getElementById('docTitle').value  = opt.dataset.title  || '';
+}
+</script>
+{% endblock %}

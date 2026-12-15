@@ -6,7 +6,11 @@
     <div class="page-title">🗂 Controlled Document Library</div>
     <div class="page-sub">ICAO Annex 19 · Doc 9859 · IOSA ISM · EASA SMS compliant</div>
   </div>
-  <div style="display:flex;gap:8px;align-items:center">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <a href="{{ url_for('dms_dashboard') }}" class="btn-outline">📊 Dashboard</a>
+    <a href="{{ url_for('dms_change_requests') }}" class="btn-outline">📝 DCRs</a>
+    <a href="{{ url_for('dms_operational_manuals') }}" class="btn-outline">📘 Op. Manuals</a>
+    <a href="{{ url_for('dms_external_docs') }}" class="btn-outline">🌐 External</a>
     <a href="{{ url_for('dms_compliance') }}" class="btn-outline">✅ Compliance</a>
     <a href="{{ url_for('dms_categories') }}" class="btn-outline">🏷 Categories</a>
     <a href="{{ url_for('dms_new') }}" class="btn-primary">+ New Document</a>

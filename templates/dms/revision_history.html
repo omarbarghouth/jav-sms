@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Revision History — {{ doc.doc_number }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_library') }}">Docs</a> › <a href="{{ url_for('dms_detail', doc_id=doc.id) }}">{{ doc.doc_number }}</a> › Revision History</div>
+    <div class="page-title">🕓 Revision History</div>
+    <div style="color:var(--muted);font-size:13px;margin-top:4px">{{ doc.title }}</div>
+  </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+{# Add entry form #}
+<details class="card" style="margin-bottom:16px">
+  <summary style="font-weight:700;cursor:pointer;padding:4px 0">+ Add Revision Entry</summary>
+  <form method="post" action="{{ url_for('dms_add_revision_history', doc_id=doc.id) }}" style="margin-top:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <label class="form-label">Issue No.</label>
+        <input name="issue_number" class="input" placeholder="e.g. 02">
+      </div>
+      <div>
+        <label class="form-label">Revision No.</label>
+        <input name="revision_number" class="input" placeholder="e.g. 03">
+      </div>
+      <div>
+        <label class="form-label">Issue Date</label>
+        <input name="issue_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Revision Date</label>
+        <input name="revision_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Effective Date</label>
+        <input name="effective_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Approval Date</label>
+        <input name="approval_date" type="date" class="input">
+      </div>
+    </div>
+    <div style="margin-bottom:10px">
+      <label class="form-label">Description of Change *</label>
+      <textarea name="description" class="input" rows="2" required placeholder="What changed in this revision"></textarea>
+    </div>
+    <div style="margin-bottom:10px">
+      <label class="form-label">Reason / Justification</label>
+      <textarea name="reason" class="input" rows="2" placeholder="Why the change was made"></textarea>
+    </div>
+    <div style="margin-bottom:10px">
+      <label class="form-label">Sections / Chapters Affected</label>
+      <input name="sections_affected" class="input" placeholder="e.g. 3.1, 4.2, Appendix A">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <label class="form-label">Prepared By</label>
+        <input name="prepared_by" class="input">
+      </div>
+      <div>
+        <label class="form-label">Reviewed By</label>
+        <input name="reviewed_by" class="input">
+      </div>
+      <div>
+        <label class="form-label">Approved By</label>
+        <input name="approved_by" class="input">
+      </div>
+    </div>
+    <button type="submit" class="btn-primary">Save Entry</button>
+  </form>
+</details>
+
+{# History table #}
+{% if history %}
+<div class="card">
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead>
+      <tr style="border-bottom:2px solid var(--border)">
+        <th style="text-align:left;padding:6px 8px">Issue</th>
+        <th style="text-align:left;padding:6px 8px">Rev.</th>
+        <th style="text-align:left;padding:6px 8px">Issue Date</th>
+        <th style="text-align:left;padding:6px 8px">Rev. Date</th>
+        <th style="text-align:left;padding:6px 8px">Effective</th>
+        <th style="text-align:left;padding:6px 8px">Description</th>
+        <th style="text-align:left;padding:6px 8px">Sections</th>
+        <th style="text-align:left;padding:6px 8px">Prepared By</th>
+        <th style="text-align:left;padding:6px 8px">Approved By</th>
+        <th style="text-align:left;padding:6px 8px">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for h in history %}
+    <tr style="border-bottom:1px solid var(--border){% if h.status == 'Current' %};background:var(--surface-hover){% endif %}">
+      <td style="padding:6px 8px;font-weight:{% if h.status=='Current' %}700{% else %}400{% endif %}">{{ h.issue_number or '—' }}</td>
+      <td style="padding:6px 8px;font-weight:{% if h.status=='Current' %}700{% else %}400{% endif %}">{{ h.revision_number or '—' }}</td>
+      <td style="padding:6px 8px">{{ h.issue_date or '—' }}</td>
+      <td style="padding:6px 8px">{{ h.revision_date or '—' }}</td>
+      <td style="padding:6px 8px">{{ h.effective_date or '—' }}</td>
+      <td style="padding:6px 8px;max-width:200px">{{ h.description }}</td>
+      <td style="padding:6px 8px;color:var(--muted)">{{ h.sections_affected or '—' }}</td>
+      <td style="padding:6px 8px">{{ h.prepared_by or '—' }}</td>
+      <td style="padding:6px 8px">{{ h.approved_by or '—' }}</td>
+      <td style="padding:6px 8px">
+        <span class="pill {% if h.status == 'Current' %}pill-green{% else %}pill-muted{% endif %}">{{ h.status }}</span>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="color:var(--muted);text-align:center;padding:32px">
+  No revision history entries yet. Add the first one above.
+</div>
+{% endif %}
+{% endblock %}

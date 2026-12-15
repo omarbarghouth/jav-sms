@@ -323,9 +323,13 @@
     <a href="/safety-promotion/training/export/xlsx" class="nav-a" data-tip="Export Excel"><span class="nav-icon">⬇</span><span class="nav-label">Export Excel</span><span class="nav-tag-blue">XLS</span></a>
 
     <div class="sb-section">Documents</div>
-    <a href="/documents" class="nav-a {% if '/documents' in request.path and 'trace' not in request.path and '/dms' not in request.path %}active{% endif %}" data-tip="Documents"><span class="nav-icon">📁</span><span class="nav-label">Document Control</span></a>
-    <a href="/dms" class="nav-a {% if '/dms' in request.path %}active{% endif %}" data-tip="Controlled Docs"><span class="nav-icon">🗂</span><span class="nav-label">Controlled Docs</span></a>
+    <a href="/dms/dashboard" class="nav-a {% if request.path=='/dms/dashboard' %}active{% endif %}" data-tip="DMS Dashboard"><span class="nav-icon">📊</span><span class="nav-label">DMS Dashboard</span></a>
+    <a href="/dms" class="nav-a {% if '/dms' in request.path and request.path not in ['/dms/dashboard','/dms/compliance'] and 'change-request' not in request.path and 'operational-manual' not in request.path and 'external-doc' not in request.path and 'periodic-review' not in request.path and 'master-register' not in request.path %}active{% endif %}" data-tip="Controlled Docs"><span class="nav-icon">🗂</span><span class="nav-label">Controlled Docs</span></a>
+    <a href="/dms/operational-manuals" class="nav-a {% if 'operational-manual' in request.path %}active{% endif %}" data-tip="Operational Manuals"><span class="nav-icon">📘</span><span class="nav-label">Op. Manuals</span></a>
+    <a href="/dms/change-requests" class="nav-a {% if 'change-request' in request.path %}active{% endif %}" data-tip="Change Requests"><span class="nav-icon">📝</span><span class="nav-label">Change Requests</span></a>
+    <a href="/dms/external-docs" class="nav-a {% if 'external-doc' in request.path %}active{% endif %}" data-tip="External Docs"><span class="nav-icon">🌐</span><span class="nav-label">External Docs</span></a>
     <a href="/dms/compliance" class="nav-a {% if request.path=='/dms/compliance' %}active{% endif %}" data-tip="Read Compliance"><span class="nav-icon">✅</span><span class="nav-label">Read Compliance</span></a>
+    <a href="/documents" class="nav-a {% if '/documents' in request.path and 'trace' not in request.path and '/dms' not in request.path %}active{% endif %}" data-tip="Documents (Legacy)"><span class="nav-icon">📁</span><span class="nav-label">Doc Control (v1)</span></a>
     <a href="/traceability" class="nav-a {% if request.path=='/traceability' %}active{% endif %}" data-tip="Traceability"><span class="nav-icon">🔗</span><span class="nav-label">Traceability</span></a>
 
     <div class="sb-section">Governance &amp; Accountability</div>

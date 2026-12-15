@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ dcr.request_number }} — Change Request{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_change_requests') }}">Change Requests</a> › {{ dcr.request_number }}</div>
+    <div class="page-title">📝 {{ dcr.request_number }}</div>
+    <div style="display:flex;gap:8px;margin-top:6px">
+      <span class="pill {% if dcr.status in ['Accepted','Completed'] %}pill-green{% elif dcr.status == 'Rejected' %}pill-red{% elif dcr.status == 'Under Review' %}pill-navy{% else %}pill-muted{% endif %}">{{ dcr.status }}</span>
+      <span class="pill {% if dcr.urgency == 'Critical' %}pill-red{% elif dcr.urgency == 'Urgent' %}pill-orange{% else %}pill-muted{% endif %}">{{ dcr.urgency }}</span>
+    </div>
+  </div>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+  <div>
+    {# Details card #}
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:12px">Change Request Details</div>
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <tr><td style="padding:4px 0;color:var(--muted);width:160px">DCR Number</td><td style="font-weight:700">{{ dcr.request_number }}</td></tr>
+        <tr><td style="padding:4px 0;color:var(--muted)">Document</td>
+            <td>{% if doc %}<a href="{{ url_for('dms_detail', doc_id=doc.id) }}" style="color:var(--primary)">{{ doc.doc_number }} — {{ doc.title }}</a>{% else %}{{ dcr.doc_number or dcr.doc_title or '—' }}{% endif %}</td></tr>
+        <tr><td style="padding:4px 0;color:var(--muted)">Requester</td><td>{{ dcr.requester }}</td></tr>
+        <tr><td style="padding:4px 0;color:var(--muted)">Department</td><td>{{ dcr.requester_dept or '—' }}</td></tr>
+        <tr><td style="padding:4px 0;color:var(--muted)">Date Submitted</td><td>{{ dcr.request_date }}</td></tr>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:8px">Reason for Change</div>
+      <div style="font-size:13px;white-space:pre-wrap">{{ dcr.reason }}</div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:8px">Proposed Change</div>
+      <div style="font-size:13px;white-space:pre-wrap">{{ dcr.proposed_change }}</div>
+    </div>
+
+    {% if dcr.justification %}
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:8px">Justification</div>
+      <div style="font-size:13px;white-space:pre-wrap">{{ dcr.justification }}</div>
+    </div>
+    {% endif %}
+
+    {% if dcr.safety_impact or dcr.regulatory_impact or dcr.quality_impact %}
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:12px">Impact Assessment</div>
+      {% if dcr.safety_impact %}
+      <div style="margin-bottom:8px"><div style="font-size:12px;font-weight:700;color:var(--muted)">SAFETY IMPACT</div><div style="font-size:13px">{{ dcr.safety_impact }}</div></div>
+      {% endif %}
+      {% if dcr.regulatory_impact %}
+      <div style="margin-bottom:8px"><div style="font-size:12px;font-weight:700;color:var(--muted)">REGULATORY IMPACT</div><div style="font-size:13px">{{ dcr.regulatory_impact }}</div></div>
+      {% endif %}
+      {% if dcr.quality_impact %}
+      <div><div style="font-size:12px;font-weight:700;color:var(--muted)">QUALITY / OPERATIONAL IMPACT</div><div style="font-size:13px">{{ dcr.quality_impact }}</div></div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {# Review sidebar #}
+  <div>
+    {% if dcr.reviewer %}
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-weight:700;margin-bottom:10px">Review Decision</div>
+      <div style="font-size:13px">
+        <div style="margin-bottom:4px"><span style="color:var(--muted)">Reviewer:</span> {{ dcr.reviewer }}</div>
+        <div style="margin-bottom:4px"><span style="color:var(--muted)">Date:</span> {{ dcr.review_date or '—' }}</div>
+        {% if dcr.review_comments %}
+        <div style="margin-top:8px;padding:8px;background:var(--surface-hover);border-radius:6px">{{ dcr.review_comments }}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if dcr.status not in ['Completed','Rejected'] %}
+    <div class="card" style="border:1px solid var(--primary)">
+      <div style="font-weight:700;margin-bottom:10px">Review This DCR</div>
+      <form method="post" action="{{ url_for('dms_review_change_request', dcr_id=dcr.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="margin-bottom:10px">
+          <label class="form-label">Your Name</label>
+          <input name="reviewer" class="input" value="{{ session.get('username','') }}">
+        </div>
+        <div style="margin-bottom:10px">
+          <label class="form-label">Decision</label>
+          <select name="decision" class="input">
+            <option value="Under Review">Under Review</option>
+            <option value="Accepted">Accept — Proceed with Revision</option>
+            <option value="Rejected">Reject</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+        <div style="margin-bottom:10px">
+          <label class="form-label">Comments</label>
+          <textarea name="review_comments" class="input" rows="3"></textarea>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%">Save Decision</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

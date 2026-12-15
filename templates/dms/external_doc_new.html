@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Add External Document — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_external_docs') }}">External Docs</a> › New</div>
+    <div class="page-title">🌐 Add External Document</div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('dms_new_external_doc') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Document Information</div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Document Name / Title *</label>
+      <input name="name" class="input" required placeholder="e.g. ICAO Doc 9859 — Safety Management Manual">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <label class="form-label">Reference Number</label>
+        <input name="reference_number" class="input" placeholder="e.g. Doc 9859">
+      </div>
+      <div>
+        <label class="form-label">Issuing Authority</label>
+        <input name="issuing_authority" class="input" placeholder="e.g. ICAO, EASA, CARC">
+      </div>
+      <div>
+        <label class="form-label">Edition / Amendment</label>
+        <input name="edition" class="input" placeholder="e.g. 4th Edition">
+      </div>
+      <div>
+        <label class="form-label">Revision</label>
+        <input name="revision" class="input" placeholder="e.g. Rev 1">
+      </div>
+      <div>
+        <label class="form-label">Publication Date</label>
+        <input name="publication_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Effective Date</label>
+        <input name="effective_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Last Verified Date</label>
+        <input name="last_verified_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Next Verification Date</label>
+        <input name="next_verification_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Responsible Owner</label>
+        <input name="responsible_owner" class="input">
+      </div>
+    </div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">Source URL</label>
+      <input name="source_url" class="input" placeholder="https://...">
+    </div>
+    <div>
+      <label class="form-label">Applicability</label>
+      <textarea name="applicability" class="input" rows="2" placeholder="Who/what this document applies to"></textarea>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px">
+    <button type="submit" class="btn-primary">Add Document</button>
+    <a href="{{ url_for('dms_external_docs') }}" class="btn-outline">Cancel</a>
+  </div>
+</form>
+{% endblock %}

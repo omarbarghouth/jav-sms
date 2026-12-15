@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}External Documents — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_library') }}">DMS</a> › External Documents</div>
+    <div class="page-title">🌐 External Documents Register</div>
+    <div class="page-sub">ICAO docs, EASA regulations, NAA requirements, manufacturer manuals</div>
+  </div>
+  <a href="{{ url_for('dms_new_external_doc') }}" class="btn-primary">+ Add External Doc</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<form method="get" style="display:flex;gap:10px;margin-bottom:16px">
+  <select name="status" class="input" onchange="this.form.submit()">
+    <option value="">All Statuses</option>
+    <option value="Current" {% if status_f=='Current' %}selected{% endif %}>Current</option>
+    <option value="Update Required" {% if status_f=='Update Required' %}selected{% endif %}>Update Required</option>
+    <option value="Superseded" {% if status_f=='Superseded' %}selected{% endif %}>Superseded</option>
+  </select>
+  {% if status_f %}<a href="{{ url_for('dms_external_docs') }}" class="btn-outline">Clear</a>{% endif %}
+</form>
+
+{% if ext_docs %}
+<div class="card">
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead><tr style="border-bottom:2px solid var(--border)">
+      <th style="text-align:left;padding:6px 10px">Name</th>
+      <th style="text-align:left;padding:6px 10px">Ref. No.</th>
+      <th style="text-align:left;padding:6px 10px">Issuing Authority</th>
+      <th style="text-align:left;padding:6px 10px">Edition</th>
+      <th style="text-align:left;padding:6px 10px">Effective</th>
+      <th style="text-align:left;padding:6px 10px">Last Verified</th>
+      <th style="text-align:left;padding:6px 10px">Next Check</th>
+      <th style="text-align:left;padding:6px 10px">Owner</th>
+      <th style="text-align:left;padding:6px 10px">Status</th>
+      <th style="padding:6px 10px"></th>
+    </tr></thead>
+    <tbody>
+    {% for d in ext_docs %}
+    <tr style="border-bottom:1px solid var(--border){% if d.update_required %};background:#fff7ed{% endif %}">
+      <td style="padding:8px 10px;font-weight:600">
+        {{ d.name|truncate(45) }}
+        {% if d.source_url %}<br><a href="{{ d.source_url }}" target="_blank" style="font-size:11px;color:var(--muted)">↗ Source</a>{% endif %}
+      </td>
+      <td style="padding:8px 10px">{{ d.reference_number or '—' }}</td>
+      <td style="padding:8px 10px">{{ d.issuing_authority or '—' }}</td>
+      <td style="padding:8px 10px">{{ d.edition or '—' }} {% if d.revision %}<span style="color:var(--muted)">Rev.{{ d.revision }}</span>{% endif %}</td>
+      <td style="padding:8px 10px">{{ d.effective_date or '—' }}</td>
+      <td style="padding:8px 10px">{{ d.last_verified_date or '—' }}</td>
+      <td style="padding:8px 10px">{{ d.next_verification_date or '—' }}</td>
+      <td style="padding:8px 10px">{{ d.responsible_owner or '—' }}</td>
+      <td style="padding:8px 10px">
+        <span class="pill {% if d.status == 'Current' %}pill-green{% elif d.status == 'Update Required' %}pill-orange{% else %}pill-red{% endif %}">{{ d.status }}</span>
+        {% if d.update_required %}<span class="pill pill-orange" style="margin-top:2px">Update Needed</span>{% endif %}
+      </td>
+      <td style="padding:8px 10px">
+        <button onclick="openEditModal({{ d.id }}, {{ d|tojson }})" class="btn-outline" style="font-size:12px">Edit</button>
+        <form method="post" action="{{ url_for('dms_delete_external_doc', ed_id=d.id) }}" style="display:inline"
+              onsubmit="return confirm('Delete this external document?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-outline" style="font-size:12px;color:#dc2626;margin-left:4px">Del</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px;color:var(--muted)">
+  No external documents yet. <a href="{{ url_for('dms_new_external_doc') }}" style="color:var(--primary)">Add the first one</a>.
+</div>
+{% endif %}
+
+{# Edit modal #}
+<div id="editModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:9000;align-items:center;justify-content:center;overflow-y:auto">
+  <div style="background:var(--surface);border-radius:12px;padding:24px;width:600px;max-width:95vw;margin:20px auto">
+    <div style="font-weight:700;margin-bottom:16px">Edit External Document</div>
+    <form method="post" id="editForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div><label class="form-label" style="font-size:11px">Name</label><input name="name" id="ed_name" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Reference No.</label><input name="reference_number" id="ed_ref" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Issuing Authority</label><input name="issuing_authority" id="ed_auth" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Edition</label><input name="edition" id="ed_edition" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Responsible Owner</label><input name="responsible_owner" id="ed_owner" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Status</label>
+          <select name="status" id="ed_status" class="input">
+            <option value="Current">Current</option>
+            <option value="Update Required">Update Required</option>
+            <option value="Superseded">Superseded</option>
+          </select>
+        </div>
+        <div><label class="form-label" style="font-size:11px">Last Verified</label><input name="last_verified_date" id="ed_verified" type="date" class="input"></div>
+        <div><label class="form-label" style="font-size:11px">Next Verification</label><input name="next_verification_date" id="ed_next" type="date" class="input"></div>
+      </div>
+      <div style="margin-bottom:10px">
+        <label class="form-label" style="font-size:11px">Source URL</label>
+        <input name="source_url" id="ed_url" class="input">
+      </div>
+      <div style="margin-bottom:10px">
+        <label class="form-label" style="font-size:11px">Update Notes</label>
+        <textarea name="update_notes" id="ed_notes" class="input" rows="2"></textarea>
+      </div>
+      <div style="margin-bottom:10px">
+        <label><input type="checkbox" name="update_required" id="ed_upd"> Update Required</label>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button type="submit" class="btn-primary">Save</button>
+        <button type="button" onclick="document.getElementById('editModal').style.display='none'" class="btn-outline">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openEditModal(id, d) {
+  document.getElementById('editForm').action = '/dms/external-docs/' + id + '/edit';
+  document.getElementById('ed_name').value    = d.name || '';
+  document.getElementById('ed_ref').value     = d.reference_number || '';
+  document.getElementById('ed_auth').value    = d.issuing_authority || '';
+  document.getElementById('ed_edition').value = d.edition || '';
+  document.getElementById('ed_owner').value   = d.responsible_owner || '';
+  document.getElementById('ed_status').value  = d.status || 'Current';
+  document.getElementById('ed_url').value     = d.source_url || '';
+  document.getElementById('ed_notes').value   = d.update_notes || '';
+  document.getElementById('ed_upd').checked   = !!d.update_required;
+  document.getElementById('editModal').style.display = 'flex';
+}
+</script>
+{% endblock %}

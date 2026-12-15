@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}New Operational Manual — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_operational_manuals') }}">Operational Manuals</a> › New</div>
+    <div class="page-title">📘 New Operational Manual</div>
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('dms_new_om') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Manual Identification</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Manual Type *</label>
+        <select name="manual_type" class="input" required>
+          {% for t in manual_types %}
+          <option value="{{ t }}">{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Issue Number</label>
+        <input name="issue_number" class="input" value="01" placeholder="01">
+      </div>
+      <div>
+        <label class="form-label">Revision Number</label>
+        <input name="revision_number" class="input" value="00" placeholder="00">
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label class="form-label">Title *</label>
+      <input name="title" class="input" required placeholder="Full title of the manual">
+    </div>
+    <div style="margin-top:12px">
+      <label class="form-label">Description / Scope</label>
+      <textarea name="description" class="input" rows="3" placeholder="Scope and applicability"></textarea>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Applicability &amp; Responsibility</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Applicable Departments</label>
+        <input name="applicable_dept" class="input" placeholder="e.g. Flight Operations, Maintenance">
+      </div>
+      <div>
+        <label class="form-label">Applicable Fleet</label>
+        <input name="applicable_fleet" class="input" placeholder="e.g. All Aircraft / B737 / A320">
+      </div>
+      <div>
+        <label class="form-label">Document Owner</label>
+        <input name="document_owner" class="input" placeholder="Person responsible for content">
+      </div>
+      <div>
+        <label class="form-label">Responsible Post Holder</label>
+        <input name="responsible_post_holder" class="input" placeholder="e.g. Director of Flight Operations">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Review &amp; Approval</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Prepared By</label>
+        <input name="prepared_by" class="input">
+      </div>
+      <div>
+        <label class="form-label">Reviewed By</label>
+        <input name="reviewed_by" class="input">
+      </div>
+      <div>
+        <label class="form-label">Approved By</label>
+        <input name="approved_by" class="input">
+      </div>
+      <div>
+        <label class="form-label">Issue Date</label>
+        <input name="issue_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Revision Date</label>
+        <input name="revision_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Effective Date</label>
+        <input name="effective_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Next Review Date</label>
+        <input name="next_review_date" type="date" class="input">
+      </div>
+      <div>
+        <label class="form-label">Regulatory Reference</label>
+        <input name="regulatory_reference" class="input" placeholder="e.g. CARC CARS Part VI, CAR-OPS 1.030">
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div style="font-weight:700;margin-bottom:14px">Regulatory Approval</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div>
+        <label class="form-label">Regulatory Authority</label>
+        <input name="reg_authority" class="input" placeholder="e.g. CARC, EASA, FAA">
+      </div>
+      <div>
+        <label class="form-label">Approval Required?</label>
+        <select name="reg_approval_required" class="input">
+          <option value="">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Approval Status</label>
+        <select name="reg_approval_status" class="input">
+          <option value="Not Required">Not Required</option>
+          <option value="Pending Submission">Pending Submission</option>
+          <option value="Submitted">Submitted</option>
+          <option value="Under Authority Review">Under Authority Review</option>
+          <option value="Approved">Approved</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px">
+    <button type="submit" class="btn-primary">Create Manual</button>
+    <a href="{{ url_for('dms_operational_manuals') }}" class="btn-outline">Cancel</a>
+  </div>
+</form>
+{% endblock %}

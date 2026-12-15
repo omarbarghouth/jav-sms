@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Master Document Register — AviaS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_library') }}">DMS</a> › Master Register</div>
+    <div class="page-title">📊 Master Document Register</div>
+    <div class="page-sub">Generated {{ today }}</div>
+  </div>
+  <button onclick="window.print()" class="btn-outline">🖨 Print</button>
+</div>
+
+<div class="card">
+  <table style="width:100%;border-collapse:collapse;font-size:12px" id="masterTable">
+    <thead>
+      <tr style="border-bottom:2px solid var(--border);background:var(--surface-hover)">
+        <th style="text-align:left;padding:6px 8px;white-space:nowrap">#</th>
+        <th style="text-align:left;padding:6px 8px;white-space:nowrap">Doc Number</th>
+        <th style="text-align:left;padding:6px 8px">Title</th>
+        <th style="text-align:left;padding:6px 8px">Category</th>
+        <th style="text-align:left;padding:6px 8px">Department</th>
+        <th style="text-align:left;padding:6px 8px">Owner</th>
+        <th style="text-align:left;padding:6px 8px">Classification</th>
+        <th style="text-align:left;padding:6px 8px">Version</th>
+        <th style="text-align:left;padding:6px 8px">Status</th>
+        <th style="text-align:left;padding:6px 8px">Effective Date</th>
+        <th style="text-align:left;padding:6px 8px">Review Due</th>
+        <th style="text-align:left;padding:6px 8px">Mandatory</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for doc in docs %}
+    {% set cv = none %}
+    {% if doc.current_version_id %}
+      {% for v in doc.versions %}{% if v.id == doc.current_version_id %}{% set cv = v %}{% endif %}{% endfor %}
+    {% endif %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:5px 8px;color:var(--muted)">{{ loop.index }}</td>
+      <td style="padding:5px 8px;font-weight:700;white-space:nowrap">
+        <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" style="color:var(--primary)">{{ doc.doc_number }}</a>
+      </td>
+      <td style="padding:5px 8px">{{ doc.title }}</td>
+      <td style="padding:5px 8px">{{ doc.category.name if doc.category else '—' }}</td>
+      <td style="padding:5px 8px">{{ doc.department or '—' }}</td>
+      <td style="padding:5px 8px">{{ doc.document_owner or '—' }}</td>
+      <td style="padding:5px 8px">{{ doc.classification }}</td>
+      <td style="padding:5px 8px">{{ cv.version_number if cv else '—' }}</td>
+      <td style="padding:5px 8px">
+        <span style="padding:2px 6px;border-radius:4px;font-size:11px;
+          background:{% if doc.status=='Active' %}#dcfce7{% else %}#f1f5f9{% endif %};
+          color:{% if doc.status=='Active' %}#16a34a{% else %}#64748b{% endif %}">{{ doc.status }}</span>
+      </td>
+      <td style="padding:5px 8px;white-space:nowrap">{{ cv.effective_date if cv and cv.effective_date else '—' }}</td>
+      <td style="padding:5px 8px;white-space:nowrap">
+        {% set nrd = doc.next_review_date if doc.next_review_date is defined else none %}
+        {% if nrd %}
+          <span style="color:{% if nrd < today %}#dc2626{% elif (nrd - today).days <= 90 %}#d97706{% else %}inherit{% endif %}">{{ nrd }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td style="padding:5px 8px;text-align:center">{{ '✓' if doc.is_mandatory_reading else '' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="12" style="padding:20px;text-align:center;color:var(--muted)">No documents in register.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<style>
+@media print {
+  .page-header button, nav, .sidebar { display:none; }
+  body { font-size:10px; }
+  table { font-size:10px; }
+}
+</style>
+{% endblock %}

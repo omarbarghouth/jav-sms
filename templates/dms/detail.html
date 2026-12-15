@@ -23,15 +23,46 @@
       {% if doc.category %}<span class="pill pill-muted">{{ doc.category.name }}</span>{% endif %}
     </div>
   </div>
-  <div style="display:flex;gap:8px;align-items:flex-start">
+  <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
+    <a href="{{ url_for('dms_revision_history', doc_id=doc.id) }}" class="btn-outline">🕓 Revision History</a>
+    <a href="{{ url_for('dms_new_change_request') }}?doc_id={{ doc.id }}" class="btn-outline">📝 Change Request</a>
     {% if doc.status == 'Active' %}
     <form method="post" action="{{ url_for('dms_archive', doc_id=doc.id) }}"
           onsubmit="return confirm('Archive this document?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn-outline" style="color:var(--muted)">Archive</button>
     </form>
     {% endif %}
   </div>
 </div>
+
+{# ── Periodic Review schedule (collapsed) ── #}
+<details class="card" style="margin-bottom:12px">
+  <summary style="font-weight:700;cursor:pointer">🗓 Schedule Periodic Review</summary>
+  <form method="post" action="{{ url_for('dms_schedule_review', doc_id=doc.id) }}" style="margin-top:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div>
+        <label class="form-label">Review Due Date *</label>
+        <input name="review_due_date" type="date" class="input" required>
+      </div>
+      <div>
+        <label class="form-label">Frequency (months)</label>
+        <select name="frequency_months" class="input">
+          <option value="6">6 months</option>
+          <option value="12" selected>12 months (annual)</option>
+          <option value="24">24 months</option>
+          <option value="36">36 months</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Review Owner</label>
+        <input name="review_owner" class="input" placeholder="Name or role">
+      </div>
+    </div>
+    <button type="submit" class="btn-primary" style="margin-top:10px">Schedule Review</button>
+  </form>
+</details>
 
 <div style="display:grid;grid-template-columns:1fr 340px;gap:18px;align-items:start">
 

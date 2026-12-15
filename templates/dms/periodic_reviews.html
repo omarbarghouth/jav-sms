@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Periodic Reviews — AviaS DMS{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_library') }}">DMS</a> › Periodic Reviews</div>
+    <div class="page-title">🗓 Periodic Review Schedule</div>
+  </div>
+  <a href="{{ url_for('dms_library') }}" class="btn-outline">Back to Library</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% set overdue  = reviews|selectattr('review_due_date','lt',today)|list %}
+{% set upcoming = reviews|selectattr('review_due_date','ge',today)|list %}
+
+{% if overdue %}
+<div class="card" style="border:2px solid #dc2626;margin-bottom:16px">
+  <div style="font-weight:700;color:#dc2626;margin-bottom:10px">⚠ Overdue Reviews ({{ overdue|length }})</div>
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead><tr style="border-bottom:2px solid var(--border)">
+      <th style="text-align:left;padding:4px 8px">Document</th>
+      <th style="text-align:left;padding:4px 8px">Due Date</th>
+      <th style="text-align:left;padding:4px 8px">Owner</th>
+      <th style="text-align:left;padding:4px 8px">Status</th>
+      <th style="padding:4px 8px"></th>
+    </tr></thead>
+    <tbody>
+    {% for r in overdue %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:6px 8px"><a href="{{ url_for('dms_detail', doc_id=r.doc_id) }}" style="color:var(--primary)">{{ r.document.doc_number if r.document else r.doc_id }}</a></td>
+      <td style="padding:6px 8px;color:#dc2626;font-weight:700">{{ r.review_due_date }}</td>
+      <td style="padding:6px 8px">{{ r.review_owner or '—' }}</td>
+      <td style="padding:6px 8px"><span class="pill pill-red">Overdue</span></td>
+      <td style="padding:6px 8px">
+        <button onclick="openCompleteModal({{ r.id }})" class="btn-primary" style="font-size:12px">Complete</button>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <div style="font-weight:700;margin-bottom:10px">All Scheduled Reviews</div>
+  {% if reviews %}
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead><tr style="border-bottom:2px solid var(--border)">
+      <th style="text-align:left;padding:4px 8px">Document</th>
+      <th style="text-align:left;padding:4px 8px">Due Date</th>
+      <th style="text-align:left;padding:4px 8px">Frequency</th>
+      <th style="text-align:left;padding:4px 8px">Owner</th>
+      <th style="text-align:left;padding:4px 8px">Status</th>
+      <th style="text-align:left;padding:4px 8px">Decision</th>
+      <th style="text-align:left;padding:4px 8px">Next Review</th>
+      <th style="padding:4px 8px"></th>
+    </tr></thead>
+    <tbody>
+    {% for r in reviews %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:6px 8px">
+        <a href="{{ url_for('dms_detail', doc_id=r.doc_id) }}" style="color:var(--primary)">
+          {{ r.document.doc_number if r.document else r.doc_id }}
+        </a>
+        {% if r.document %}<div style="font-size:11px;color:var(--muted)">{{ r.document.title|truncate(40) }}</div>{% endif %}
+      </td>
+      <td style="padding:6px 8px">
+        <span style="color:{% if r.review_due_date < today %}#dc2626{% elif (r.review_due_date - today).days <= 90 %}#d97706{% else %}inherit{% endif %}">{{ r.review_due_date }}</span>
+      </td>
+      <td style="padding:6px 8px;color:var(--muted)">{{ r.frequency_months }}m</td>
+      <td style="padding:6px 8px">{{ r.review_owner or '—' }}</td>
+      <td style="padding:6px 8px">
+        <span class="pill {% if r.status == 'Completed' %}pill-green{% elif r.status == 'Overdue' or r.review_due_date < today %}pill-red{% elif r.status == 'Due' %}pill-orange{% else %}pill-muted{% endif %}">
+          {% if r.review_due_date < today and r.status == 'Scheduled' %}Overdue{% else %}{{ r.status }}{% endif %}
+        </span>
+      </td>
+      <td style="padding:6px 8px">{{ r.decision or '—' }}</td>
+      <td style="padding:6px 8px;color:var(--muted)">{{ r.next_review_date or '—' }}</td>
+      <td style="padding:6px 8px">
+        {% if r.status != 'Completed' %}
+        <button onclick="openCompleteModal({{ r.id }})" class="btn-outline" style="font-size:12px">Complete</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="color:var(--muted);text-align:center;padding:32px">No periodic reviews scheduled yet.</div>
+  {% endif %}
+</div>
+
+{# Complete review modal #}
+<div id="completeModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:9000;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border-radius:12px;padding:24px;width:480px;max-width:95vw">
+    <div style="font-weight:700;margin-bottom:16px">Complete Periodic Review</div>
+    <form method="post" id="completeForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="margin-bottom:10px">
+        <label class="form-label">Reviewer Name</label>
+        <input name="reviewer" class="input" required>
+      </div>
+      <div style="margin-bottom:10px">
+        <label class="form-label">Review Decision</label>
+        <select name="decision" class="input">
+          <option value="No Change">No Change Required</option>
+          <option value="Revision Required">Revision Required</option>
+          <option value="Withdraw">Withdraw Document</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px">
+        <label class="form-label">Comments</label>
+        <textarea name="comments" class="input" rows="3"></textarea>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button type="submit" class="btn-primary">Save</button>
+        <button type="button" onclick="document.getElementById('completeModal').style.display='none'" class="btn-outline">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openCompleteModal(revId) {
+  document.getElementById('completeForm').action = '/dms/periodic-reviews/' + revId + '/complete';
+  var m = document.getElementById('completeModal');
+  m.style.display = 'flex';
+}
+</script>
+{% endblock %}
