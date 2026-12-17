@@ -375,8 +375,9 @@
 {% if a.status != 'Closed' %}
 <div style="margin-top:16px">
 
-  <!-- Submit corrective action -->
-  {% if a.status in ('Open','In Progress','Overdue') %}
+  <!-- Submit corrective action — visible to the assigned owner and admins -->
+  {% if a.status in ('Open','In Progress','Overdue') and
+        (session.get('admin_role') in ('admin','safety_manager') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
   <div class="card" style="border:2px solid var(--blue)">
     <div class="card-title" style="color:var(--blue)">Submit Corrective Action &amp; Evidence</div>
     <p style="font-size:11.5px;color:var(--muted);margin-bottom:14px">Complete implementation details and upload supporting evidence before submitting for Safety review.</p>
@@ -427,8 +428,9 @@
   </div>
   {% endif %}
 
-  <!-- Trigger safety review -->
-  {% if a.status == 'Mitigation Implemented' %}
+  <!-- Trigger safety review — owner can submit, admins can also trigger -->
+  {% if a.status == 'Mitigation Implemented' and
+        (session.get('admin_role') in ('admin','safety_manager') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
   <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg)">
     <div class="card-title" style="color:var(--amber)">Ready for Safety Department Review</div>
     <p style="font-size:12.5px;color:var(--text);margin-bottom:12px">Mitigation has been marked implemented. Safety Department must review evidence before closure is approved.</p>
@@ -440,8 +442,17 @@
   </div>
   {% endif %}
 
-  <!-- Safety review form -->
-  {% if a.status == 'Under Safety Review' %}
+  <!-- Waiting notice for non-admin users -->
+  {% if a.status == 'Under Safety Review' and session.get('admin_role') not in ('admin','safety_manager') %}
+  <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg);text-align:center;padding:20px">
+    <div style="font-size:22px;margin-bottom:8px">⏳</div>
+    <div style="font-size:13px;font-weight:700;color:var(--amber)">Under Safety Department Review</div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:4px">The Safety Department is reviewing your submission. You will be notified of the outcome.</div>
+  </div>
+  {% endif %}
+
+  <!-- Safety review form — ADMIN / SAFETY MANAGER ONLY -->
+  {% if a.status == 'Under Safety Review' and session.get('admin_role') in ('admin','safety_manager') %}
   <div class="card" style="border:2px solid #c2410c">
     <div class="card-title" style="color:#c2410c">Safety Department Review</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
