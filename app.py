@@ -477,10 +477,10 @@ def seed():
             db.session.add(d)
         db.session.commit()
         app.logger.info('✅ Departments seeded.')
+    _user_permissions_migrate()   # must run before seed_admin()
     seed_admin()
     _dms_migrate()
     _doclib_migrate()
-    _user_permissions_migrate()
     app.logger.info('✅ Database ready.')
 
 
@@ -17267,6 +17267,7 @@ with app.app_context():
 
 def seed():
     db.create_all()
+    _user_permissions_migrate()   # must run before any User.query to add permissions column
     try:
         if not Department.query.first():
             for code, name in [
