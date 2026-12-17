@@ -39,7 +39,8 @@
   <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
     {% if h.status=='Open' %}<span class="badge b-red" style="font-size:11px">Open</span>
     {% elif h.status=='Under Assessment' %}<span class="badge b-yellow" style="font-size:11px">Under Assessment</span>
-    {% elif h.status=='Controlled' %}<span class="badge b-green" style="font-size:11px">Controlled</span>
+    {% elif h.status=='Actioned' or h.status=='Awaiting Safety Approval' %}<span class="badge b-blue" style="font-size:11px">Actioned</span>
+    {% elif h.status=='Controlled' or h.status=='Closed' %}<span class="badge b-green" style="font-size:11px">{{ h.status }}</span>
     {% else %}<span class="badge b-gray" style="font-size:11px">{{ h.status }}</span>{% endif %}
   </div>
 </div>
@@ -103,6 +104,7 @@
           <select name="status">
             <option {% if h.status=='Open' %}selected{% endif %}>Open</option>
             <option {% if h.status=='Under Assessment' %}selected{% endif %}>Under Assessment</option>
+            <option {% if h.status in ('Actioned','Awaiting Safety Approval') %}selected{% endif %} value="Actioned">Actioned</option>
             <option {% if h.status=='Controlled' %}selected{% endif %}>Controlled</option>
             <option {% if h.status=='Closed' %}selected{% endif %}>Closed</option>
           </select>

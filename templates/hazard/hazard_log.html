@@ -146,7 +146,8 @@
           <td>
             {% if h.status=='Open' %}<span class="badge b-red">Open</span>
             {% elif h.status=='Under Assessment' %}<span class="badge b-yellow">Assessment</span>
-            {% elif h.status=='Controlled' %}<span class="badge b-green">Controlled</span>
+            {% elif h.status in ('Actioned','Awaiting Safety Approval') %}<span class="badge b-blue">Actioned</span>
+            {% elif h.status=='Controlled' or h.status=='Closed' %}<span class="badge b-green">{{ h.status }}</span>
             {% else %}<span class="badge b-gray">{{ h.status }}</span>{% endif %}
           </td>
           <td style="white-space:nowrap">
