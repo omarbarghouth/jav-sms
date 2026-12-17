@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Safety Reports{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="page-title">Safety Reports</div>
+    <div class="page-sub">Hazard Reports · Air Safety Reports (ASR) · Voluntary Reports</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <a href="/hazard-report" class="btn btn-nav">+ Hazard Report</a>
+    <a href="/asr" class="btn btn-outline">+ ASR</a>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px">
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 16px;cursor:pointer" onclick="location='/admin/safety-reports?tab=hazard'">
+    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ haz_reports|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:2px">Hazard Reports</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">{{ haz_reports|rejectattr('status','in',['Closed','Safety Closure'])|list|length }} open</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--blue);border-radius:var(--r);padding:14px 16px;cursor:pointer" onclick="location='/admin/safety-reports?tab=asr'">
+    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--blue)">{{ asr_reports|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:2px">ASR Reports</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">{{ asr_reports|rejectattr('status','equalto','Closed')|list|length }} open</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 16px;cursor:pointer" onclick="location='/admin/safety-reports?tab=voluntary'">
+    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ vol_reports|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:2px">Voluntary Reports</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">{{ vol_reports|rejectattr('status','equalto','Closed')|list|length }} open</div>
+  </div>
+</div>
+
+<!-- Tabs -->
+<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px">
+  {% for t, label, cnt in [('hazard','Hazard Reports',haz_reports|length),('asr','ASR Reports',asr_reports|length),('voluntary','Voluntary Reports',vol_reports|length)] %}
+  <a href="/admin/safety-reports?tab={{ t }}"
+     style="padding:9px 20px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;text-decoration:none;border-bottom:2px solid {% if tab==t %}var(--navy){% else %}transparent{% endif %};color:{% if tab==t %}var(--navy){% else %}var(--muted){% endif %};margin-bottom:-2px">
+    {{ label }}
+    <span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:99px;background:{% if tab==t %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab==t %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ cnt }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+{# ── HAZARD REPORTS ── #}
+{% if tab == 'hazard' %}
+<div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+  <a href="/hazard-reports" style="font-size:11px;color:var(--navy);font-weight:700;text-decoration:none">Advanced filter view →</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead>
+      <tr style="background:var(--navy)">
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Ref</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Description</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Department</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Date</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Severity</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Status</th>
+        <th style="padding:9px 12px"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in haz_reports %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--navy);font-weight:700">{{ r.ref_number or r.id }}</td>
+      <td style="padding:9px 12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or r.report_type or '—')[:70] }}</td>
+      <td style="padding:9px 12px">{{ r.department.name if r.department else '—' }}</td>
+      <td style="padding:9px 12px;white-space:nowrap;font-size:11px">{{ r.date_filed or '—' }}</td>
+      <td style="padding:9px 12px">
+        {% if r.severity in ('High','Critical') %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>{{ r.severity }}</span>
+        {% elif r.severity == 'Medium' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ r.severity }}</span>
+        {% elif r.severity %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.severity }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td style="padding:9px 12px">
+        {% if r.status in ('Closed','Safety Closure') %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>
+        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Under Review</span>
+        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Filed' }}</span>{% endif %}
+      </td>
+      <td style="padding:9px 12px"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted);font-size:12px">No hazard reports found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── ASR REPORTS ── #}
+{% elif tab == 'asr' %}
+<div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+  <a href="/asr/list" style="font-size:11px;color:var(--navy);font-weight:700;text-decoration:none">Full ASR list →</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead>
+      <tr style="background:var(--navy)">
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Ref</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Occurrence Type</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Flight</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Route</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Reporter</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Date</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Status</th>
+        <th style="padding:9px 12px"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in asr_reports %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--navy);font-weight:700">{{ r.ref_number or r.id }}</td>
+      <td style="padding:9px 12px">{{ r.occurrence_type or '—' }}</td>
+      <td style="padding:9px 12px">{{ r.flight_no or '—' }}</td>
+      <td style="padding:9px 12px;white-space:nowrap">{{ r.route_from or '?' }} → {{ r.route_to or '?' }}</td>
+      <td style="padding:9px 12px">{{ r.reporter_name or '—' }}</td>
+      <td style="padding:9px 12px;white-space:nowrap;font-size:11px">{{ r.date or '—' }}</td>
+      <td style="padding:9px 12px">
+        {% if r.status == 'Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
+        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}
+      </td>
+      <td style="padding:9px 12px"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted);font-size:12px">No ASR reports found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── VOLUNTARY REPORTS ── #}
+{% elif tab == 'voluntary' %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead>
+      <tr style="background:var(--navy)">
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Ref</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Type</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Description</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Department</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Reporter</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Date</th>
+        <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:rgba(255,255,255,.6)">Status</th>
+        <th style="padding:9px 12px"></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in vol_reports %}
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--navy);font-weight:700">{{ r.ref_number or r.id }}</td>
+      <td style="padding:9px 12px">{{ r.report_type or '—' }}</td>
+      <td style="padding:9px 12px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or '—')[:70] }}</td>
+      <td style="padding:9px 12px">{{ r.department.name if r.department else '—' }}</td>
+      <td style="padding:9px 12px">{{ r.reporter_name or 'Anonymous' }}</td>
+      <td style="padding:9px 12px;white-space:nowrap;font-size:11px">{{ r.date or '—' }}</td>
+      <td style="padding:9px 12px">
+        {% if r.status == 'Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
+        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}
+      </td>
+      <td style="padding:9px 12px"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted);font-size:12px">No voluntary reports found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}
