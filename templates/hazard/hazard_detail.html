@@ -142,9 +142,47 @@
     </div>
   </div>
 
+  <!-- Assign to Responsible Manager -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-size:12px;font-weight:800;color:#fff">Assign Responsible Manager</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.5);margin-top:1px">Assign this hazard to a manager — creates a linked action automatically</div>
+      </div>
+      {% if h.owner %}<span style="font-size:10px;padding:3px 10px;border-radius:99px;background:rgba(201,168,76,.2);color:var(--gold);border:1px solid rgba(201,168,76,.3);font-weight:700">Owner: {{ h.owner }}</span>{% endif %}
+    </div>
+    <div style="padding:16px">
+      <form method="POST" action="/hazard-log/{{ h.id }}/assign">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <div class="fg" style="margin-bottom:0">
+            <label>Responsible Manager *</label>
+            <select name="assign_user_id" required>
+              <option value="">— Select a manager —</option>
+              {% for u in assignable_users %}
+              <option value="{{ u.id }}">
+                {{ u.full_name or u.username }}
+                ({{ u.role.replace('_',' ').title() }}{% if u.department %} · {{ u.department.name }}{% endif %})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="fg" style="margin-bottom:0">
+            <label>Due Date</label>
+            <input type="date" name="assign_due"/>
+          </div>
+        </div>
+        <div class="fg" style="margin-bottom:10px">
+          <label>Task Note <span style="font-weight:400;color:var(--muted);font-size:10px">(optional — describes what action is required)</span></label>
+          <input type="text" name="assign_note" placeholder="e.g. Investigate FOD source, implement mitigation and report back within due date"/>
+        </div>
+        <button type="submit" class="btn btn-nav" style="background:#7c3aed;border-color:#7c3aed">Assign →</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Linked Actions -->
   <div class="card">
-    <div class="card-title">Linked Actions ({{ h.actions|length }})</div>
+    <div class="card-title">Assigned Actions ({{ h.actions|length }})</div>
     {% for a in h.actions %}
     <div style="border:1px solid var(--border);border-left:3px solid {% if a.status=='Overdue' %}var(--red){% elif a.status=='Closed' %}var(--green){% elif a.status=='In Progress' %}var(--blue){% else %}var(--amber){% endif %};
                 border-radius:var(--r2);padding:9px 12px;margin-bottom:8px">
@@ -155,17 +193,19 @@
         {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:9.5px">In Progress</span>
         {% else %}<span class="badge b-yellow" style="font-size:9.5px">Open</span>{% endif %}
       </div>
-      <div style="font-size:12px;color:var(--text)">{{ (a.description or '—')[:100] }}</div>
-      <div style="color:var(--muted);font-size:10px;margin-top:3px">Owner: {{ a.owner or '—' }} · Due: {{ a.due_date or '—' }}</div>
+      <div style="font-size:12px;color:var(--text)">{{ (a.description or '—')[:120] }}</div>
+      <div style="color:var(--muted);font-size:10px;margin-top:3px">
+        <strong>Assigned to:</strong> {{ a.owner or '—' }} · <strong>Due:</strong> {{ a.due_date or '—' }}
+      </div>
     </div>
     {% else %}
-    <p style="color:var(--muted);font-size:12px">No actions yet.</p>
+    <p style="color:var(--muted);font-size:12px">No assignments yet. Use the form above to assign a responsible manager.</p>
     {% endfor %}
-    <div style="display:flex;gap:7px;margin-top:10px;flex-wrap:wrap">
-      <a href="/actions/new?source=Hazard+Report&hazard_id={{ h.id }}&return_url=/hazard-log/{{ h.id }}"
-         class="btn btn-nav btn-sm" style="background:#7c3aed">+ Create Action</a>
-      <a href="/actions?source=Hazard+Report" class="btn btn-outline btn-sm">View All →</a>
+    {% if h.actions %}
+    <div style="margin-top:8px">
+      <a href="/actions?source=Hazard+Report" class="btn btn-outline btn-sm">View All Actions →</a>
     </div>
+    {% endif %}
   </div>
 
 </div>
