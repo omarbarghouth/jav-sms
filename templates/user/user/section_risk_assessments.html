@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Risk Assessments</div>
+    <div class="page-sub">Risk assessments for your department</div>
+  </div>
+  <a href="/risk-assessments/new{% if dept_id %}?dept_id={{ dept_id }}{% endif %}" class="btn btn-nav">+ New Risk Assessment</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>Control No.</th><th>Title</th><th>Responsible</th><th>Date</th><th>Risk Level</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for ra in ras %}
+    <tr>
+      <td><span class="mono">{{ ra.control_number or ra.id }}</span></td>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ ra.title }}">{{ ra.title or '—' }}</td>
+      <td>{{ ra.responsible_name or '—' }}</td>
+      <td>{{ ra.assessment_date or '—' }}</td>
+      <td>
+        {% if ra.risk_level_after == 'INTOLERABLE' %}
+          <span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>Intolerable</span>
+        {% elif ra.risk_level_after == 'TOLERABLE' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Tolerable</span>
+        {% elif ra.risk_level_after == 'ACCEPTABLE' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Acceptable</span>
+        {% else %}
+          <span style="color:var(--muted)">{{ ra.risk_level_after or '—' }}</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if ra.status == 'Approved' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Approved</span>
+        {% elif ra.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif ra.status %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ ra.status }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td><a href="/risk-assessments/{{ ra.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No risk assessments found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

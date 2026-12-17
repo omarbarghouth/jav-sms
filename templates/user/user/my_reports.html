@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .rep-tabs{display:flex;gap:0;margin-bottom:16px;border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;background:#fff;width:fit-content}
+  .rep-tab{padding:7px 18px;font-size:11.5px;font-weight:700;cursor:pointer;color:var(--muted);transition:all var(--trans);border:none;background:transparent}
+  .rep-tab.active{background:var(--navy);color:#fff}
+  .rep-section{display:none}
+  .rep-section.visible{display:block}
+  .rep-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px}
+  .rep-row:last-child{border-bottom:none}
+  .rep-ref{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:700;background:var(--navy);color:#fff;padding:2px 8px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+  .rep-desc{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+  .rep-date{font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .rep-view{font-size:10.5px;padding:3px 10px;background:var(--surface);border:1px solid var(--border2);border-radius:3px;text-decoration:none;color:var(--text);font-weight:600;white-space:nowrap;flex-shrink:0}
+  .rep-view:hover{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .tab-count{background:var(--surface);border-radius:3px;padding:0 6px;font-size:9.5px;margin-left:4px}
+  .tab-count.has-items{background:var(--navy);color:#fff}
+  .empty-rep{text-align:center;padding:32px;color:var(--muted);font-size:12px}
+</style>
+
+<div class="page-header">
+  <div>
+    <div class="page-title">My Reports</div>
+    <div class="page-sub">All safety reports you have submitted</div>
+  </div>
+  <div>
+    <a href="/hazard-report" class="btn btn-nav">+ Hazard Report</a>
+    <a href="/asr" class="btn btn-gold" style="margin-left:6px">+ Air Safety Report</a>
+  </div>
+</div>
+
+<!-- Tab bar -->
+<div class="rep-tabs">
+  <button class="rep-tab active" onclick="showTab('haz',this)">
+    Hazard Reports <span class="tab-count {% if haz_reports %}has-items{% endif %}">{{ haz_reports|length }}</span>
+  </button>
+  <button class="rep-tab" onclick="showTab('asr',this)">
+    ASR <span class="tab-count {% if asr_reports %}has-items{% endif %}">{{ asr_reports|length }}</span>
+  </button>
+  <button class="rep-tab" onclick="showTab('vol',this)">
+    Voluntary <span class="tab-count {% if vol_reports %}has-items{% endif %}">{{ vol_reports|length }}</span>
+  </button>
+</div>
+
+<!-- Hazard Reports -->
+<div class="card rep-section visible" id="tab-haz">
+  {% if haz_reports %}
+    {% for r in haz_reports %}
+    <div class="rep-row">
+      <span class="rep-ref">{{ r.ref_number or r.id }}</span>
+      <span class="rep-desc" title="{{ r.description }}">{{ r.description[:70] if r.description else r.report_type or 'Hazard Report' }}</span>
+      <span class="rep-date">{{ r.date_filed or '—' }}</span>
+      <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% elif r.status == 'Safety Closure' %}ops-blue{% else %}ops-blue{% endif %}">
+        <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
+        {{ r.status or 'Filed' }}
+      </span>
+      <a href="/hazard-reports/{{ r.id }}" class="rep-view">View →</a>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-rep">
+      <div style="font-size:28px;margin-bottom:8px">⚠</div>
+      No hazard reports filed yet.<br>
+      <a href="/hazard-report" style="color:var(--navy);font-weight:600;margin-top:8px;display:inline-block">Submit a hazard report →</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- ASR Reports -->
+<div class="card rep-section" id="tab-asr">
+  {% if asr_reports %}
+    {% for r in asr_reports %}
+    <div class="rep-row">
+      <span class="rep-ref">{{ r.ref_number or r.id }}</span>
+      <span class="rep-desc" title="{{ r.description }}">{{ r.description[:70] if r.description else r.occurrence_type or 'ASR Report' }}</span>
+      <span class="rep-date">{{ r.date or '—' }}</span>
+      <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% else %}ops-blue{% endif %}">
+        <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
+        {{ r.status or 'Submitted' }}
+      </span>
+      <a href="/asr/list" class="rep-view">View →</a>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-rep">
+      <div style="font-size:28px;margin-bottom:8px">✈</div>
+      No ASR reports filed yet.<br>
+      <a href="/asr" style="color:var(--navy);font-weight:600;margin-top:8px;display:inline-block">Submit an ASR →</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Voluntary Reports -->
+<div class="card rep-section" id="tab-vol">
+  {% if vol_reports %}
+    {% for r in vol_reports %}
+    <div class="rep-row">
+      <span class="rep-ref">{{ r.ref_number or r.id }}</span>
+      <span class="rep-desc" title="{{ r.description }}">{{ r.description[:70] if r.description else r.report_type or 'Voluntary Report' }}</span>
+      <span class="rep-date">{{ r.date or '—' }}</span>
+      <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% else %}ops-blue{% endif %}">
+        <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
+        {{ r.status or 'Submitted' }}
+      </span>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="empty-rep">
+      <div style="font-size:28px;margin-bottom:8px">📋</div>
+      No voluntary reports filed yet.
+    </div>
+  {% endif %}
+</div>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.rep-section').forEach(s => s.classList.remove('visible'));
+  document.querySelectorAll('.rep-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('visible');
+  btn.classList.add('active');
+}
+</script>
+{% endblock %}

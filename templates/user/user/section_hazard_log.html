@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Hazard &amp; Risk Log</div>
+    <div class="page-sub">Identified hazards and risks for your department</div>
+  </div>
+  <a href="/hazard-report" class="btn btn-nav">+ Report a Hazard</a>
+</div>
+<div style="background:#fffbea;border:1px solid #f0d070;border-radius:var(--r);padding:10px 14px;font-size:11.5px;color:#7a6000;margin-bottom:14px">
+  Hazards are logged automatically when you submit a Hazard Report. To add a new hazard, click <strong>Report a Hazard</strong>.
+</div>
+<div style="display:flex;gap:10px;margin-bottom:16px">
+  <div class="mini-stat"><div class="mini-n" style="color:var(--navy)">{{ hazards|length }}</div><div class="mini-l">Total</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--amber)">{{ open_cnt }}</div><div class="mini-l">Open</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--green)">{{ closed_cnt }}</div><div class="mini-l">Closed</div></div>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>ID</th><th>Title</th><th>Category</th><th>Likelihood</th><th>Severity</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for h in hazards %}
+    <tr>
+      <td><span class="mono">{{ h.id }}</span></td>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ h.title }}">{{ h.title or '—' }}</td>
+      <td>{{ h.category or '—' }}</td>
+      <td>{{ h.likelihood or '—' }}</td>
+      <td>{{ h.severity or '—' }}</td>
+      <td>
+        {% if h.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif h.status == 'Open' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Open</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ h.status or '—' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/hazard-log/{{ h.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No hazards found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

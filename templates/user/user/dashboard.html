@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .u-welcome{background:var(--navy);color:#fff;border-radius:var(--r);padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .u-welcome-text h2{font-size:18px;font-weight:800;margin:0 0 4px}
+  .u-welcome-text p{font-size:12px;opacity:.8;margin:0}
+  .u-role-chip{background:rgba(255,255,255,.15);color:#fff;padding:4px 12px;border-radius:3px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-top:8px;display:inline-block}
+  .u-stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+  @media(max-width:900px){.u-stat-row{grid-template-columns:repeat(2,1fr)}}
+  .u-stat{background:#fff;border-radius:var(--r);border:1px solid var(--border);padding:16px;text-align:center;box-shadow:var(--shadow)}
+  .u-stat-n{font-size:28px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1}
+  .u-stat-l{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px}
+  .u-stat-red .u-stat-n{color:var(--red)}
+  .u-stat-amber .u-stat-n{color:var(--amber)}
+  .u-stat-green .u-stat-n{color:var(--green)}
+  .u-stat-navy .u-stat-n{color:var(--navy)}
+  .section-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .action-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px}
+  .action-row:last-child{border-bottom:none}
+  .a-id{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:700;background:var(--navy);color:#fff;padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+  .a-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .a-due{font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .empty-state{text-align:center;padding:28px;color:var(--muted);font-size:12px}
+  .empty-state .e-icon{font-size:28px;margin-bottom:8px}
+  .quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+  @media(max-width:700px){.quick-links{grid-template-columns:1fr 1fr}}
+  .ql{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:var(--r);text-decoration:none;color:var(--text);transition:all var(--trans);box-shadow:var(--shadow)}
+  .ql:hover{border-color:var(--navy);box-shadow:var(--shadow2);transform:translateY(-1px)}
+  .ql-icon{font-size:20px;flex-shrink:0}
+  .ql-text strong{display:block;font-size:12px;font-weight:700;color:var(--navy)}
+  .ql-text span{font-size:10.5px;color:var(--muted)}
+  .training-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+  .training-row:last-child{border-bottom:none}
+  .tr-name{flex:1;font-weight:600}
+  .tr-exp{font-size:10.5px;color:var(--muted)}
+</style>
+
+<!-- Welcome Banner -->
+<div class="u-welcome">
+  <div class="u-welcome-text">
+    <h2>Welcome, {{ name }}</h2>
+    <p>Your personal safety management portal — AviaS SMS</p>
+    <span class="u-role-chip">{{ role.replace('_',' ') }}</span>
+  </div>
+  <div style="font-size:36px;opacity:.3">▦</div>
+</div>
+
+<!-- Stats -->
+<div class="u-stat-row">
+  <div class="u-stat u-stat-{% if my_overdue|length > 0 %}red{% else %}navy{% endif %}">
+    <div class="u-stat-n">{{ my_open|length }}</div>
+    <div class="u-stat-l">Open Actions</div>
+  </div>
+  <div class="u-stat u-stat-{% if my_overdue|length > 0 %}red{% else %}amber{% endif %}">
+    <div class="u-stat-n">{{ my_overdue|length }}</div>
+    <div class="u-stat-l">Overdue</div>
+  </div>
+  <div class="u-stat u-stat-green">
+    <div class="u-stat-n">{{ closed_actions }}</div>
+    <div class="u-stat-l">Closed</div>
+  </div>
+  <div class="u-stat u-stat-navy">
+    <div class="u-stat-n">{{ my_haz|length }}</div>
+    <div class="u-stat-l">My Reports</div>
+  </div>
+</div>
+
+<!-- Quick Links -->
+<div class="quick-links">
+  <a href="/hazard-report" class="ql">
+    <span class="ql-icon">⚠</span>
+    <div class="ql-text"><strong>Submit Hazard Report</strong><span>Report a safety hazard</span></div>
+  </a>
+  <a href="/asr" class="ql">
+    <span class="ql-icon">✈</span>
+    <div class="ql-text"><strong>Air Safety Report</strong><span>File an ASR</span></div>
+  </a>
+  <a href="/user/my-actions" class="ql">
+    <span class="ql-icon">✓</span>
+    <div class="ql-text"><strong>My Actions</strong><span>{{ my_open|length }} open{% if my_overdue|length > 0 %}, {{ my_overdue|length }} overdue{% endif %}</span></div>
+  </a>
+  <a href="/user/my-reports" class="ql">
+    <span class="ql-icon">📋</span>
+    <div class="ql-text"><strong>My Reports</strong><span>All reports I filed</span></div>
+  </a>
+  <a href="/docs-lib" class="ql">
+    <span class="ql-icon">📂</span>
+    <div class="ql-text"><strong>Document Library</strong><span>Browse documents</span></div>
+  </a>
+  <a href="/user/my-training" class="ql">
+    <span class="ql-icon">◈</span>
+    <div class="ql-text"><strong>My Training</strong><span>{{ expiring|length }} records</span></div>
+  </a>
+</div>
+
+<div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <!-- My Open Actions -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      My Open Actions
+      <a href="/user/my-actions" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+    </div>
+    {% if my_recent %}
+      {% for a in my_recent %}
+      <div class="action-row">
+        <span class="a-id">{{ a.id }}</span>
+        <span class="a-desc" title="{{ a.description }}">{{ (a.description or 'No description')[:55] }}</span>
+        <span class="a-due">
+          {% if a.status == 'Overdue' %}
+            <span style="color:var(--red);font-weight:700">OVERDUE</span>
+          {% else %}
+            {{ a.due_date or '—' }}
+          {% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div class="e-icon">✓</div>
+        No open actions assigned to you
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- My Recent Reports -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      My Recent Reports
+      <a href="/user/my-reports" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+    </div>
+    {% if my_haz %}
+      {% for r in my_haz %}
+      <div class="action-row">
+        <span class="a-id">{{ r.ref_number or r.id }}</span>
+        <span class="a-desc" title="{{ r.description }}">{{ (r.description or r.report_type or 'Hazard Report')[:55] }}</span>
+        <span class="a-due">
+          {% if r.status == 'Closed' %}
+            <span style="color:var(--green);font-weight:700">Closed</span>
+          {% elif r.status == 'Under Review' %}
+            <span style="color:var(--amber);font-weight:700">Review</span>
+          {% else %}
+            <span style="color:var(--blue);font-weight:700">{{ r.status or 'Filed' }}</span>
+          {% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <div class="e-icon">📋</div>
+        No reports filed yet.<br>
+        <a href="/hazard-report" style="color:var(--navy);font-weight:600">Submit your first report →</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if my_training %}
+<!-- Training Summary -->
+<div class="card" style="margin-top:16px">
+  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+    My Training Records
+    <a href="/user/my-training" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+  </div>
+  {% for t in my_training[:5] %}
+  <div class="training-row">
+    <span class="tr-name">{{ t.training_program or t.training_type or 'Training' }}</span>
+    <span class="tr-exp">Expires: {{ t.expiry_date or '—' }}</span>
+    <span class="ops-chip {% if t.status == 'Expired' or t.status == 'Overdue' %}ops-red{% elif t.status == 'Completed' %}ops-green{% else %}ops-blue{% endif %}">
+      <span class="ops-dot {% if t.status == 'Expired' or t.status == 'Overdue' %}ops-dot-red{% elif t.status == 'Completed' %}ops-dot-green{% else %}ops-dot-blue{% endif %}"></span>
+      {{ t.status }}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}

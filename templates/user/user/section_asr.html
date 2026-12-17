@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Air Safety Reports</div>
+    <div class="page-sub">Aviation occurrence and air safety reports</div>
+  </div>
+  <a href="/asr" class="btn btn-nav">+ New ASR</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>Ref</th><th>Occurrence Type</th><th>Flight</th><th>Route</th><th>Date</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for r in reports %}
+    <tr>
+      <td><span class="mono">{{ r.ref_number or r.id }}</span></td>
+      <td>{{ r.occurrence_type or '—' }}</td>
+      <td>{{ r.flight_no or '—' }}</td>
+      <td>{{ r.route_from or '?' }} → {{ r.route_to or '?' }}</td>
+      <td>{{ r.date or '—' }}</td>
+      <td>
+        {% if r.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif r.status == 'Under Review' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/asr/list" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No ASR reports found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

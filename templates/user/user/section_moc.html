@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Management of Change</div>
+    <div class="page-sub">Change requests and MOC register for your department</div>
+  </div>
+  <a href="/moc/new{% if dept_id %}?dept_id={{ dept_id }}{% endif %}" class="btn btn-nav">+ New MOC Request</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>MOC No.</th><th>Title</th><th>Change Type</th><th>Initiator</th><th>Planned Date</th><th>Approval</th><th>Implementation</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for m in mocs %}
+    <tr>
+      <td><span class="mono">{{ m.moc_number or m.id }}</span></td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ m.title }}">{{ m.title or '—' }}</td>
+      <td>{{ m.change_type or m.change_category or '—' }}</td>
+      <td>{{ m.initiator or '—' }}</td>
+      <td>{{ m.planned_date or '—' }}</td>
+      <td>
+        {% if m.approval_status == 'Approved' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Approved</span>
+        {% elif m.approval_status == 'Rejected' %}
+          <span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>Rejected</span>
+        {% else %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ m.approval_status or 'Pending' }}</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if m.implementation_status == 'Completed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Done</span>
+        {% elif m.implementation_status == 'In Progress' %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>In Progress</span>
+        {% else %}
+          <span style="color:var(--muted)">{{ m.implementation_status or 'Not Started' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/moc/{{ m.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" style="text-align:center;padding:28px;color:var(--muted)">No MOC records found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Department Actions</div>
+    <div class="page-sub">All corrective actions for your department</div>
+  </div>
+</div>
+<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">
+  <a href="/user/dept-actions" class="btn btn-sm {% if not status_filter %}btn-nav{% else %}btn-outline{% endif %}">All</a>
+  <a href="/user/dept-actions?status=Open" class="btn btn-sm {% if status_filter=='Open' %}btn-nav{% else %}btn-outline{% endif %}">Open</a>
+  <a href="/user/dept-actions?status=In Progress" class="btn btn-sm {% if status_filter=='In Progress' %}btn-nav{% else %}btn-outline{% endif %}">In Progress</a>
+  <a href="/user/dept-actions?status=Overdue" class="btn btn-sm {% if status_filter=='Overdue' %}btn-nav{% else %}btn-outline{% endif %}" style="{% if overdue_cnt > 0 %}color:var(--red){% endif %}">Overdue{% if overdue_cnt > 0 %} ({{ overdue_cnt }}){% endif %}</a>
+  <a href="/user/dept-actions?status=Closed" class="btn btn-sm {% if status_filter=='Closed' %}btn-nav{% else %}btn-outline{% endif %}">Closed</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>ID</th><th>Description</th><th>Assigned To</th><th>Due Date</th><th>Priority</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for a in actions_list %}
+    <tr>
+      <td><span class="mono">{{ a.id }}</span></td>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ a.description }}">{{ (a.description or '—')[:60] }}</td>
+      <td>{{ a.sag_member or a.owner or '—' }}</td>
+      <td>{% if a.status == 'Overdue' %}<span style="color:var(--red);font-weight:700">{{ a.due_date }}</span>{% else %}{{ a.due_date or '—' }}{% endif %}</td>
+      <td>
+        {% if a.priority == 'High' %}<span style="color:var(--red);font-weight:700">High</span>
+        {% elif a.priority == 'Medium' %}<span style="color:var(--amber);font-weight:700">Med</span>
+        {% else %}<span style="color:var(--green);font-weight:700">Low</span>{% endif %}
+      </td>
+      <td>
+        {% if a.status == 'Overdue' %}
+          <span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>Overdue</span>
+        {% elif a.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif a.status == 'In Progress' %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>In Progress</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ a.status or 'Open' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/actions/{{ a.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No actions found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
