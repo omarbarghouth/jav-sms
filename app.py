@@ -5948,6 +5948,12 @@ def hazard_detail(hid):
             ).all()
     except Exception:
         db.session.rollback()
+    # Users available for assignment (dept managers, safety officers, safety managers)
+    assignable_users = User.query.filter(
+        User.is_active == True,
+        User.role.in_(['dept_manager','safety_officer','safety_manager','admin','accountable_executive'])
+    ).order_by(User.full_name).all()
+
     return render_template('hazard/hazard_detail.html', h=h,
         spi_active_indicators=spi_link_indicators,
         spi_existing_links=spi_link_existing,
@@ -5959,7 +5965,56 @@ def hazard_detail(hid):
         spi_link_dept_id=h.department_id or '',
         spi_link_category=h.classification or '',
         spi_return_url=f'/hazard-log/{hid}',
+        assignable_users=assignable_users,
     )
+
+@app.route('/hazard-log/<hid>/assign', methods=['POST'])
+@require_login
+def hazard_assign(hid):
+    """Assign a hazard to a responsible user, creating a linked action."""
+    h = Hazard.query.get_or_404(hid)
+    user_id  = request.form.get('assign_user_id', '').strip()
+    due_date = request.form.get('assign_due', '').strip()
+    note     = request.form.get('assign_note', '').strip()
+
+    if not user_id:
+        flash('Please select a responsible user.', 'error')
+        return redirect(f'/hazard-log/{hid}')
+
+    assigned_user = User.query.get(int(user_id))
+    if not assigned_user:
+        flash('User not found.', 'error')
+        return redirect(f'/hazard-log/{hid}')
+
+    # Create a linked action assigned to this user
+    import uuid as _uuid
+    from datetime import datetime as _dtt
+    action_id = 'ACT-' + _dtt.utcnow().strftime('%y%m%d') + '-' + _uuid.uuid4().hex[:5].upper()
+    description = f"[Assigned from Hazard {hid}] {note or h.generic_hazard or 'Investigate and mitigate hazard'}"
+    new_action = Action(
+        id          = action_id,
+        source      = 'Hazard Report',
+        hazard_id   = h.id,
+        description = description,
+        owner       = assigned_user.full_name or assigned_user.username,
+        sag_member  = assigned_user.full_name or assigned_user.username,
+        department_id = h.department_id,
+        due_date    = due_date or None,
+        status      = 'Open',
+        created_at  = _dtt.utcnow(),
+    )
+    db.session.add(new_action)
+    # Update hazard owner if not already set
+    if not h.owner:
+        h.owner = assigned_user.full_name or assigned_user.username
+    try:
+        db.session.commit()
+        flash(f'Hazard assigned to {assigned_user.full_name or assigned_user.username} successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error assigning hazard: {e}', 'error')
+    return redirect(f'/hazard-log/{hid}')
+
 
 @app.route('/hazard-log/<hid>/update', methods=['POST'])
 @require_login
