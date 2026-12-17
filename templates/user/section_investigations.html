@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Investigations</div>
+    <div class="page-sub">Safety investigations for your department</div>
+  </div>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>ID</th><th>Title</th><th>Classification</th><th>Investigator</th><th>Occurrence Date</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for inv in invs %}
+    <tr>
+      <td><span class="mono">{{ inv.id }}</span></td>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ inv.title }}">{{ inv.title or '—' }}</td>
+      <td>
+        {% if inv.classification == 'Accident' %}
+          <span class="sev-critical">Accident</span>
+        {% elif inv.classification == 'Serious Incident' %}
+          <span class="sev-major">Serious</span>
+        {% elif inv.classification == 'Incident' %}
+          <span class="sev-minor">Incident</span>
+        {% else %}{{ inv.classification or '—' }}{% endif %}
+      </td>
+      <td>{{ inv.investigator or '—' }}</td>
+      <td>{{ inv.date_of_occurrence or '—' }}</td>
+      <td>
+        {% if inv.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif inv.status == 'In Progress' %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>In Progress</span>
+        {% else %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ inv.status or 'Open' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/investigations/{{ inv.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No investigations found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

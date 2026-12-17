@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set dept_name = session.get('admin_name','') %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Hazard Reports</div>
+    <div class="page-sub">Reports from your department</div>
+  </div>
+  <a href="/hazard-report" class="btn btn-nav">+ New Hazard Report</a>
+</div>
+
+<div style="display:flex;gap:10px;margin-bottom:16px">
+  <div class="mini-stat"><div class="mini-n" style="color:var(--navy)">{{ reports|length }}</div><div class="mini-l">Total</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--amber)">{{ open_cnt }}</div><div class="mini-l">Open</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--green)">{{ closed_cnt }}</div><div class="mini-l">Closed</div></div>
+</div>
+
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>Ref</th><th>Description</th><th>Location</th><th>Date</th><th>Severity</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for r in reports %}
+    <tr>
+      <td><span class="mono">{{ r.ref_number or r.id }}</span></td>
+      <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or r.report_type or '—')[:70] }}</td>
+      <td>{{ r.location or '—' }}</td>
+      <td>{{ r.date_filed or '—' }}</td>
+      <td>
+        {% if r.severity == 'High' or r.severity == 'Critical' %}
+          <span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>{{ r.severity }}</span>
+        {% elif r.severity == 'Medium' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ r.severity }}</span>
+        {% elif r.severity %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.severity }}</span>
+        {% else %}—{% endif %}
+      </td>
+      <td>
+        {% if r.status in ('Closed','Safety Closure') %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>
+        {% elif r.status == 'Under Review' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ r.status }}</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Filed' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No hazard reports found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Audit Findings</div>
+    <div class="page-sub">Findings assigned to you or your department</div>
+  </div>
+</div>
+<div style="display:flex;gap:10px;margin-bottom:16px">
+  <div class="mini-stat"><div class="mini-n" style="color:var(--navy)">{{ findings|length }}</div><div class="mini-l">Total</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--amber)">{{ open_cnt }}</div><div class="mini-l">Open</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--green)">{{ closed_cnt }}</div><div class="mini-l">Closed</div></div>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>Ref</th><th>Title</th><th>Severity</th><th>Assigned To</th><th>Dept</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for f in findings %}
+    <tr>
+      <td><span class="mono">{{ f.finding_ref or f.id }}</span></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ f.finding_title }}">{{ f.finding_title or (f.description or '—')[:50] }}</td>
+      <td>
+        {% if f.severity == 'Critical' or f.severity == 'Major' %}
+          <span class="sev-major">{{ f.severity }}</span>
+        {% elif f.severity == 'Minor' %}
+          <span class="sev-minor">{{ f.severity }}</span>
+        {% elif f.severity == 'Observation' %}
+          <span class="sev-obs">Obs</span>
+        {% else %}{{ f.severity or '—' }}{% endif %}
+      </td>
+      <td>{{ f.assigned_to or '—' }}</td>
+      <td>{{ f.assigned_dept or '—' }}</td>
+      <td>
+        {% if f.status in ('Closed','Accepted') %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ f.status }}</span>
+        {% elif f.status == 'Overdue' %}
+          <span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>Overdue</span>
+        {% elif f.status == 'Under Safety Review' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>In Review</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ f.status or 'Open' }}</span>
+        {% endif %}
+      </td>
+      <td><a href="/audit-findings/{{ f.id }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted)">No audit findings assigned to you or your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Voluntary Reports</div>
+    <div class="page-sub">Safety concern and near-miss voluntary reports from your department</div>
+  </div>
+</div>
+<div class="card" style="padding:0;overflow:hidden">
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <thead><tr>
+      <th>Ref</th><th>Type</th><th>Description</th><th>Reporter</th><th>Date</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for r in reports %}
+    <tr>
+      <td><span class="mono">{{ r.ref_number or r.id }}</span></td>
+      <td>{{ r.report_type or '—' }}</td>
+      <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or '—')[:80] }}</td>
+      <td>{{ r.reporter_name or 'Anonymous' }}</td>
+      <td>{{ r.date or '—' }}</td>
+      <td>
+        {% if r.status == 'Closed' %}
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
+        {% elif r.status == 'Under Review' %}
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
+        {% else %}
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">No voluntary reports found for your department.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
