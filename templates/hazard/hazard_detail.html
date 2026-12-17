@@ -142,7 +142,8 @@
     </div>
   </div>
 
-  <!-- Assign to Responsible Manager -->
+  <!-- Assign to Responsible Manager — ADMIN / SAFETY MANAGER ONLY -->
+  {% if session.get('admin_role') in ('admin','safety_manager') %}
   <div class="card" style="padding:0;overflow:hidden">
     <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
       <div>
@@ -179,6 +180,7 @@
       </form>
     </div>
   </div>
+  {% endif %}
 
   <!-- Linked Actions -->
   <div class="card">
