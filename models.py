@@ -281,7 +281,9 @@ class Action(db.Model):
     # Extended safety culture field (added via migration)
     safety_culture_notes = db.Column(db.Text)
     # NOTE: assigned_by declared once above (duplicate removed)
-    # Relationship to SPI indicator
+    # Relationships
+    department           = db.relationship('Department', foreign_keys=[department_id],
+                               backref=db.backref('action_set', lazy=True))
     spi_indicator        = db.relationship('SPIIndicator', foreign_keys=[spi_id],
                                backref=db.backref('linked_actions', lazy=True))
 
