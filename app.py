@@ -6385,10 +6385,10 @@ def update_action(aid):
                 all_acts = Action.query.filter_by(hazard_id=a.hazard_id).all()
                 if all_acts and all(x.status == 'Closed' for x in all_acts):
                     haz = Hazard.query.filter_by(id=a.hazard_id).first()
-                    if haz and haz.status not in ('Closed', 'Awaiting Safety Approval'):
-                        haz.status = 'Awaiting Safety Approval'
+                    if haz and haz.status not in ('Closed', 'Actioned', 'Awaiting Safety Approval'):
+                        haz.status = 'Actioned'
                         db.session.commit()
-                        flash('✓ All actions closed — Report is now Awaiting Safety Approval.', 'success')
+                        flash('✓ All actions closed — Hazard is now marked Actioned.', 'success')
             except Exception:
                 pass
         sync_report_status(a.hazard_id)
