@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .tr-stat-row{display:flex;gap:10px;margin-bottom:16px}
+  .tr-sm{padding:10px 16px;border-radius:var(--r2);border:1px solid var(--border);background:#fff;text-align:center;min-width:80px}
+  .tr-sm-n{font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace}
+  .tr-sm-l{font-size:9.5px;text-transform:uppercase;color:var(--muted);letter-spacing:.4px;margin-top:2px}
+  .tr-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px}
+  .tr-icon{width:38px;height:38px;border-radius:50%;background:var(--surface);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+  .tr-info{flex:1;min-width:0}
+  .tr-program{font-size:13px;font-weight:700;color:var(--text)}
+  .tr-meta{font-size:10.5px;color:var(--muted);margin-top:3px;display:flex;gap:14px;flex-wrap:wrap}
+  .tr-meta span strong{color:var(--text)}
+  .tr-status{flex-shrink:0}
+  .empty-training{text-align:center;padding:36px;color:var(--muted);font-size:12px}
+</style>
+
+<div class="page-header">
+  <div>
+    <div class="page-title">My Training Records</div>
+    <div class="page-sub">Aviation safety training status and certifications</div>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="tr-stat-row">
+  <div class="tr-sm"><div class="tr-sm-n" style="color:var(--blue)">{{ active|length }}</div><div class="tr-sm-l">Active</div></div>
+  <div class="tr-sm"><div class="tr-sm-n" style="color:var(--green)">{{ completed|length }}</div><div class="tr-sm-l">Completed</div></div>
+  <div class="tr-sm"><div class="tr-sm-n" style="color:var(--red)">{{ expired|length }}</div><div class="tr-sm-l">Expired</div></div>
+  <div class="tr-sm"><div class="tr-sm-n" style="color:var(--navy)">{{ training_list|length }}</div><div class="tr-sm-l">Total</div></div>
+</div>
+
+{% if expired %}
+<div class="alert alert-danger" style="margin-bottom:14px">
+  <span>⚠</span>
+  <div><strong>{{ expired|length }} training record(s) expired or overdue.</strong> Please contact your safety manager to schedule renewal.</div>
+</div>
+{% endif %}
+
+{% if training_list %}
+  {% for t in training_list %}
+  <div class="tr-card">
+    <div class="tr-icon">
+      {% if t.status == 'Completed' %}✓
+      {% elif t.status in ('Expired','Overdue') %}⚠
+      {% elif t.status == 'In Progress' %}◆
+      {% else %}◈{% endif %}
+    </div>
+    <div class="tr-info">
+      <div class="tr-program">{{ t.training_program or t.training_type or 'Training Record' }}</div>
+      <div class="tr-meta">
+        {% if t.course_code %}<span><strong>Code:</strong> {{ t.course_code }}</span>{% endif %}
+        {% if t.training_type %}<span><strong>Type:</strong> {{ t.training_type }}</span>{% endif %}
+        {% if t.training_date %}<span><strong>Date:</strong> {{ t.training_date }}</span>{% endif %}
+        {% if t.expiry_date %}<span><strong>Expires:</strong> {{ t.expiry_date }}</span>{% endif %}
+        {% if t.instructor %}<span><strong>Instructor:</strong> {{ t.instructor }}</span>{% endif %}
+        {% if t.duration_hours %}<span><strong>Hours:</strong> {{ t.duration_hours }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="tr-status">
+      <span class="ops-chip
+        {% if t.status in ('Expired','Overdue') %}ops-red
+        {% elif t.status == 'Completed' %}ops-green
+        {% elif t.status == 'In Progress' %}ops-blue
+        {% else %}ops-blue{% endif %}">
+        <span class="ops-dot
+          {% if t.status in ('Expired','Overdue') %}ops-dot-red
+          {% elif t.status == 'Completed' %}ops-dot-green
+          {% else %}ops-dot-blue{% endif %}"></span>
+        {{ t.status }}
+      </span>
+      {% if t.is_recurrent %}
+      <div style="font-size:9.5px;color:var(--muted);text-align:center;margin-top:4px">Recurrent</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card empty-training">
+    <div style="font-size:32px;margin-bottom:12px">◈</div>
+    <div style="font-size:14px;font-weight:700;color:var(--text)">No training records found</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">Training records assigned to your name will appear here.</div>
+  </div>
+{% endif %}
+
+{% endblock %}
