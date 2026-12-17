@@ -5432,27 +5432,87 @@ def safety_closure_approve(rid):
 @app.route('/admin/safety-reports')
 @require_login
 def admin_safety_reports():
-    """Combined admin view: Hazard / ASR / Voluntary with tab switcher."""
-    tab = request.args.get('tab', 'hazard')
+    """Combined admin Safety Reports: Hazard / ASR / Voluntary / Confidential with filters."""
+    tab       = request.args.get('tab', 'all')
+    f_dept    = request.args.get('dept', '').strip()
+    f_status  = request.args.get('status', '').strip()
+    f_sev     = request.args.get('severity', '').strip()
+    f_from    = request.args.get('date_from', '').strip()
+    f_to      = request.args.get('date_to', '').strip()
+    f_q       = request.args.get('q', '').strip()
+
     db.session.rollback()
-    haz_reports, asr_reports, vol_reports = [], [], []
+    haz_reports, asr_reports, vol_reports, con_reports = [], [], [], []
+
     try:
-        haz_reports = HazardReport.query.order_by(HazardReport.date_filed.desc()).all()
-    except Exception:
-        db.session.rollback()
+        q = HazardReport.query
+        if f_dept:   q = q.filter_by(department_id=int(f_dept))
+        if f_status: q = q.filter_by(status=f_status)
+        if f_sev:    q = q.filter_by(reporter_severity=f_sev)
+        if f_q:
+            q = q.filter(db.or_(
+                HazardReport.reporter.ilike(f'%{f_q}%'),
+                HazardReport.description.ilike(f'%{f_q}%'),
+                HazardReport.location.ilike(f'%{f_q}%'),
+                HazardReport.id.ilike(f'%{f_q}%')
+            ))
+        haz_reports = q.order_by(HazardReport.created_at.desc()).all()
+        if f_from: haz_reports = [r for r in haz_reports if (r.date or '') >= f_from]
+        if f_to:   haz_reports = [r for r in haz_reports if (r.date or '') <= f_to]
+    except Exception: db.session.rollback()
+
     try:
-        asr_reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
-    except Exception:
-        db.session.rollback()
+        q = ASRReport.query
+        if f_q:
+            q = q.filter(db.or_(
+                ASRReport.captain.ilike(f'%{f_q}%'),
+                ASRReport.copilot.ilike(f'%{f_q}%'),
+                ASRReport.flight_no.ilike(f'%{f_q}%'),
+                ASRReport.occurrence_type.ilike(f'%{f_q}%'),
+                ASRReport.id.ilike(f'%{f_q}%')
+            ))
+        asr_reports = q.order_by(ASRReport.created_at.desc()).all()
+        if f_from: asr_reports = [r for r in asr_reports if (r.date or '') >= f_from]
+        if f_to:   asr_reports = [r for r in asr_reports if (r.date or '') <= f_to]
+    except Exception: db.session.rollback()
+
     try:
-        vol_reports = VoluntaryReport.query.order_by(VoluntaryReport.date.desc()).all()
-    except Exception:
-        db.session.rollback()
+        q = VoluntaryReport.query
+        if f_dept:   q = q.filter_by(department_id=int(f_dept))
+        if f_status: q = q.filter_by(status=f_status)
+        if f_q:
+            q = q.filter(db.or_(
+                VoluntaryReport.reporter_name.ilike(f'%{f_q}%'),
+                VoluntaryReport.description.ilike(f'%{f_q}%'),
+                VoluntaryReport.location.ilike(f'%{f_q}%')
+            ))
+        vol_reports = q.order_by(VoluntaryReport.created_at.desc()).all()
+        if f_from: vol_reports = [r for r in vol_reports if (r.date or '') >= f_from]
+        if f_to:   vol_reports = [r for r in vol_reports if (r.date or '') <= f_to]
+    except Exception: db.session.rollback()
+
+    try:
+        q = ConfidentialReport.query
+        if f_dept:   q = q.filter_by(department_id=int(f_dept))
+        if f_status: q = q.filter_by(status=f_status)
+        if f_q:
+            q = q.filter(db.or_(
+                ConfidentialReport.description.ilike(f'%{f_q}%'),
+                ConfidentialReport.location.ilike(f'%{f_q}%'),
+                ConfidentialReport.position.ilike(f'%{f_q}%')
+            ))
+        con_reports = q.order_by(ConfidentialReport.created_at.desc()).all()
+        if f_from: con_reports = [r for r in con_reports if (r.date or '') >= f_from]
+        if f_to:   con_reports = [r for r in con_reports if (r.date or '') <= f_to]
+    except Exception: db.session.rollback()
+
     all_departments = Department.query.order_by(Department.name).all()
     return render_template('admin/safety_reports_combined.html',
         haz_reports=haz_reports, asr_reports=asr_reports,
-        vol_reports=vol_reports, tab=tab,
-        all_departments=all_departments)
+        vol_reports=vol_reports, con_reports=con_reports,
+        tab=tab, all_departments=all_departments,
+        f_dept=f_dept, f_status=f_status, f_sev=f_sev,
+        f_from=f_from, f_to=f_to, f_q=f_q)
 
 
 @app.route('/hazard-reports')
