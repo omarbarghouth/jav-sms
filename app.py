@@ -17267,7 +17267,15 @@ with app.app_context():
 
 def seed():
     db.create_all()
-    _user_permissions_migrate()   # must run before any User.query to add permissions column
+    # Add permissions column before any User.query (migration function defined later in file)
+    try:
+        from sqlalchemy import inspect as _insp2, text as _t2
+        _cols2 = {c['name'] for c in _insp2(db.engine).get_columns('users')}
+        if 'permissions' not in _cols2:
+            with db.engine.begin() as _conn2:
+                _conn2.execute(_t2('ALTER TABLE users ADD COLUMN permissions TEXT'))
+    except Exception:
+        pass
     try:
         if not Department.query.first():
             for code, name in [
