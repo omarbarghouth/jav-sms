@@ -67,7 +67,7 @@
   </div>
 </div>
 
-<form method="POST" action="/ra-wizard/{{ hazard.id }}/step/{{ step }}">
+{% if step != 4 %}<form method="POST" action="/ra-wizard/{{ hazard.id }}/step/{{ step }}">{% endif %}
 
 <!-- ════════════════════════════════════════════════════════════════ -->
 <!-- STEP 1: HAZARD REVIEW                                           -->
@@ -540,11 +540,15 @@
     {% endif %}
     <a href="/hazard-log/{{ hazard.id }}" class="btn btn-outline" style="color:var(--muted)">Save & Exit</a>
   </div>
+  {% if step == 4 %}
+  <a href="/ra-wizard/{{ hazard.id }}/step/5" class="btn btn-nav">Next → Step 5</a>
+  {% else %}
   <button type="submit" class="btn btn-nav" style="{% if step==6 %}background:#15803d{% endif %}">
     {% if step == 6 %}✓ Complete Assessment{% elif step == 5 %}Save Mitigations → Step 6{% else %}Save & Continue → Step {{ step + 1 }}{% endif %}
   </button>
+  {% endif %}
 </div>
-</form>
+{% if step != 4 %}</form>{% endif %}
 
 {% endblock %}
 {% block scripts %}

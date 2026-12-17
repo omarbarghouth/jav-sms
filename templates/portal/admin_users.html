@@ -1,222 +1,288 @@
 {% extends "base.html" %}
 {% block title %}User Management{% endblock %}
 {% block content %}
+<style>
+  .perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .perm-module{margin-bottom:14px}
+  .perm-module-title{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);border-bottom:1px solid var(--border);padding-bottom:4px;margin-bottom:6px}
+  .perm-row{display:flex;align-items:center;gap:7px;padding:3px 0;cursor:pointer}
+  .perm-row input[type=checkbox]{width:14px;height:14px;accent-color:var(--navy);cursor:pointer;flex-shrink:0}
+  .perm-row label{font-size:11.5px;color:var(--text);cursor:pointer;line-height:1.3}
+  .perm-row label small{display:block;font-size:10px;color:var(--muted);font-weight:400}
+  .perm-select-all{font-size:10px;color:var(--navy);font-weight:700;cursor:pointer;text-decoration:underline;margin-bottom:8px;display:inline-block}
+  .dept-badge{font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(15,28,63,.07);color:var(--navy);border:1px solid rgba(15,28,63,.15);font-weight:600}
+</style>
 
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:12px">
   <div>
     <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:4px">ADMINISTRATION</div>
     <div class="page-title">User Management</div>
-    <div class="page-sub">Safety admin accounts · Web dashboard access · Role-based permissions</div>
+    <div class="page-sub">Portal accounts · Department access · Module permissions</div>
   </div>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start">
+{% if edit_user %}
+{# ════════════════════════════════════════════════════════════
+   EDIT USER — full-width with permission panel
+   ════════════════════════════════════════════════════════════ #}
+{% set eu = edit_user %}
+{% set ep = {} %}
+{% if eu.permissions %}
+  {% set ep = eu.permissions | tojson | safe %}
+{% endif %}
 
-  <!-- LEFT: User Table -->
-  <div>
-    <!-- KPI strip -->
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
-      {% set roles = users|groupby('role') %}
-      <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 12px">
-        <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ users|length }}</div>
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Total Users</div>
-      </div>
-      <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 12px">
-        <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ users|selectattr('is_active')|list|length }}</div>
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Active</div>
-      </div>
-      <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:14px 12px">
-        <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ users|rejectattr('is_active')|list|length }}</div>
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Disabled</div>
-      </div>
-      <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--gold);border-radius:var(--r);padding:14px 12px">
-        <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--gold)">{{ users|selectattr('role','equalto','admin')|list|length }}</div>
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Admins</div>
-      </div>
-    </div>
+<div style="display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start">
 
-    <!-- User table -->
-    <div class="card" style="padding:0;overflow:hidden">
-      <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy)">Admin Users</div>
-        <span style="font-size:11px;color:var(--muted)">{{ users|length }} account(s)</span>
-      </div>
-      <table style="width:100%;border-collapse:collapse">
-        <thead>
-          <tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-            {% for h in ['Username','Full Name','Role','SAG Role','Last Login','Status',''] %}
-            <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-              text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">{{ h }}</th>
-            {% endfor %}
-          </tr>
-        </thead>
-        <tbody>
-        {% for u in users %}
-        <tr style="border-bottom:1px solid var(--border);{% if not u.is_active %}opacity:.65;{% endif %}">
-          <td style="padding:11px 14px">
-            <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;
-              color:var(--navy)">{{ u.username }}</span>
-          </td>
-          <td style="padding:11px 14px;font-size:12.5px;font-weight:600;color:var(--text)">
-            {{ u.full_name or '—' }}
-          </td>
-          <td style="padding:11px 14px">
-            {% set rc = {'admin':'var(--red)','safety_manager':'var(--navy)','safety_officer':'var(--blue)','auditor':'#7c3aed'} %}
-            {% set rbg = {'admin':'var(--red-bg)','safety_manager':'rgba(15,28,63,.08)','safety_officer':'var(--blue-bg)','auditor':'#faf5ff'} %}
-            <span style="font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;
-              background:{{ rbg.get(u.role,'var(--surface)') }};
-              color:{{ rc.get(u.role,'var(--muted)') }};
-              border:1px solid {{ rc.get(u.role,'var(--border)') }}33;
-              text-transform:uppercase;letter-spacing:.4px">
-              {{ u.role }}</span>
-          </td>
-          <td style="padding:11px 14px;font-size:11px;color:var(--muted)">
-            {{ u.sag_role or '—' }}
-          </td>
-          <td style="padding:11px 14px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">
-            {{ u.last_login.strftime('%d %b %Y %H:%M') if u.last_login else 'Never' }}
-          </td>
-          <td style="padding:11px 14px">
-            <span style="font-size:10px;font-weight:800;padding:3px 10px;border-radius:99px;
-              {% if u.is_active %}background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)
-              {% else %}background:var(--surface);color:var(--muted);border:1px solid var(--border){% endif %}">
-              {{ 'Active' if u.is_active else 'Disabled' }}
-            </span>
-          </td>
-          <td style="padding:11px 14px;display:flex;gap:6px;align-items:center">
-            <a href="/admin/users/{{ u.id }}/edit" style="padding:4px 10px;border-radius:5px;font-size:10px;
-              font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid var(--border);
-              background:var(--surface);color:var(--text);text-decoration:none">Edit</a>
-            {% if u.username != session.admin_user %}
-            <form method="POST" action="/admin/users/{{ u.id }}/toggle" style="display:inline">
-              <button type="submit" style="padding:4px 10px;border-radius:5px;font-size:10px;
-                font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid;
-                {% if u.is_active %}background:var(--red-bg);color:var(--red);border-color:var(--red-border)
-                {% else %}background:var(--green-bg);color:var(--green);border-color:var(--green-border){% endif %}">
-                {{ 'Disable' if u.is_active else 'Enable' }}
-              </button>
-            </form>
-            {% else %}
-            <span style="font-size:10px;color:var(--muted);font-style:italic">Current</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- RIGHT: Add / Edit User -->
-  <div class="card" style="padding:0;overflow:hidden;position:sticky;top:16px">
-    {% if edit_user %}
+  <!-- Left: basic info -->
+  <div class="card" style="padding:0;overflow:hidden">
     <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:14px 18px;display:flex;justify-content:space-between;align-items:center">
       <div>
         <div style="font-size:13px;font-weight:800;color:#fff">Edit User</div>
-        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">{{ edit_user.username }}</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">{{ eu.username }}</div>
       </div>
       <a href="/admin/users" style="font-size:11px;color:rgba(255,255,255,.6);text-decoration:none">✕ Cancel</a>
     </div>
-    <div style="padding:20px">
-      <form method="POST" action="/admin/users/{{ edit_user.id }}/edit">
-        <div class="fg">
-          <label>Username *</label>
-          <input type="text" name="username" required value="{{ edit_user.username }}"/>
-        </div>
-        <div class="fg">
-          <label>Full Name</label>
-          <input type="text" name="full_name" value="{{ edit_user.full_name or '' }}"/>
-        </div>
-        <div class="fg">
-          <label>New Password <span style="font-weight:400;color:var(--muted);font-size:10px">(leave blank to keep current)</span></label>
-          <input type="password" name="password" placeholder="Enter new password to change"/>
-        </div>
-        <div class="fg">
-          <label>Role *</label>
-          <select name="role">
-            {% for r in ['safety_officer','safety_manager','auditor','admin'] %}
-            <option {% if edit_user.role == r %}selected{% endif %}>{{ r }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="fg">
-          <label>SAG Role <span style="font-weight:400;color:var(--muted);font-size:10px">(optional)</span></label>
-          <select name="sag_role">
-            <option value="" {% if not edit_user.sag_role %}selected{% endif %}>— Not a SAG Member —</option>
-            {% for sr in ['Flight Operations SAG Member','Ground Operations SAG Member','Maintenance SAG Member','OCC SAG Member','Cabin Crew SAG Member','Quality/Audit SAG Member','Engineering SAG Member'] %}
-            <option {% if edit_user.sag_role == sr %}selected{% endif %}>{{ sr }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="fg">
-          <label>Department</label>
-          <select name="department_id">
-            <option value="">— Select Department —</option>
-            {% for d in all_departments %}
-            <option value="{{ d.id }}" {% if edit_user.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="fg">
-          <label>Status</label>
-          <select name="is_active">
-            <option value="1" {% if edit_user.is_active %}selected{% endif %}>Active</option>
-            <option value="0" {% if not edit_user.is_active %}selected{% endif %}>Disabled</option>
-          </select>
-        </div>
-        <div style="display:flex;gap:8px">
-          <button type="submit" class="btn btn-nav" style="flex:1;justify-content:center">Save Changes</button>
-          <a href="/admin/users" class="btn btn-outline">Cancel</a>
-        </div>
-      </form>
+    <form method="POST" action="/admin/users/{{ eu.id }}/edit" id="editForm">
+    <div style="padding:18px">
+      <div class="fg"><label>Username *</label>
+        <input type="text" name="username" required value="{{ eu.username }}"/>
+      </div>
+      <div class="fg"><label>Full Name</label>
+        <input type="text" name="full_name" value="{{ eu.full_name or '' }}"/>
+      </div>
+      <div class="fg">
+        <label>New Password <span style="font-weight:400;color:var(--muted);font-size:10px">(leave blank to keep)</span></label>
+        <input type="password" name="password" placeholder="Enter new password to change"/>
+      </div>
+      <div class="fg"><label>Role *</label>
+        <select name="role">
+          {% for r in ['safety_officer','dept_manager','auditor','accountable_executive','read_only','safety_manager','admin'] %}
+          <option {% if eu.role == r %}selected{% endif %} value="{{ r }}">{{ r.replace('_',' ').title() }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="fg"><label>Department</label>
+        <select name="department_id">
+          <option value="">— None —</option>
+          {% for d in all_departments %}
+          <option value="{{ d.id }}" {% if eu.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="fg"><label>SAG Role <span style="font-weight:400;color:var(--muted);font-size:10px">(optional)</span></label>
+        <select name="sag_role">
+          <option value="" {% if not eu.sag_role %}selected{% endif %}>— Not a SAG Member —</option>
+          {% for sr in ['Flight Operations SAG Member','Ground Operations SAG Member','Maintenance SAG Member','OCC SAG Member','Cabin Crew SAG Member','Quality/Audit SAG Member','Engineering SAG Member','CAMO SAG Member','Training SAG Member'] %}
+          <option {% if eu.sag_role == sr %}selected{% endif %}>{{ sr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="fg"><label>Status</label>
+        <select name="is_active">
+          <option value="1" {% if eu.is_active %}selected{% endif %}>Active</option>
+          <option value="0" {% if not eu.is_active %}selected{% endif %}>Disabled</option>
+        </select>
+      </div>
     </div>
-    {% else %}
-    <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:14px 18px">
-      <div style="font-size:13px;font-weight:800;color:#fff">Add New User</div>
-      <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">Web dashboard access only</div>
+
+    <!-- Right side: permissions (injected via JS from the right panel) -->
+    <div id="permSlot" style="padding:0 18px 18px"></div>
+
+    <div style="padding:0 18px 18px;display:flex;gap:8px">
+      <button type="submit" class="btn btn-nav" style="flex:1;justify-content:center">Save Changes</button>
+      <a href="/admin/users" class="btn btn-outline">Cancel</a>
     </div>
-    <div style="padding:20px">
-      <form method="POST" action="/admin/users/new">
-        <div class="fg">
-          <label>Username *</label>
-          <input type="text" name="username" required placeholder="e.g. safety.officer"/>
-        </div>
-        <div class="fg">
-          <label>Full Name</label>
-          <input type="text" name="full_name" placeholder="Full name"/>
-        </div>
-        <div class="fg">
-          <label>Password *</label>
-          <input type="password" name="password" required placeholder="Minimum 8 characters"/>
-        </div>
-        <div class="fg">
-          <label>Role *</label>
-          <select name="role">
-            {% for r in ['safety_officer','safety_manager','auditor','admin'] %}
-            <option>{{ r }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="fg">
-          <label>SAG Role
-            <span style="font-weight:400;color:var(--muted);font-size:10px">(optional)</span>
-          </label>
-          <select name="sag_role">
-            <option value="">— Not a SAG Member —</option>
-            <option value="Flight Operations SAG Member">Flight Operations SAG Member</option>
-            <option value="Ground Operations SAG Member">Ground Operations SAG Member</option>
-            <option value="Maintenance SAG Member">Maintenance SAG Member</option>
-            <option value="OCC SAG Member">OCC SAG Member</option>
-            <option value="Cabin Crew SAG Member">Cabin Crew SAG Member</option>
-            <option value="Quality/Audit SAG Member">Quality/Audit SAG Member</option>
-            <option value="Engineering SAG Member">Engineering SAG Member</option>
-          </select>
-          <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5">
-            SAG members can login at <span style="font-family:'IBM Plex Mono',monospace">/sag-login</span> to manage assigned actions
+    </form>
+  </div>
+
+  <!-- Right: permissions panel -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:14px 18px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#fff">Module Permissions</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">Choose what this user can access</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <span class="perm-select-all" onclick="setAll(true)" style="color:#fff">Select All</span>
+        <span style="color:rgba(255,255,255,.4)">|</span>
+        <span class="perm-select-all" onclick="setAll(false)" style="color:rgba(255,255,255,.6)">Clear All</span>
+      </div>
+    </div>
+    <div style="padding:18px">
+
+      {% set pj = {} %}
+      {% if eu.permissions %}
+        {% set pj = eu.permissions | fromjson %}
+      {% endif %}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+
+        <div>
+          <div class="perm-module">
+            <div class="perm-module-title">Safety Reporting</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_reports" value="1" {% if pj.get('hazard_reports', True) %}checked{% endif %}><label>View Hazard Reports<small>Dept hazard report list</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_asr" value="1" {% if pj.get('asr', True) %}checked{% endif %}><label>View ASR Reports<small>Air safety reports</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_voluntary" value="1" {% if pj.get('voluntary', True) %}checked{% endif %}><label>View Voluntary Reports<small>Dept voluntary submissions</small></label></label>
+          </div>
+
+          <div class="perm-module">
+            <div class="perm-module-title">Risk Management</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_log" value="1" {% if pj.get('hazard_log', True) %}checked{% endif %}><label>View Hazard Log<small>Dept hazard register</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_view" value="1" {% if pj.get('risk_view', True) %}checked{% endif %}><label>View Risk Assessments<small>Dept risk register</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_create" value="1" {% if pj.get('risk_create', True) %}checked{% endif %}><label>Create Risk Assessments<small>Submit new RA forms</small></label></label>
+          </div>
+
+          <div class="perm-module">
+            <div class="perm-module-title">Action Management</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_my_actions" value="1" {% if pj.get('my_actions', True) %}checked{% endif %}><label>My Actions<small>Personally assigned actions</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_dept_actions" value="1" {% if pj.get('dept_actions', True) %}checked{% endif %}><label>Department Actions<small>All actions in dept</small></label></label>
           </div>
         </div>
-        <div class="fg">
-          <label>Department</label>
+
+        <div>
+          <div class="perm-module">
+            <div class="perm-module-title">Audit &amp; Compliance</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_audit_findings" value="1" {% if pj.get('audit_findings', True) %}checked{% endif %}><label>View Audit Findings<small>Assigned to user or dept</small></label></label>
+          </div>
+
+          <div class="perm-module">
+            <div class="perm-module-title">Investigation</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_investigations" value="1" {% if pj.get('investigations', True) %}checked{% endif %}><label>View Investigations<small>Dept investigations</small></label></label>
+          </div>
+
+          <div class="perm-module">
+            <div class="perm-module-title">Management of Change</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_view" value="1" {% if pj.get('moc_view', True) %}checked{% endif %}><label>View MOC Register<small>Dept change requests</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_create" value="1" {% if pj.get('moc_create', True) %}checked{% endif %}><label>Create MOC Requests<small>Submit new MOC forms</small></label></label>
+          </div>
+
+          <div class="perm-module">
+            <div class="perm-module-title">Documents &amp; Training</div>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_documents" value="1" {% if pj.get('documents', True) %}checked{% endif %}><label>Document Library / DMS<small>View controlled documents</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_training" value="1" {% if pj.get('training', True) %}checked{% endif %}><label>Training Records<small>My training &amp; safety bulletins</small></label></label>
+          </div>
+        </div>
+
+      </div>
+
+      <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--r2);padding:10px 12px;font-size:11px;color:var(--blue);margin-top:4px;line-height:1.6">
+        Unchecked sections are hidden from the user's sidebar and portal. The user can still submit public forms (Hazard Report, ASR) regardless of permissions.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% else %}
+{# ════════════════════════════════════════════════════════════
+   LIST + ADD NEW USER
+   ════════════════════════════════════════════════════════════ #}
+
+<!-- KPI strip -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ users|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Total Users</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ users|selectattr('is_active')|list|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Active</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ users|rejectattr('is_active')|list|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Disabled</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--gold);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--gold)">{{ users|selectattr('role','equalto','admin')|list|length }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Admins</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start">
+
+  <!-- User Table -->
+  <div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy)">Portal Users</div>
+      <span style="font-size:11px;color:var(--muted)">{{ users|length }} account(s)</span>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead>
+        <tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
+          {% for h in ['Username','Full Name','Role','Department','Permissions','Last Login','Status',''] %}
+          <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+      <tr style="border-bottom:1px solid var(--border);{% if not u.is_active %}opacity:.55;{% endif %}">
+        <td style="padding:10px 12px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--navy)">{{ u.username }}</span>
+        </td>
+        <td style="padding:10px 12px;font-size:12px;font-weight:600;color:var(--text)">{{ u.full_name or '—' }}</td>
+        <td style="padding:10px 12px">
+          {% set rc = {'admin':'var(--red)','safety_manager':'var(--navy)','safety_officer':'var(--blue)','auditor':'#7c3aed','dept_manager':'var(--amber)','accountable_executive':'#065f46'} %}
+          {% set rbg = {'admin':'var(--red-bg)','safety_manager':'rgba(15,28,63,.08)','safety_officer':'var(--blue-bg)','auditor':'#faf5ff','dept_manager':'#fffbeb','accountable_executive':'#ecfdf5'} %}
+          <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:{{ rbg.get(u.role,'var(--surface)') }};color:{{ rc.get(u.role,'var(--muted)') }};border:1px solid {{ rc.get(u.role,'var(--border)') }}33;text-transform:uppercase;letter-spacing:.4px">{{ u.role.replace('_',' ') }}</span>
+        </td>
+        <td style="padding:10px 12px">
+          {% if u.department %}<span class="dept-badge">{{ u.department.name }}</span>{% else %}<span style="color:var(--muted);font-size:11px">—</span>{% endif %}
+        </td>
+        <td style="padding:10px 12px">
+          {% if u.permissions %}
+            {% set pc = u.permissions | fromjson %}
+            {% set cnt = pc.values() | selectattr('__class__.__name__', 'equalto', 'bool') | list | length %}
+            {% set on_cnt = pc.values() | select | list | length %}
+            <span style="font-size:10.5px;color:var(--navy);font-weight:700">{{ on_cnt }}/{{ pc|length }}</span>
+            <span style="font-size:10px;color:var(--muted)"> modules</span>
+          {% else %}
+            <span style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);font-weight:700">Full Access</span>
+          {% endif %}
+        </td>
+        <td style="padding:10px 12px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ u.last_login.strftime('%d %b %y %H:%M') if u.last_login else 'Never' }}</td>
+        <td style="padding:10px 12px">
+          <span style="font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;{% if u.is_active %}background:var(--green-bg);color:var(--green);border:1px solid var(--green-border){% else %}background:var(--surface);color:var(--muted);border:1px solid var(--border){% endif %}">{{ 'Active' if u.is_active else 'Disabled' }}</span>
+        </td>
+        <td style="padding:10px 12px;white-space:nowrap">
+          <a href="/admin/users/{{ u.id }}/edit" style="padding:4px 10px;border-radius:4px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid var(--navy);background:var(--navy);color:#fff;text-decoration:none;margin-right:4px">Edit Permissions</a>
+          {% if u.username != session.admin_user %}
+          <form method="POST" action="/admin/users/{{ u.id }}/toggle" style="display:inline">
+            <button type="submit" style="padding:4px 10px;border-radius:4px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid;{% if u.is_active %}background:var(--red-bg);color:var(--red);border-color:var(--red-border){% else %}background:var(--green-bg);color:var(--green);border-color:var(--green-border){% endif %}">{{ 'Disable' if u.is_active else 'Enable' }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Add New User -->
+  <div class="card" style="padding:0;overflow:hidden;position:sticky;top:16px">
+    <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:14px 18px">
+      <div style="font-size:13px;font-weight:800;color:#fff">Add New User</div>
+      <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">Portal access + permissions</div>
+    </div>
+    <div style="padding:18px">
+      <form method="POST" action="/admin/users/new" id="newForm">
+        <div class="fg"><label>Username *</label>
+          <input type="text" name="username" required placeholder="e.g. ground.ops"/>
+        </div>
+        <div class="fg"><label>Full Name</label>
+          <input type="text" name="full_name" placeholder="Full name"/>
+        </div>
+        <div class="fg"><label>Password *</label>
+          <input type="password" name="password" required placeholder="Minimum 8 characters"/>
+        </div>
+        <div class="fg"><label>Role *</label>
+          <select name="role">
+            {% for r,lbl in [('safety_officer','Safety Officer'),('dept_manager','Department Manager'),('auditor','Auditor'),('accountable_executive','Accountable Executive'),('read_only','Read Only'),('safety_manager','Safety Manager'),('admin','Admin')] %}
+            <option value="{{ r }}">{{ lbl }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="fg"><label>Department *</label>
           <select name="department_id">
             <option value="">— Select Department —</option>
             {% for d in all_departments %}
@@ -224,16 +290,69 @@
             {% endfor %}
           </select>
         </div>
-        <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--r2);
-          padding:10px 12px;font-size:11px;color:var(--blue);margin-bottom:14px;line-height:1.6">
-          🔐 Admin users access the safety management dashboard only. For mobile app accounts, use
-          <strong>Employee Management</strong>.
+        <div class="fg"><label>SAG Role <span style="font-weight:400;color:var(--muted);font-size:10px">(optional)</span></label>
+          <select name="sag_role">
+            <option value="">— Not a SAG Member —</option>
+            {% for sr in ['Flight Operations SAG Member','Ground Operations SAG Member','Maintenance SAG Member','OCC SAG Member','Cabin Crew SAG Member','Quality/Audit SAG Member','Engineering SAG Member','CAMO SAG Member','Training SAG Member'] %}
+            <option>{{ sr }}</option>
+            {% endfor %}
+          </select>
         </div>
+
+        <!-- Quick permission presets -->
+        <div style="margin-bottom:10px">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);margin-bottom:6px">Module Access</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <button type="button" onclick="applyPreset('all')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer;font-weight:700">All Modules</button>
+            <button type="button" onclick="applyPreset('ops')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Ops Dept</button>
+            <button type="button" onclick="applyPreset('safety')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Safety Only</button>
+            <button type="button" onclick="applyPreset('readonly')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Read Only</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 12px">
+            {% set perms_def = [
+              ('hazard_reports','Hazard Reports'),('asr','ASR Reports'),
+              ('voluntary','Voluntary Reports'),('hazard_log','Hazard Log'),
+              ('risk_view','View Risk Assessments'),('risk_create','Create Risk Assessments'),
+              ('my_actions','My Actions'),('dept_actions','Dept Actions'),
+              ('audit_findings','Audit Findings'),('investigations','Investigations'),
+              ('moc_view','View MOC'),('moc_create','Create MOC'),
+              ('documents','Documents'),('training','Training')
+            ] %}
+            {% for key, label in perms_def %}
+            <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;padding:2px 0">
+              <input type="checkbox" class="perm-cb" data-key="{{ key }}" name="perm_{{ key }}" value="1" checked
+                style="width:13px;height:13px;accent-color:var(--navy);cursor:pointer"/>
+              {{ label }}
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
         <button type="submit" class="btn btn-nav" style="width:100%;justify-content:center">+ Add User</button>
       </form>
     </div>
-    {% endif %}
   </div>
 
 </div>
+{% endif %}
+
+<script>
+function setAll(state){
+  document.querySelectorAll('#editForm input[type=checkbox]').forEach(cb=>cb.checked=state);
+}
+// Preset configurations for new user form
+const PRESETS={
+  all: ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','audit_findings','investigations','moc_view','moc_create','documents','training'],
+  ops: ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','moc_view','moc_create','documents'],
+  safety: ['hazard_reports','asr','voluntary','hazard_log','risk_view','my_actions','audit_findings','investigations','documents'],
+  readonly: ['hazard_reports','asr','voluntary','hazard_log','risk_view','my_actions','dept_actions','documents']
+};
+function applyPreset(name){
+  const on=new Set(PRESETS[name]||[]);
+  document.querySelectorAll('.perm-cb').forEach(cb=>{
+    cb.checked=on.has(cb.dataset.key);
+  });
+}
+</script>
 {% endblock %}

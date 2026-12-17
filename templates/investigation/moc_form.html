@@ -39,7 +39,7 @@
       <label>Department <span style="color:var(--red)">*</span></label>
       <select name="department_id" required>
         <option value="">Select department…</option>
-        {% for d in all_departments %}<option value="{{ d.id }}"{% if m and m.department_id==d.id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
+        {% for d in all_departments %}<option value="{{ d.id }}"{% if m and m.department_id==d.id %} selected{% elif not m and prefill_dept and d.id|string == prefill_dept|string %} selected{% endif %}>{{ d.name }}</option>{% endfor %}
       </select>
     </div>
   </div>

@@ -49,7 +49,9 @@
       <select name="department_id" required>
         <option value="">Select department…</option>
         {% for d in all_departments %}<option value="{{ d.id }}"
-          {% if hazard and hazard.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+          {% if hazard and hazard.department_id==d.id %}selected
+          {% elif not hazard and prefill_dept and d.id|string == prefill_dept|string %}selected
+          {% endif %}>{{ d.name }}</option>{% endfor %}
       </select></div>
     <div class="fg"><label>General Description *</label>
       <textarea name="general_description" required rows="3"
