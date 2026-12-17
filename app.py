@@ -5429,6 +5429,32 @@ def safety_closure_approve(rid):
 
 
 
+@app.route('/admin/safety-reports')
+@require_login
+def admin_safety_reports():
+    """Combined admin view: Hazard / ASR / Voluntary with tab switcher."""
+    tab = request.args.get('tab', 'hazard')
+    db.session.rollback()
+    haz_reports, asr_reports, vol_reports = [], [], []
+    try:
+        haz_reports = HazardReport.query.order_by(HazardReport.date_filed.desc()).all()
+    except Exception:
+        db.session.rollback()
+    try:
+        asr_reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+    try:
+        vol_reports = VoluntaryReport.query.order_by(VoluntaryReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+    all_departments = Department.query.order_by(Department.name).all()
+    return render_template('admin/safety_reports_combined.html',
+        haz_reports=haz_reports, asr_reports=asr_reports,
+        vol_reports=vol_reports, tab=tab,
+        all_departments=all_departments)
+
+
 @app.route('/hazard-reports')
 @require_login
 def hazard_report_list():
@@ -19333,6 +19359,41 @@ def user_my_reports():
         haz_reports=haz_reports, asr_reports=asr_reports,
         vol_reports=vol_reports
     )
+
+
+@app.route('/user/reports')
+@require_login
+def user_reports():
+    """Combined reports page — Hazard / ASR / Voluntary with tab filter."""
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('hazard_reports'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = HazardReport.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        haz_reports = q.order_by(HazardReport.date_filed.desc()).all()
+    except Exception:
+        db.session.rollback()
+        haz_reports = []
+    try:
+        asr_reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        asr_reports = []
+    try:
+        q = VoluntaryReport.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        vol_reports = q.order_by(VoluntaryReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        vol_reports = []
+    tab = request.args.get('tab', 'hazard')
+    return render_template('user/section_reports.html',
+        haz_reports=haz_reports, asr_reports=asr_reports,
+        vol_reports=vol_reports, tab=tab)
 
 
 @app.route('/user/hazard-reports')
