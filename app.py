@@ -5948,10 +5948,9 @@ def hazard_detail(hid):
             ).all()
     except Exception:
         db.session.rollback()
-    # Users available for assignment (dept managers, safety officers, safety managers)
+    # All active users are assignable — safety team decides who is responsible
     assignable_users = User.query.filter(
-        User.is_active == True,
-        User.role.in_(['dept_manager','safety_officer','safety_manager','admin','accountable_executive'])
+        User.is_active == True
     ).order_by(User.full_name).all()
 
     return render_template('hazard/hazard_detail.html', h=h,
