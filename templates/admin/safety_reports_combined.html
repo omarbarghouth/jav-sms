@@ -1,252 +1,433 @@
 {% extends "base.html" %}
 {% block title %}Safety Reports{% endblock %}
 {% block content %}
+<style>
+.sr-kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.sr-kpi-val{font-size:32px;font-weight:900;font-family:'IBM Plex Mono',monospace;line-height:1}
+.sr-kpi-lbl{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-top:5px}
+.sr-kpi-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.sr-kpi-stripe{position:absolute;top:0;left:0;right:0;height:3px}
+.sr-chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px}
+.sr-chart-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.bar-seg{border-radius:3px 3px 0 0;transition:opacity .2s}
+.bar-seg:hover{opacity:.8}
+.stat-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:700;border:1px solid}
+.sev-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
+.sev-row:last-child{border-bottom:none}
+.dept-row{display:flex;align-items:center;gap:8px;padding:5px 0}
+.recent-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.recent-row:last-child{border-bottom:none}
+.type-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+</style>
 
 {% set all_total = haz_reports|length + asr_reports|length + vol_reports|length + con_reports|length %}
-{% set haz_open  = haz_reports|rejectattr('status','in',['Closed','Safety Closure'])|list|length %}
-{% set asr_total = asr_reports|length %}
-{% set vol_total = vol_reports|length %}
-{% set con_total = con_reports|length %}
+{% set haz_cnt = haz_reports|length %}
+{% set asr_cnt = asr_reports|length %}
+{% set vol_cnt = vol_reports|length %}
+{% set con_cnt = con_reports|length %}
 
 <div class="page-header" style="margin-bottom:16px">
   <div>
     <div class="page-title">Safety Reports</div>
-    <div class="page-sub">Hazard · ASR · Voluntary · Confidential — unified view with filters &amp; analytics</div>
+    <div class="page-sub">Hazard · ASR · Voluntary · Confidential — analytics &amp; unified reporting</div>
   </div>
-  <div style="display:flex;gap:8px">
-    <a href="/hazard-report" class="btn btn-nav">+ Hazard Report</a>
-    <a href="/asr" class="btn btn-outline">+ ASR</a>
-    <a href="/portal/voluntary" target="_blank" class="btn btn-outline">+ Voluntary</a>
-    <a href="/portal/confidential" target="_blank" class="btn btn-outline">+ Confidential</a>
+  <div style="display:flex;gap:7px">
+    <a href="/hazard-report" class="btn btn-nav" style="font-size:11px;padding:7px 13px">+ Hazard</a>
+    <a href="/asr" class="btn btn-outline" style="font-size:11px;padding:7px 13px">+ ASR</a>
+    <a href="/portal/voluntary" target="_blank" class="btn btn-outline" style="font-size:11px;padding:7px 13px">+ Voluntary</a>
+    <a href="/portal/confidential" target="_blank" class="btn btn-outline" style="font-size:11px;padding:7px 13px">+ Confidential</a>
   </div>
 </div>
 
-{# ── ANALYTICS DASHBOARD ──────────────────────────────────────────────── #}
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px">
-  {% for lbl,val,clr in [
-    ('Total Reports', all_total, 'var(--navy)'),
-    ('Hazard Reports', haz_reports|length, 'var(--red)'),
-    ('ASR Reports', asr_total, 'var(--blue)'),
-    ('Voluntary', vol_total, 'var(--green)'),
-    ('Confidential', con_total, '#7c3aed')
+{# ── MAIN TABS ──────────────────────────────────────────────────────────── #}
+<div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:20px">
+  {% for t,lbl,ico,clr in [
+    ('dashboard','Dashboard','▦','var(--navy)'),
+    ('all','All Reports','☰','var(--navy)'),
+    ('hazard','Hazard','⚠','var(--red)'),
+    ('asr','ASR','✈','var(--blue)'),
+    ('voluntary','Voluntary','📝','var(--green)'),
+    ('confidential','Confidential','🔒','#7c3aed')
   ] %}
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid {{ clr }};border-radius:var(--r);padding:12px 14px">
-    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:{{ clr }}">{{ val }}</div>
-    <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-top:2px">{{ lbl }}</div>
+  {% set cnt = {'hazard':haz_cnt,'asr':asr_cnt,'voluntary':vol_cnt,'confidential':con_cnt,'all':all_total}.get(t) %}
+  <a href="?tab={{ t }}&dept={{ f_dept }}&status={{ f_status }}&severity={{ f_sev }}&date_from={{ f_from }}&date_to={{ f_to }}&q={{ f_q }}"
+     style="padding:9px 16px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;text-decoration:none;border-bottom:2.5px solid {% if tab==t %}{{ clr }}{% else %}transparent{% endif %};color:{% if tab==t %}{{ clr }}{% else %}var(--muted){% endif %};margin-bottom:-2px;white-space:nowrap;display:flex;align-items:center;gap:5px">
+    <span>{{ ico }}</span> {{ lbl }}
+    {% if cnt is not none %}<span style="font-size:9px;padding:1px 5px;border-radius:99px;background:{% if tab==t %}{{ clr }}{% else %}var(--surface){% endif %};color:{% if tab==t %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ cnt }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+
+{# ════════════════════════════════════════════════════════════════════════
+   DASHBOARD TAB
+   ════════════════════════════════════════════════════════════════════════ #}
+{% if tab == 'dashboard' %}
+
+{# ── KPI ROW ── #}
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px">
+
+  <div class="sr-kpi">
+    <div class="sr-kpi-stripe" style="background:var(--navy)"></div>
+    <div class="sr-kpi-val" style="color:var(--navy)">{{ all_total }}</div>
+    <div class="sr-kpi-lbl">Total Reports</div>
+    <div class="sr-kpi-sub">All types combined</div>
+  </div>
+
+  <div class="sr-kpi">
+    <div class="sr-kpi-stripe" style="background:var(--red)"></div>
+    <div class="sr-kpi-val" style="color:var(--red)">{{ haz_reports|rejectattr('status','in',['Closed','Safety Closure'])|list|length }}</div>
+    <div class="sr-kpi-lbl">Open Hazards</div>
+    <div class="sr-kpi-sub">{{ haz_cnt }} total hazard reports</div>
+  </div>
+
+  <div class="sr-kpi">
+    <div class="sr-kpi-stripe" style="background:var(--green)"></div>
+    <div class="sr-kpi-val" style="color:var(--green)">{{ closure_rate }}%</div>
+    <div class="sr-kpi-lbl">Closure Rate</div>
+    <div class="sr-kpi-sub">Hazard · Voluntary · Confidential</div>
+  </div>
+
+  <div class="sr-kpi">
+    <div class="sr-kpi-stripe" style="background:var(--blue)"></div>
+    <div class="sr-kpi-val" style="color:var(--blue)">{{ asr_cnt }}</div>
+    <div class="sr-kpi-lbl">ASR Reports</div>
+    <div class="sr-kpi-sub">Air safety reports filed</div>
+  </div>
+
+  <div class="sr-kpi">
+    <div class="sr-kpi-stripe" style="background:var(--gold)"></div>
+    <div class="sr-kpi-val" style="color:var(--gold)">{{ this_month_total }}</div>
+    <div class="sr-kpi-lbl">This Month</div>
+    <div class="sr-kpi-sub">{{ monthly_data[-1].label if monthly_data else '' }}</div>
+  </div>
+</div>
+
+{# ── CHARTS ROW ── #}
+<div style="display:grid;grid-template-columns:240px 1fr 240px;gap:12px;margin-bottom:12px">
+
+  {# LEFT: Donut chart — report type breakdown #}
+  <div class="sr-chart-card">
+    <div class="sr-chart-title">Report Type Breakdown</div>
+    {% set total_nz = all_total if all_total > 0 else 1 %}
+    {% set haz_pct = (haz_cnt / total_nz * 100)|round(1) %}
+    {% set asr_pct = (asr_cnt / total_nz * 100)|round(1) %}
+    {% set vol_pct = (vol_cnt / total_nz * 100)|round(1) %}
+    {% set con_pct = (con_cnt / total_nz * 100)|round(1) %}
+
+    <div style="display:flex;justify-content:center;margin-bottom:16px">
+      <div style="position:relative;width:140px;height:140px">
+        <div style="width:140px;height:140px;border-radius:50%;background:conic-gradient(
+          #ef4444 0% {{ haz_pct }}%,
+          #3b82f6 {{ haz_pct }}% {{ haz_pct + asr_pct }}%,
+          #22c55e {{ haz_pct + asr_pct }}% {{ haz_pct + asr_pct + vol_pct }}%,
+          #7c3aed {{ haz_pct + asr_pct + vol_pct }}% 100%
+        )"></div>
+        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:88px;height:88px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center">
+          <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ all_total }}</div>
+          <div style="font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">Total</div>
+        </div>
+      </div>
+    </div>
+
+    {% for lbl, cnt, clr in [
+      ('Hazard', haz_cnt, '#ef4444'),
+      ('ASR', asr_cnt, '#3b82f6'),
+      ('Voluntary', vol_cnt, '#22c55e'),
+      ('Confidential', con_cnt, '#7c3aed')
+    ] %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;{% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
+      <div style="display:flex;align-items:center;gap:7px">
+        <div style="width:9px;height:9px;border-radius:2px;background:{{ clr }};flex-shrink:0"></div>
+        <span style="font-size:11px;color:var(--text)">{{ lbl }}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:11px;font-weight:700;color:var(--text);font-family:'IBM Plex Mono',monospace">{{ cnt }}</span>
+        <span style="font-size:10px;color:var(--muted);width:34px;text-align:right">{{ (cnt / total_nz * 100)|round(0)|int }}%</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# CENTER: Monthly trend bar chart #}
+  <div class="sr-chart-card">
+    <div class="sr-chart-title">
+      <span>Monthly Report Volume — Last 6 Months</span>
+      <div style="display:flex;gap:10px">
+        {% for lbl,clr in [('Hazard','#ef4444'),('ASR','#3b82f6'),('Vol','#22c55e'),('Conf','#7c3aed')] %}
+        <span style="display:flex;align-items:center;gap:4px;font-size:9px;color:var(--muted)"><span style="width:8px;height:8px;border-radius:2px;background:{{ clr }};display:inline-block"></span>{{ lbl }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% set max_m = monthly_data|map(attribute='total')|max if monthly_data else 1 %}
+    {% set bar_h = 110 %}
+    <div style="display:flex;align-items:flex-end;gap:8px;height:{{ bar_h + 24 }}px;padding-bottom:24px;border-bottom:1px solid var(--border);position:relative">
+      {# Y-axis grid lines #}
+      {% for pct in [0,25,50,75,100] %}
+      <div style="position:absolute;left:0;right:0;bottom:{{ 24 + (pct * bar_h / 100)|int }}px;border-top:1px dashed var(--border);z-index:0"></div>
+      {% endfor %}
+      {% for md in monthly_data %}
+      {% set tot_nz = md.total if md.total > 0 else 0 %}
+      {% set scale = bar_h / (max_m if max_m > 0 else 1) %}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;position:relative;z-index:1">
+        {# Stacked bar segments #}
+        <div style="width:100%;display:flex;flex-direction:column-reverse;align-items:stretch;gap:1px">
+          {% for seg, clr in [('con','#7c3aed'),('vol','#22c55e'),('asr','#3b82f6'),('haz','#ef4444')] %}
+          {% set sh = (md[seg] * scale)|int %}
+          {% if sh > 0 %}
+          <div class="bar-seg" title="{{ seg }}: {{ md[seg] }}" style="height:{{ sh }}px;background:{{ clr }};width:100%;min-height:2px"></div>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% if md.total > 0 %}<div style="position:absolute;top:-16px;font-size:9px;font-weight:700;color:var(--navy);font-family:'IBM Plex Mono',monospace">{{ md.total }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      {% for md in monthly_data %}
+      <div style="flex:1;text-align:center;font-size:9px;color:var(--muted);font-weight:600">{{ md.label }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# RIGHT: Severity & Status #}
+  <div class="sr-chart-card">
+    <div class="sr-chart-title">Hazard Severity</div>
+    {% set sev_total = sev_counts.values()|sum if sev_counts else 0 %}
+    {% for sev, clr, bg in [
+      ('Critical','#ef4444','rgba(239,68,68,.1)'),
+      ('High','#f97316','rgba(249,115,22,.1)'),
+      ('Medium','#f59e0b','rgba(245,158,11,.1)'),
+      ('Low','#22c55e','rgba(34,197,94,.1)'),
+      ('Unknown','var(--muted)','var(--surface)')
+    ] %}
+    {% set cnt = sev_counts.get(sev, 0) %}
+    {% if cnt > 0 or sev in ('Critical','High','Medium','Low') %}
+    <div class="sev-row">
+      <span style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:4px;background:{{ bg }};color:{{ clr }};width:64px;text-align:center;flex-shrink:0">{{ sev }}</span>
+      <div style="flex:1;background:var(--surface);border-radius:3px;height:6px;overflow:hidden">
+        <div style="width:{{ (cnt / (sev_total if sev_total else 1) * 100)|int }}%;background:{{ clr }};height:100%;border-radius:3px"></div>
+      </div>
+      <span style="font-size:10px;font-weight:700;color:{{ clr }};width:16px;text-align:right;font-family:'IBM Plex Mono',monospace">{{ cnt }}</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    <div style="margin-top:16px">
+    <div class="sr-chart-title" style="margin-bottom:10px">Report Status</div>
+    {% set all_hvc = haz_reports + vol_reports + con_reports %}
+    {% for stat, clr in [('Submitted','#3b82f6'),('Under Review','#f59e0b'),('Actioned','#8b5cf6'),('Closed','#22c55e'),('Safety Closure','#22c55e')] %}
+    {% set cnt = all_hvc|selectattr('status','equalto',stat)|list|length %}
+    {% if cnt > 0 %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:3px 0">
+      <span style="font-size:10px;color:var(--text)">{{ stat }}</span>
+      <span class="stat-pill" style="color:{{ clr }};background:{{ clr }}18;border-color:{{ clr }}33">{{ cnt }}</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+{# ── BOTTOM ROW: Departments + Recent Reports ── #}
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+
+  {# Department Breakdown #}
+  <div class="sr-chart-card">
+    <div class="sr-chart-title">
+      <span>Reports by Department</span>
+      <span style="font-size:9px;color:var(--muted)">Hazard + Voluntary + Confidential</span>
+    </div>
+    {% set dept_max = top_depts[0][1] if top_depts else 1 %}
+    {% if top_depts %}
+    {% for dname, dcnt in top_depts %}
+    <div class="dept-row">
+      <div style="width:90px;font-size:10.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0" title="{{ dname }}">{{ dname }}</div>
+      <div style="flex:1;background:var(--surface);border-radius:3px;height:8px;overflow:hidden">
+        <div style="width:{{ (dcnt / dept_max * 100)|int }}%;background:var(--navy);height:100%;border-radius:3px;transition:width .3s"></div>
+      </div>
+      <div style="font-size:10.5px;font-weight:800;color:var(--navy);font-family:'IBM Plex Mono',monospace;width:24px;text-align:right;flex-shrink:0">{{ dcnt }}</div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">No department data available yet.</div>
+    {% endif %}
+  </div>
+
+  {# Recent Reports #}
+  <div class="sr-chart-card" style="padding:14px 16px">
+    <div class="sr-chart-title">
+      <span>Recent Reports</span>
+      <a href="?tab=all" style="font-size:9px;color:var(--navy);text-decoration:none;font-weight:700">View All →</a>
+    </div>
+    {% if recent_reports %}
+    {% for r in recent_reports %}
+    {% set type_colors = {'Hazard':'#ef4444','ASR':'#3b82f6','Voluntary':'#22c55e','Confidential':'#7c3aed'} %}
+    <div class="recent-row">
+      <div class="type-dot" style="background:{{ type_colors.get(r.type,'var(--muted)') }}"></div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:1px">
+          <span style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:{{ type_colors.get(r.type,'var(--muted)') }}">{{ r.type }}</span>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--muted)">{{ r.id }}</span>
+        </div>
+        <div style="font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.desc or '(No description)' }}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:9.5px;color:var(--muted);white-space:nowrap">{{ r.date }}</div>
+        <div style="font-size:9px;font-weight:700;color:var(--muted)">{{ r.dept }}</div>
+      </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">No reports yet.</div>
+    {% endif %}
+  </div>
+
+</div>
+
+{# ── QUICK STATS FOOTER ── #}
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+  {% set haz_open = haz_reports|rejectattr('status','in',['Closed','Safety Closure'])|list|length %}
+  {% set haz_closed = haz_reports|selectattr('status','in',['Closed','Safety Closure'])|list|length %}
+  {% set haz_review = haz_reports|selectattr('status','equalto','Under Review')|list|length %}
+  {% set vol_open = vol_reports|rejectattr('status','equalto','Closed')|list|length %}
+
+  {% for lbl, val, sub, clr in [
+    ('Open Hazards', haz_open, 'Require attention', 'var(--red)'),
+    ('Under Review', haz_review, 'Being assessed', 'var(--amber)'),
+    ('Hazards Closed', haz_closed, 'Fully actioned', 'var(--green)'),
+    ('Open Voluntary', vol_open, 'Awaiting review', '#7c3aed')
+  ] %}
+  <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;gap:12px">
+    <div style="width:36px;height:36px;border-radius:8px;background:{{ clr }}18;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+      <span style="font-size:18px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:{{ clr }}">{{ val }}</span>
+    </div>
+    <div>
+      <div style="font-size:11px;font-weight:700;color:var(--text)">{{ lbl }}</div>
+      <div style="font-size:10px;color:var(--muted)">{{ sub }}</div>
+    </div>
   </div>
   {% endfor %}
 </div>
 
-{# -- Mini status breakdown -- #}
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px">
+{# ════════════════════════════════════════════════════════════════════════
+   DATA TABS (All / Hazard / ASR / Voluntary / Confidential)
+   ════════════════════════════════════════════════════════════════════════ #}
+{% else %}
 
-  {# Hazard by severity #}
-  <div class="card" style="padding:14px 16px">
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px">Hazard Reports — Severity</div>
-    {% set sev_map = {'Critical':'var(--red)','High':'#f97316','Medium':'var(--amber)','Low':'var(--green)'} %}
-    {% for sev,clr in sev_map.items() %}
-    {% set cnt = haz_reports|selectattr('reporter_severity','equalto',sev)|list|length %}
-    {% if cnt > 0 %}
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
-      <span style="font-size:10px;width:60px;color:var(--text)">{{ sev }}</span>
-      <div style="flex:1;background:var(--surface);border-radius:4px;height:8px;overflow:hidden">
-        <div style="width:{{ (cnt / (haz_reports|length or 1) * 100)|int }}%;background:{{ clr }};height:100%;border-radius:4px"></div>
-      </div>
-      <span style="font-size:10px;font-weight:700;color:{{ clr }};width:20px;text-align:right">{{ cnt }}</span>
-    </div>
-    {% endif %}
-    {% endfor %}
-    {% if not haz_reports %}<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px">No data</div>{% endif %}
-  </div>
-
-  {# Hazard by status #}
-  <div class="card" style="padding:14px 16px">
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px">Report Status — All Types</div>
-    {% set all_statuses = {} %}
-    {% for r in haz_reports + vol_reports + con_reports %}
-      {% set s = r.status or 'Submitted' %}
-      {# Jinja2 can't mutate dicts in loops, so we count with select #}
-    {% endfor %}
-    {% for stat,clr in [('Submitted','var(--blue)'),('Under Review','var(--amber)'),('Closed','var(--green)'),('Safety Closure','var(--green)')] %}
-    {% set cnt = (haz_reports|selectattr('status','equalto',stat)|list|length) + (vol_reports|selectattr('status','equalto',stat)|list|length) + (con_reports|selectattr('status','equalto',stat)|list|length) %}
-    {% if cnt > 0 %}
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
-      <span style="font-size:10px;width:80px;color:var(--text);white-space:nowrap">{{ stat }}</span>
-      <div style="flex:1;background:var(--surface);border-radius:4px;height:8px;overflow:hidden">
-        <div style="width:{{ (cnt / (all_total or 1) * 100)|int }}%;background:{{ clr }};height:100%;border-radius:4px"></div>
-      </div>
-      <span style="font-size:10px;font-weight:700;color:{{ clr }};width:20px;text-align:right">{{ cnt }}</span>
-    </div>
-    {% endif %}
-    {% endfor %}
-    {% if all_total == 0 %}<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px">No data</div>{% endif %}
-  </div>
-
-  {# Department breakdown #}
-  <div class="card" style="padding:14px 16px">
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:10px">Top Departments</div>
-    {% set dept_counts = {} %}
-    {% for r in haz_reports %}{% if r.department %}{% set _ = dept_counts.update({r.department.name: dept_counts.get(r.department.name, 0) + 1}) %}{% endif %}{% endfor %}
-    {% for d, cnt in dept_counts.items() | sort(attribute=1, reverse=true) | list %}{% if loop.index <= 5 %}
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
-      <span style="font-size:10px;width:80px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ d[:10] }}</span>
-      <div style="flex:1;background:var(--surface);border-radius:4px;height:8px;overflow:hidden">
-        <div style="width:{{ (cnt / (haz_reports|length or 1) * 100)|int }}%;background:var(--navy);height:100%;border-radius:4px"></div>
-      </div>
-      <span style="font-size:10px;font-weight:700;color:var(--navy);width:20px;text-align:right">{{ cnt }}</span>
-    </div>
-    {% endif %}{% endfor %}
-    {% if not haz_reports %}<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px">No data</div>{% endif %}
-  </div>
-</div>
-
-{# ── FILTER BAR ───────────────────────────────────────────────────────── #}
+{# ── FILTER BAR ── #}
 <div class="card" style="padding:14px 18px;margin-bottom:16px">
   <form method="GET" action="/admin/safety-reports" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
     <input type="hidden" name="tab" value="{{ tab }}"/>
     <div style="flex:2;min-width:160px">
       <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Search</label>
-      <input type="text" name="q" value="{{ f_q }}" placeholder="Reporter, captain, description, ref…" style="width:100%"/>
+      <input type="text" name="q" value="{{ f_q }}" placeholder="Reporter, captain, description, ref…"/>
     </div>
     <div style="flex:1;min-width:130px">
       <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Department</label>
       <select name="dept">
         <option value="">All Departments</option>
-        {% for d in all_departments %}
-        <option value="{{ d.id }}" {% if f_dept|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>
-        {% endfor %}
+        {% for d in all_departments %}<option value="{{ d.id }}" {% if f_dept|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
       </select>
     </div>
     <div style="flex:1;min-width:110px">
       <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Status</label>
       <select name="status">
         <option value="">All Statuses</option>
-        {% for s in ['Submitted','Under Review','Actioned','Closed','Safety Closure'] %}
-        <option {% if f_status == s %}selected{% endif %}>{{ s }}</option>
-        {% endfor %}
+        {% for s in ['Submitted','Under Review','Actioned','Closed','Safety Closure'] %}<option {% if f_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select>
     </div>
+    {% if tab in ('all','hazard') %}
     <div style="flex:1;min-width:110px">
       <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Severity</label>
       <select name="severity">
         <option value="">All Severities</option>
-        {% for s in ['Critical','High','Medium','Low'] %}
-        <option {% if f_sev == s %}selected{% endif %}>{{ s }}</option>
-        {% endfor %}
+        {% for s in ['Critical','High','Medium','Low'] %}<option {% if f_sev == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
       </select>
     </div>
+    {% endif %}
     <div>
-      <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Date From</label>
+      <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">From</label>
       <input type="date" name="date_from" value="{{ f_from }}" style="width:130px"/>
     </div>
     <div>
-      <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">Date To</label>
+      <label style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);display:block;margin-bottom:4px">To</label>
       <input type="date" name="date_to" value="{{ f_to }}" style="width:130px"/>
     </div>
-    <div style="display:flex;gap:6px;padding-top:0">
+    <div style="display:flex;gap:6px">
       <button type="submit" class="btn btn-nav" style="height:36px">Filter</button>
       <a href="/admin/safety-reports?tab={{ tab }}" class="btn btn-outline" style="height:36px;display:flex;align-items:center">Clear</a>
     </div>
   </form>
 </div>
 
-{# ── TABS ─────────────────────────────────────────────────────────────── #}
-<div style="display:flex;border-bottom:2px solid var(--border);margin-bottom:16px">
-  {% for t,lbl,cnt,clr in [
-    ('all','All Reports',all_total,'var(--navy)'),
-    ('hazard','Hazard',haz_reports|length,'var(--red)'),
-    ('asr','ASR',asr_reports|length,'var(--blue)'),
-    ('voluntary','Voluntary',vol_reports|length,'var(--green)'),
-    ('confidential','Confidential',con_reports|length,'#7c3aed')
-  ] %}
-  <a href="?tab={{ t }}&dept={{ f_dept }}&status={{ f_status }}&severity={{ f_sev }}&date_from={{ f_from }}&date_to={{ f_to }}&q={{ f_q }}"
-     style="padding:9px 18px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;text-decoration:none;border-bottom:2px solid {% if tab==t %}{{ clr }}{% else %}transparent{% endif %};color:{% if tab==t %}{{ clr }}{% else %}var(--muted){% endif %};margin-bottom:-2px;white-space:nowrap">
-    {{ lbl }}
-    <span style="margin-left:4px;font-size:9px;padding:1px 5px;border-radius:99px;background:{% if tab==t %}{{ clr }}{% else %}var(--surface){% endif %};color:{% if tab==t %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ cnt }}</span>
-  </a>
-  {% endfor %}
-</div>
-
-{# ── HAZARD TABLE ─────────────────────────────────────────────────────── #}
-{% if tab in ('all','hazard') and haz_reports %}
-{% if tab == 'all' %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--red);margin-bottom:6px;padding:0 2px">Hazard Reports ({{ haz_reports|length }})</div>{% endif %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:{% if tab=='all' %}16px{% else %}0{% endif %}">
+{# ── HAZARD TABLE ── #}
+{% if tab in ('all','hazard') %}
+{% if tab == 'all' and haz_reports %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#ef4444;margin-bottom:6px">⚠ Hazard Reports ({{ haz_reports|length }})</div>{% endif %}
+{% if haz_reports %}
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
   <table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-      {% for h in ['Ref / ID','Department','Reporter','Location','Date','Severity','Status',''] %}
+      {% for h in ['ID','Department','Reporter','Location','Date','Severity','Status',''] %}
       <th style="padding:8px 12px;text-align:left;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
       {% endfor %}
     </tr></thead>
     <tbody>
     {% for r in haz_reports %}
     <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--navy)">{{ r.id }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.reporter or 'Anonymous' }}</td>
-      <td style="padding:9px 12px;font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:9px 12px">
-        {% set sc={'Critical':'ops-red','High':'ops-amber','Medium':'ops-amber','Low':'ops-green'} %}
-        {% if r.reporter_severity %}<span class="ops-chip ops-{{ sc.get(r.reporter_severity,'blue') }}"><span class="ops-dot ops-dot-{{ sc.get(r.reporter_severity,'blue') }}"></span>{{ r.reporter_severity }}</span>{% else %}—{% endif %}
-      </td>
-      <td style="padding:9px 12px">
-        {% if r.status in ('Closed','Safety Closure') %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>
-        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Under Review</span>
-        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}
-      </td>
-      <td style="padding:9px 12px"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--navy)">{{ r.id }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.reporter or 'Anonymous' }}</td>
+      <td style="padding:8px 12px;font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
+      <td style="padding:8px 12px">{% if r.reporter_severity %}<span class="ops-chip ops-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"><span class="ops-dot ops-dot-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"></span>{{ r.reporter_severity }}</span>{% else %}—{% endif %}</td>
+      <td style="padding:8px 12px">{% if r.status in ('Closed','Safety Closure') %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Under Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
+      <td style="padding:8px 12px"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
-{% elif tab == 'hazard' %}
-<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">📋</div><div style="font-size:13px">No hazard reports match your filters.</div></div>
+{% elif tab == 'hazard' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">⚠</div><div style="font-size:13px">No hazard reports match your filters.</div><a href="?tab=hazard" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
 {% endif %}
 
-{# ── ASR TABLE ────────────────────────────────────────────────────────── #}
-{% if tab in ('all','asr') and asr_reports %}
-{% if tab == 'all' %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--blue);margin-bottom:6px;padding:0 2px">ASR Reports ({{ asr_reports|length }})</div>{% endif %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:{% if tab=='all' %}16px{% else %}0{% endif %}">
+{# ── ASR TABLE ── #}
+{% if tab in ('all','asr') %}
+{% if tab == 'all' and asr_reports %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#3b82f6;margin-bottom:6px">✈ ASR Reports ({{ asr_reports|length }})</div>{% endif %}
+{% if asr_reports %}
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
   <table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-      {% for h in ['Ref / ID','Captain','Co-pilot','Flight','Route','Phase','Date','Severity',''] %}
+      {% for h in ['ID','Captain','Co-Pilot','Staff No.','Flight','Route','Phase','Date','Severity',''] %}
       <th style="padding:8px 12px;text-align:left;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
       {% endfor %}
     </tr></thead>
     <tbody>
     {% for r in asr_reports %}
     <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--navy)">{{ r.id }}</td>
-      <td style="padding:9px 12px;font-size:11px;font-weight:600">{{ r.captain or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.copilot or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;font-family:'IBM Plex Mono',monospace">{{ r.flight_no or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;white-space:nowrap">{{ r.route_from or '?' }} → {{ r.route_to or '?' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.flight_phase or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:9px 12px">
-        {% set sev_lbl = {1:'Low',2:'Low',3:'Medium',4:'High',5:'High'} %}
-        {% if r.severity %}
-          {% set sv = r.severity|int(0) %}
-          {% if sv >= 4 %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>High</span>
-          {% elif sv >= 3 %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Medium</span>
-          {% else %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Low</span>{% endif %}
-        {% else %}—{% endif %}
-      </td>
-      <td style="padding:9px 12px"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:#3b82f6">{{ r.id }}</td>
+      <td style="padding:8px 12px;font-size:11px;font-weight:600">{{ r.captain or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.copilot or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;font-family:'IBM Plex Mono',monospace">{{ r.captain_staff_no or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;font-family:'IBM Plex Mono',monospace;font-weight:700">{{ r.flight_no or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.route_from or '?' }} → {{ r.route_to or '?' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.flight_phase or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
+      <td style="padding:8px 12px">{% set sv = r.severity|int(0) if r.severity else 0 %}{% if sv >= 4 %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>High</span>{% elif sv >= 3 %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Medium</span>{% elif sv > 0 %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Low</span>{% else %}—{% endif %}</td>
+      <td style="padding:8px 12px"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
-{% elif tab == 'asr' %}
-<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">✈</div><div style="font-size:13px">No ASR reports match your filters.</div></div>
+{% elif tab == 'asr' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">✈</div><div style="font-size:13px">No ASR reports match your filters.</div><a href="?tab=asr" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
 {% endif %}
 
-{# ── VOLUNTARY TABLE ──────────────────────────────────────────────────── #}
-{% if tab in ('all','voluntary') and vol_reports %}
-{% if tab == 'all' %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--green);margin-bottom:6px;padding:0 2px">Voluntary Reports ({{ vol_reports|length }})</div>{% endif %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:{% if tab=='all' %}16px{% else %}0{% endif %}">
+{# ── VOLUNTARY TABLE ── #}
+{% if tab in ('all','voluntary') %}
+{% if tab == 'all' and vol_reports %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#22c55e;margin-bottom:6px">📝 Voluntary Reports ({{ vol_reports|length }})</div>{% endif %}
+{% if vol_reports %}
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
   <table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
       {% for h in ['Ref','Reporter','Position','Department','Type','Location','Date','Status',''] %}
@@ -256,35 +437,31 @@
     <tbody>
     {% for r in vol_reports %}
     <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--navy)">{{ r.ref_number or r.id }}</td>
-      <td style="padding:9px 12px;font-size:11px;font-weight:600">{{ r.reporter_name or 'Anonymous' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.position or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.report_type or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:9px 12px">
-        {% if r.status == 'Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
-        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
-        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}
-      </td>
-      <td style="padding:9px 12px"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a></td>
+      <td style="padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:#22c55e">{{ r.ref_number or r.id }}</td>
+      <td style="padding:8px 12px;font-size:11px;font-weight:600">{{ r.reporter_name or 'Anonymous' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.position or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.report_type or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
+      <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
+      <td style="padding:8px 12px"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a></td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
-{% elif tab == 'voluntary' %}
-<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">📝</div><div style="font-size:13px">No voluntary reports match your filters.</div></div>
+{% elif tab == 'voluntary' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">📝</div><div style="font-size:13px">No voluntary reports match your filters.</div><a href="?tab=voluntary" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
 {% endif %}
 
-{# ── CONFIDENTIAL TABLE ───────────────────────────────────────────────── #}
-{% if tab in ('all','confidential') and con_reports %}
-{% if tab == 'all' %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#7c3aed;margin-bottom:6px;padding:0 2px">Confidential Reports ({{ con_reports|length }})</div>{% endif %}
-<div class="card" style="padding:0;overflow:hidden">
-  <div style="background:linear-gradient(135deg,#4c1d95,#6d28d9);padding:8px 14px;display:flex;align-items:center;gap:8px">
+{# ── CONFIDENTIAL TABLE ── #}
+{% if tab in ('all','confidential') %}
+{% if tab == 'all' and con_reports %}<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#7c3aed;margin-bottom:6px">🔒 Confidential Reports ({{ con_reports|length }})</div>{% endif %}
+{% if con_reports %}
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+  <div style="background:linear-gradient(90deg,#4c1d95,#6d28d9);padding:7px 14px;display:flex;align-items:center;gap:8px">
     <span style="font-size:12px">🔒</span>
-    <span style="font-size:10.5px;color:rgba(255,255,255,.85);font-weight:700">Confidential — reporter identity is protected. Access is logged per policy.</span>
+    <span style="font-size:10.5px;color:rgba(255,255,255,.85);font-weight:700">Confidential — reporter identity is protected. All access is policy-logged.</span>
   </div>
   <table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead><tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
@@ -295,35 +472,30 @@
     <tbody>
     {% for r in con_reports %}
     <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:9px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:#7c3aed">{{ r.ref_number or r.id }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.position or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px">{{ r.report_type or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:9px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:9px 12px">
-        {% if r.status == 'Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>
-        {% elif r.status == 'Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>
-        {% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}
-      </td>
-      <td style="padding:9px 12px"><a href="/confidential/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:#7c3aed">{{ r.ref_number or r.id }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.position or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.department.name if r.department else '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px">{{ r.report_type or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
+      <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
+      <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
+      <td style="padding:8px 12px"><a href="/confidential/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
 </div>
-{% elif tab == 'confidential' %}
-<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:28px;margin-bottom:8px">🔒</div><div style="font-size:13px">No confidential reports match your filters.</div></div>
+{% elif tab == 'confidential' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">🔒</div><div style="font-size:13px">No confidential reports match your filters.</div><a href="?tab=confidential" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
 {% endif %}
 
 {# All-tab empty state #}
 {% if tab == 'all' and all_total == 0 %}
 <div style="text-align:center;padding:60px;color:var(--muted)">
-  <div style="font-size:36px;margin-bottom:12px">📋</div>
+  <div style="font-size:40px;margin-bottom:12px">📋</div>
   <div style="font-size:14px;font-weight:600">No reports match your current filters.</div>
-  <div style="font-size:12px;margin-top:4px">Try clearing the filters or adjusting the date range.</div>
-  <a href="/admin/safety-reports" class="btn btn-outline" style="margin-top:14px">Clear All Filters</a>
+  <a href="/admin/safety-reports?tab=all" class="btn btn-outline" style="margin-top:14px">Clear All Filters</a>
 </div>
 {% endif %}
 
+{% endif %}{# end data tabs #}
 {% endblock %}
