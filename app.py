@@ -19429,7 +19429,7 @@ def user_dashboard():
         my_haz = HazardReport.query.filter(
             db.or_(HazardReport.reporter_name == name,
                    HazardReport.reporter_name == username)
-        ).order_by(HazardReport.date_filed.desc()).limit(8).all()
+        ).order_by(HazardReport.created_at.desc()).limit(8).all()
     except Exception:
         db.session.rollback()
         my_haz = []
@@ -19503,7 +19503,7 @@ def user_my_reports():
         haz_reports = HazardReport.query.filter(
             db.or_(HazardReport.reporter_name == name,
                    HazardReport.reporter_name == username)
-        ).order_by(HazardReport.date_filed.desc()).all()
+        ).order_by(HazardReport.created_at.desc()).all()
     except Exception:
         db.session.rollback()
         haz_reports = []
@@ -19544,7 +19544,7 @@ def user_reports():
         q = HazardReport.query
         if dept_id:
             q = q.filter_by(department_id=dept_id)
-        haz_reports = q.order_by(HazardReport.date_filed.desc()).all()
+        haz_reports = q.order_by(HazardReport.created_at.desc()).all()
     except Exception:
         db.session.rollback()
         haz_reports = []
@@ -19578,7 +19578,7 @@ def user_hazard_reports():
         q = HazardReport.query
         if dept_id:
             q = q.filter_by(department_id=dept_id)
-        reports = q.order_by(HazardReport.date_filed.desc()).all()
+        reports = q.order_by(HazardReport.created_at.desc()).all()
     except Exception:
         db.session.rollback()
         reports = []
