@@ -354,11 +354,25 @@ def inject_globals():
     except Exception:
         db.session.rollback()
         nav_my_overdue = 0
+    # Parse user permissions for template sidebar checks
+    _raw_perms = session.get('user_permissions', '')
+    try:
+        _user_perms = json.loads(_raw_perms) if _raw_perms else None
+    except Exception:
+        _user_perms = None
+
+    def _has_perm(key):
+        """Return True if current user has the given permission (None = unrestricted)."""
+        if _user_perms is None:
+            return True
+        return bool(_user_perms.get(key, False))
+
     now = datetime.utcnow()
     return dict(all_departments=depts, now=now, today=date.today(),
                 get_tolerance=get_tolerance,
                 nav_overdue=overdue, nav_avi_open=avi_open,
-                nav_my_overdue=nav_my_overdue, enumerate=enumerate)
+                nav_my_overdue=nav_my_overdue, enumerate=enumerate,
+                has_perm=_has_perm)
 
 
 @app.after_request
@@ -466,6 +480,7 @@ def seed():
     seed_admin()
     _dms_migrate()
     _doclib_migrate()
+    _user_permissions_migrate()
     app.logger.info('✅ Database ready.')
 
 
@@ -4716,12 +4731,13 @@ def admin_login():
             # Silently upgrade legacy SHA-256 hash to pbkdf2 on first web login
             if _is_legacy_hash(user.password_hash):
                 user.password_hash = hash_pw(password)
-            session['admin_logged_in'] = True
-            session['admin_user']      = user.username
-            session['admin_role']      = user.role
-            session['admin_name']      = user.full_name or user.username
-            session.permanent          = True
-            user.last_login            = datetime.utcnow()
+            session['admin_logged_in']   = True
+            session['admin_user']        = user.username
+            session['admin_role']        = user.role
+            session['admin_name']        = user.full_name or user.username
+            session['user_permissions']  = user.permissions or ''
+            session.permanent            = True
+            user.last_login              = datetime.utcnow()
             db.session.commit()
             # Sanitise next= to prevent open redirect: only allow same-origin paths
             raw_next = request.args.get('next', '')
@@ -4847,7 +4863,9 @@ def admin_users():
         flash('⚠ Admin access required.', 'error')
         return redirect(url_for('dashboard'))
     users = User.query.order_by(User.created_at).all()
-    return render_template('portal/admin_users.html', users=users)
+    all_departments = Department.query.order_by(Department.name).all()
+    return render_template('portal/admin_users.html', users=users,
+                           all_departments=all_departments)
 
 
 @app.route('/admin/users/new', methods=['POST'])
@@ -4859,11 +4877,17 @@ def admin_user_new():
     if User.query.filter_by(username=f['username']).first():
         flash('⚠ Username already exists.', 'error')
         return redirect(url_for('admin_users'))
+    perm_keys = ['hazard_reports','asr','voluntary','hazard_log',
+                 'risk_view','risk_create','my_actions','dept_actions',
+                 'audit_findings','investigations','moc_view','moc_create',
+                 'documents','training']
+    perms = {k: (f.get(f'perm_{k}') == '1') for k in perm_keys}
     u = User(username=f['username'], password_hash=hash_pw(f['password']),
              full_name=f.get('full_name',''), role=f.get('role','safety_officer'),
              sag_role=f.get('sag_role',''),
              department_id=int(f['department_id']) if f.get('department_id') else None,
-             is_active=True)
+             is_active=True,
+             permissions=json.dumps(perms))
     db.session.add(u); db.session.commit()
     flash(f'✓ User {u.username} created.', 'success')
     return redirect(url_for('admin_users'))
@@ -4893,11 +4917,19 @@ def admin_user_edit(uid):
         u.sag_role = f.get('sag_role', u.sag_role)
         u.department_id = int(f['department_id']) if f.get('department_id') else None
         u.is_active = f.get('is_active') == '1'
+        perm_keys = ['hazard_reports','asr','voluntary','hazard_log',
+                     'risk_view','risk_create','my_actions','dept_actions',
+                     'audit_findings','investigations','moc_view','moc_create',
+                     'documents','training']
+        perms = {k: (f.get(f'perm_{k}') == '1') for k in perm_keys}
+        u.permissions = json.dumps(perms)
         db.session.commit()
         flash(f'✓ User {u.username} updated.', 'success')
         return redirect(url_for('admin_users'))
     users = User.query.order_by(User.created_at).all()
-    return render_template('portal/admin_users.html', users=users, edit_user=u)
+    all_departments = Department.query.order_by(Department.name).all()
+    return render_template('portal/admin_users.html', users=users, edit_user=u,
+                           all_departments=all_departments)
 
 
 @app.route('/admin/users/<int:uid>/toggle', methods=['POST'])
@@ -11084,11 +11116,12 @@ def sag_login():
             session['sag_role']      = user.sag_role or user.role
             session['sag_dept_id']   = user.department_id
             # Also set admin-style session so base.html and user portal work
-            session['admin_logged_in'] = True
-            session['admin_user']      = user.username
-            session['admin_name']      = user.full_name or user.username
-            session['admin_role']      = user.role or 'safety_officer'
-            session.permanent          = True
+            session['admin_logged_in']   = True
+            session['admin_user']        = user.username
+            session['admin_name']        = user.full_name or user.username
+            session['admin_role']        = user.role or 'safety_officer'
+            session['user_permissions']  = user.permissions or ''
+            session.permanent            = True
             user.last_login = datetime.utcnow()
             db.session.commit()
             return redirect(url_for('user_dashboard'))
@@ -18544,6 +18577,20 @@ def _doclib_migrate():
         db.create_all()
     except Exception as e:
         app.logger.warning(f'doclib migrate: {e}')
+
+
+def _user_permissions_migrate():
+    """Add permissions column to users table if absent."""
+    try:
+        from sqlalchemy import text as _t, inspect as _insp
+        insp = _insp(db.engine)
+        cols = {c['name'] for c in insp.get_columns('users')}
+        if 'permissions' not in cols:
+            with db.engine.begin() as conn:
+                conn.execute(_t('ALTER TABLE users ADD COLUMN permissions TEXT'))
+            app.logger.info('user_permissions_migrate: added users.permissions')
+    except Exception as e:
+        app.logger.warning(f'user_permissions_migrate: {e}')
 
 
 def _doclib_extract_text(filepath, file_type):

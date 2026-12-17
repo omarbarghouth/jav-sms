@@ -25,7 +25,18 @@ class User(db.Model):
     sag_role      = db.Column(db.String(80))
     created_at    = db.Column(db.DateTime, default=datetime.utcnow)
     last_login    = db.Column(db.DateTime)
+    permissions   = db.Column(db.Text)  # JSON dict of module permission keys; NULL = full access
     department    = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("user_set", lazy=True))
+
+    def has_perm(self, key):
+        """Return True if user has permission for key. NULL permissions = unrestricted."""
+        if not self.permissions:
+            return True
+        try:
+            import json as _j
+            return bool(_j.loads(self.permissions).get(key, False))
+        except Exception:
+            return True
 
 
 class VoluntaryReport(db.Model):
