@@ -83,47 +83,41 @@
 <!-- ── LEFT COLUMN ─────────────────────────────────────────────── -->
 <div>
 
-  <!-- SAG Assignment -->
+  <!-- Responsible Person -->
   <div class="card" style="border-left:4px solid var(--gold)">
-    <div class="card-title">SAG Assignment &amp; Governance</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
-      <div class="fg" style="margin:0">
-        <label>Assign to SAG Member</label>
-        <select id="sag-member-sel" style="border:1.5px solid var(--border);border-radius:var(--r2);padding:7px 10px;font-size:12px;font-family:inherit;width:100%">
-          <option value="">— Unassigned —</option>
-          {% for u in sag_members %}
-          <option value="{{ u.username }}" {% if a.sag_member==u.username %}selected{% endif %}>
-            {{ u.full_name or u.username }} · {{ u.sag_role }}
-          </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="fg" style="margin:0">
-        <label>Responsible Department</label>
-        <select id="sag-dept-sel" style="border:1.5px solid var(--border);border-radius:var(--r2);padding:7px 10px;font-size:12px;font-family:inherit;width:100%">
-          <option value="">— Select —</option>
-          {% for d in all_departments %}
-          <option value="{{ d.id }}" {% if a.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-    </div>
-    <button type="button" onclick="assignSAG('{{ a.id }}')" class="btn btn-gold btn-sm" style="margin-top:10px">
-      Assign to SAG Member
-    </button>
-    {% if a.sag_member %}
-    <div style="margin-top:10px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--r2);
-                padding:9px 12px;display:flex;align-items:center;gap:8px;font-size:12px">
-      <span>✅</span>
+    <div class="card-title">Responsible Person &amp; Department</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
       <div>
-        <div style="font-weight:700;color:var(--amber)">Assigned to: {{ a.sag_member }}</div>
-        <div style="font-size:10.5px;color:var(--muted)">Status: <strong>{{ a.status }}</strong></div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Assigned To</div>
+        {% if a.owner %}
+        <div style="font-size:13px;font-weight:700;color:var(--navy)">{{ a.owner }}</div>
+        {% else %}
+        <div style="font-size:12px;color:var(--red);font-weight:600">⚠ Unassigned</div>
+        {% endif %}
       </div>
-      <a href="/sag-login" target="_blank" class="btn btn-sm btn-outline" style="margin-left:auto">SAG Portal →</a>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Department</div>
+        <div style="font-size:12px;color:var(--text)">
+          {% if a.department %}{{ a.department.name }}{% else %}—{% endif %}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Due Date</div>
+        <div style="font-size:12px;font-family:'IBM Plex Mono',monospace;color:{% if a.status=='Overdue' %}var(--red){% else %}var(--text){% endif %};font-weight:{% if a.status=='Overdue' %}700{% else %}400{% endif %}">
+          {{ a.due_date or '—' }}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Status</div>
+        {% if a.status=='Closed' %}<span class="badge b-green">Closed</span>
+        {% elif a.status=='Overdue' %}<span class="badge b-red">Overdue</span>
+        {% elif a.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
+        {% else %}<span class="badge b-yellow">{{ a.status }}</span>{% endif %}
+      </div>
     </div>
-    {% else %}
-    <div style="margin-top:8px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--r2);padding:8px 12px;font-size:11.5px;color:var(--amber)">
-      ⚠ Not yet assigned — assign above to route this action to a SAG member.
+    {% if a.hazard_id %}
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+      <a href="/hazard-log/{{ a.hazard_id }}" class="btn btn-outline btn-sm">← Back to Hazard {{ a.hazard_id }}</a>
     </div>
     {% endif %}
   </div>
@@ -495,23 +489,4 @@
 
 {% include 'spi/_spi_link_modal.html' %}
 {% endblock %}
-{% block scripts %}
-<script>
-function assignSAG(aid) {
-  var member = document.getElementById('sag-member-sel').value;
-  var dept   = document.getElementById('sag-dept-sel').value;
-  if (!member) { alert('Please select a SAG member first.'); return; }
-  var form = document.createElement('form');
-  form.method = 'POST';
-  form.action = '/sag/assign/' + aid;
-  var fields = { sag_member: member, department_id: dept, return_url: window.location.pathname, csrf_token: '{{ csrf_token() }}' };
-  for (var k in fields) {
-    var inp = document.createElement('input');
-    inp.type = 'hidden'; inp.name = k; inp.value = fields[k];
-    form.appendChild(inp);
-  }
-  document.body.appendChild(form);
-  form.submit();
-}
-</script>
 {% endblock %}
