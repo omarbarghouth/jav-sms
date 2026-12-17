@@ -309,8 +309,6 @@
     <a href="/portal" target="_blank" class="nav-a" data-tip="Public Portal"><span class="nav-icon">🌐</span><span class="nav-label">Public Portal</span><span class="nav-tag-blue">OPEN</span></a>
 
     <div class="sb-section">Safety Reporting</div>
-    <a href="/hazard-report" class="nav-a {% if request.path=='/hazard-report' %}active{% endif %}" data-tip="Submit Hazard"><span class="nav-icon">⚠</span><span class="nav-label">Submit Hazard Report</span></a>
-    <a href="/asr" class="nav-a {% if request.path=='/asr' %}active{% endif %}" data-tip="Submit ASR"><span class="nav-icon">✈</span><span class="nav-label">Submit ASR</span><span class="nav-tag">FO</span></a>
     <a href="/admin/safety-reports" class="nav-a {% if '/admin/safety-reports' in request.path %}active{% endif %}" data-tip="Safety Reports"><span class="nav-icon">📋</span><span class="nav-label">Safety Reports</span></a>
     <a href="/hazard-log" class="nav-a {% if '/hazard-log' in request.path %}active{% endif %}" data-tip="Hazard Log"><span class="nav-icon">🗂</span><span class="nav-label">Hazard &amp; Risk Log</span></a>
 
@@ -404,8 +402,6 @@
 
     {% if has_perm('hazard_reports') or has_perm('asr') or has_perm('voluntary') %}
     <div class="sb-section">Safety Reporting</div>
-    <a href="/hazard-report" class="nav-a {% if request.path=='/hazard-report' %}active{% endif %}" data-tip="Submit Hazard"><span class="nav-icon">⚠</span><span class="nav-label">Submit Hazard Report</span></a>
-    <a href="/asr" class="nav-a {% if request.path=='/asr' %}active{% endif %}" data-tip="Submit ASR"><span class="nav-icon">✈</span><span class="nav-label">Submit ASR</span></a>
     <a href="/user/reports" class="nav-a {% if '/user/reports' in request.path %}active{% endif %}" data-tip="All Reports"><span class="nav-icon">📋</span><span class="nav-label">My Reports</span></a>
     {% endif %}
 
