@@ -11069,7 +11069,7 @@ def require_sag(f):
 @csrf.exempt
 def sag_login():
     if is_sag_logged_in():
-        return redirect(url_for('sag_dashboard'))
+        return redirect(url_for('user_dashboard'))
     error = None
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
@@ -11081,10 +11081,15 @@ def sag_login():
             session['sag_name']      = user.full_name or user.username
             session['sag_role']      = user.sag_role or user.role
             session['sag_dept_id']   = user.department_id
-            session.permanent        = True
+            # Also set admin-style session so base.html and user portal work
+            session['admin_logged_in'] = True
+            session['admin_user']      = user.username
+            session['admin_name']      = user.full_name or user.username
+            session['admin_role']      = user.role or 'safety_officer'
+            session.permanent          = True
             user.last_login = datetime.utcnow()
             db.session.commit()
-            return redirect(url_for('sag_dashboard'))
+            return redirect(url_for('user_dashboard'))
         error = 'Invalid username or password.'
     return render_template('portal/sag_login.html', error=error)
 
@@ -11099,6 +11104,11 @@ def sag_logout():
 @app.route('/sag/dashboard')
 @require_sag
 def sag_dashboard():
+    return redirect(url_for('user_dashboard'))
+
+@app.route('/sag/dashboard-legacy')
+@require_sag
+def sag_dashboard_legacy():
     check_overdue_actions()
     username = session.get('sag_user', '')
     # Load only valid actions — filter orphaned ones (source deleted)
@@ -19123,6 +19133,16 @@ def _user_identity():
     return session.get('admin_user', ''), session.get('admin_name', '')
 
 
+def _user_dept_id():
+    """Return the department_id for the current non-admin user, or None."""
+    try:
+        u = User.query.filter_by(username=session.get('admin_user', ''), is_active=True).first()
+        return u.department_id if u else None
+    except Exception:
+        db.session.rollback()
+        return None
+
+
 @app.route('/user/dashboard')
 @require_login
 def user_dashboard():
@@ -19253,6 +19273,192 @@ def user_my_reports():
         haz_reports=haz_reports, asr_reports=asr_reports,
         vol_reports=vol_reports
     )
+
+
+@app.route('/user/hazard-reports')
+@require_login
+def user_hazard_reports():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('hazard_reports'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = HazardReport.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        reports = q.order_by(HazardReport.date_filed.desc()).all()
+    except Exception:
+        db.session.rollback()
+        reports = []
+    open_cnt   = sum(1 for r in reports if r.status not in ('Closed', 'Safety Closure'))
+    closed_cnt = sum(1 for r in reports if r.status in ('Closed', 'Safety Closure'))
+    return render_template('user/section_hazard_reports.html',
+        reports=reports, open_cnt=open_cnt, closed_cnt=closed_cnt)
+
+
+@app.route('/user/asr-reports')
+@require_login
+def user_asr_reports():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('asr_list'))
+    username, name = _user_identity()
+    db.session.rollback()
+    try:
+        reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        reports = []
+    return render_template('user/section_asr.html', reports=reports)
+
+
+@app.route('/user/voluntary-reports')
+@require_login
+def user_voluntary_reports():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('admin_reports'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = VoluntaryReport.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        reports = q.order_by(VoluntaryReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        reports = []
+    return render_template('user/section_voluntary.html', reports=reports)
+
+
+@app.route('/user/hazard-log')
+@require_login
+def user_hazard_log():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('hazard_log'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = Hazard.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        hazards = q.order_by(Hazard.created_at.desc()).all()
+    except Exception:
+        db.session.rollback()
+        hazards = []
+    open_cnt   = sum(1 for h in hazards if h.status == 'Open')
+    closed_cnt = sum(1 for h in hazards if h.status == 'Closed')
+    return render_template('user/section_hazard_log.html',
+        hazards=hazards, open_cnt=open_cnt, closed_cnt=closed_cnt)
+
+
+@app.route('/user/risk-assessments')
+@require_login
+def user_risk_assessments():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('risk_assessment_list'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = RiskAssessment.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        ras = q.order_by(RiskAssessment.assessment_date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        ras = []
+    return render_template('user/section_risk_assessments.html', ras=ras)
+
+
+@app.route('/user/dept-actions')
+@require_login
+def user_dept_actions():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('actions'))
+    dept_id = _user_dept_id()
+    username, name = _user_identity()
+    db.session.rollback()
+    status_filter = request.args.get('status', '')
+    try:
+        q = Action.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        if status_filter:
+            q = q.filter(Action.status == status_filter)
+        actions_list = q.order_by(Action.due_date).all()
+    except Exception:
+        db.session.rollback()
+        actions_list = []
+    open_cnt    = sum(1 for a in actions_list if a.status not in ('Closed',) and not status_filter)
+    overdue_cnt = sum(1 for a in actions_list if a.status == 'Overdue' and not status_filter)
+    return render_template('user/section_dept_actions.html',
+        actions_list=actions_list, status_filter=status_filter,
+        open_cnt=open_cnt, overdue_cnt=overdue_cnt)
+
+
+@app.route('/user/audit-findings')
+@require_login
+def user_audit_findings():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('audit_findings_report'))
+    username, name = _user_identity()
+    db.session.rollback()
+    try:
+        dept = None
+        u = User.query.filter_by(username=username).first()
+        if u and u.department:
+            dept = u.department.name
+        q = AuditFinding.query
+        if name or dept:
+            filters = []
+            if name:
+                filters.append(AuditFinding.assigned_to == name)
+                filters.append(AuditFinding.assigned_to == username)
+            if dept:
+                filters.append(AuditFinding.assigned_dept == dept)
+            q = q.filter(db.or_(*filters))
+        findings = q.order_by(AuditFinding.created_at.desc()).all()
+    except Exception:
+        db.session.rollback()
+        findings = []
+    open_cnt   = sum(1 for f in findings if f.status not in ('Closed', 'Accepted'))
+    closed_cnt = sum(1 for f in findings if f.status in ('Closed', 'Accepted'))
+    return render_template('user/section_audit_findings.html',
+        findings=findings, open_cnt=open_cnt, closed_cnt=closed_cnt)
+
+
+@app.route('/user/investigations')
+@require_login
+def user_investigations():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('investigations'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = Investigation.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        invs = q.order_by(Investigation.created_at.desc()).all()
+    except Exception:
+        db.session.rollback()
+        invs = []
+    return render_template('user/section_investigations.html', invs=invs)
+
+
+@app.route('/user/moc')
+@require_login
+def user_moc():
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('moc_list'))
+    dept_id = _user_dept_id()
+    db.session.rollback()
+    try:
+        q = MOC.query
+        if dept_id:
+            q = q.filter_by(department_id=dept_id)
+        mocs = q.order_by(MOC.created_at.desc()).all()
+    except Exception:
+        db.session.rollback()
+        mocs = []
+    return render_template('user/section_moc.html', mocs=mocs)
 
 
 @app.route('/user/my-training')
