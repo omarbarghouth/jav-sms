@@ -2,14 +2,12 @@
 {% block title %}User Management{% endblock %}
 {% block content %}
 <style>
-  .perm-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
   .perm-module{margin-bottom:14px}
   .perm-module-title{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);border-bottom:1px solid var(--border);padding-bottom:4px;margin-bottom:6px}
   .perm-row{display:flex;align-items:center;gap:7px;padding:3px 0;cursor:pointer}
   .perm-row input[type=checkbox]{width:14px;height:14px;accent-color:var(--navy);cursor:pointer;flex-shrink:0}
-  .perm-row label{font-size:11.5px;color:var(--text);cursor:pointer;line-height:1.3}
-  .perm-row label small{display:block;font-size:10px;color:var(--muted);font-weight:400}
-  .perm-select-all{font-size:10px;color:var(--navy);font-weight:700;cursor:pointer;text-decoration:underline;margin-bottom:8px;display:inline-block}
+  .perm-row span.pl{font-size:11.5px;color:var(--text);line-height:1.3}
+  .perm-row span.pl small{display:block;font-size:10px;color:var(--muted);font-weight:400}
   .dept-badge{font-size:10px;padding:2px 7px;border-radius:99px;background:rgba(15,28,63,.07);color:var(--navy);border:1px solid rgba(15,28,63,.15);font-weight:600}
 </style>
 
@@ -22,14 +20,10 @@
 </div>
 
 {% if edit_user %}
-{# ════════════════════════════════════════════════════════════
-   EDIT USER — full-width with permission panel
-   ════════════════════════════════════════════════════════════ #}
+{# ── EDIT VIEW ─────────────────────────────────────────────────── #}
 {% set eu = edit_user %}
-{% set ep = {} %}
-{% if eu.permissions %}
-  {% set ep = eu.permissions | tojson | safe %}
-{% endif %}
+{# Safe parse: if permissions is None/empty use empty dict #}
+{% set pj = (eu.permissions | fromjson) if eu.permissions else {} %}
 
 <div style="display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start">
 
@@ -56,8 +50,8 @@
       </div>
       <div class="fg"><label>Role *</label>
         <select name="role">
-          {% for r in ['safety_officer','dept_manager','auditor','accountable_executive','read_only','safety_manager','admin'] %}
-          <option {% if eu.role == r %}selected{% endif %} value="{{ r }}">{{ r.replace('_',' ').title() }}</option>
+          {% for r,lbl in [('safety_officer','Safety Officer'),('dept_manager','Department Manager'),('auditor','Auditor'),('accountable_executive','Accountable Executive'),('read_only','Read Only'),('safety_manager','Safety Manager'),('admin','Admin')] %}
+          <option value="{{ r }}" {% if eu.role == r %}selected{% endif %}>{{ lbl }}</option>
           {% endfor %}
         </select>
       </div>
@@ -83,14 +77,10 @@
           <option value="0" {% if not eu.is_active %}selected{% endif %}>Disabled</option>
         </select>
       </div>
-    </div>
-
-    <!-- Right side: permissions (injected via JS from the right panel) -->
-    <div id="permSlot" style="padding:0 18px 18px"></div>
-
-    <div style="padding:0 18px 18px;display:flex;gap:8px">
-      <button type="submit" class="btn btn-nav" style="flex:1;justify-content:center">Save Changes</button>
-      <a href="/admin/users" class="btn btn-outline">Cancel</a>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button type="submit" class="btn btn-nav" style="flex:1;justify-content:center">Save Changes</button>
+        <a href="/admin/users" class="btn btn-outline">Cancel</a>
+      </div>
     </div>
     </form>
   </div>
@@ -100,85 +90,82 @@
     <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:14px 18px;display:flex;justify-content:space-between;align-items:center">
       <div>
         <div style="font-size:13px;font-weight:800;color:#fff">Module Permissions</div>
-        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">Choose what this user can access</div>
+        <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:2px">Choose what {{ eu.full_name or eu.username }} can access</div>
       </div>
-      <div style="display:flex;gap:8px">
-        <span class="perm-select-all" onclick="setAll(true)" style="color:#fff">Select All</span>
+      <div style="display:flex;gap:10px">
+        <span onclick="setAll(true)" style="font-size:10px;color:#fff;font-weight:700;cursor:pointer;text-decoration:underline">Select All</span>
         <span style="color:rgba(255,255,255,.4)">|</span>
-        <span class="perm-select-all" onclick="setAll(false)" style="color:rgba(255,255,255,.6)">Clear All</span>
+        <span onclick="setAll(false)" style="font-size:10px;color:rgba(255,255,255,.65);font-weight:700;cursor:pointer;text-decoration:underline">Clear All</span>
       </div>
     </div>
     <div style="padding:18px">
-
-      {% set pj = {} %}
-      {% if eu.permissions %}
-        {% set pj = eu.permissions | fromjson %}
-      {% endif %}
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px">
+      {# Note: checkboxes belong to editForm via form="editForm" attribute #}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 28px">
 
         <div>
           <div class="perm-module">
             <div class="perm-module-title">Safety Reporting</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_reports" value="1" {% if pj.get('hazard_reports', True) %}checked{% endif %}><label>View Hazard Reports<small>Dept hazard report list</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_asr" value="1" {% if pj.get('asr', True) %}checked{% endif %}><label>View ASR Reports<small>Air safety reports</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_voluntary" value="1" {% if pj.get('voluntary', True) %}checked{% endif %}><label>View Voluntary Reports<small>Dept voluntary submissions</small></label></label>
+            {% set checked_hr = pj.get('hazard_reports', true) if pj else true %}
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_reports" value="1" {% if pj.get('hazard_reports', true) %}checked{% endif %}><span class="pl">View Hazard Reports<small>Dept hazard report list</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_asr" value="1" {% if pj.get('asr', true) %}checked{% endif %}><span class="pl">View ASR Reports<small>Air safety reports</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_voluntary" value="1" {% if pj.get('voluntary', true) %}checked{% endif %}><span class="pl">View Voluntary Reports<small>Dept voluntary submissions</small></span></label>
           </div>
 
           <div class="perm-module">
             <div class="perm-module-title">Risk Management</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_log" value="1" {% if pj.get('hazard_log', True) %}checked{% endif %}><label>View Hazard Log<small>Dept hazard register</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_view" value="1" {% if pj.get('risk_view', True) %}checked{% endif %}><label>View Risk Assessments<small>Dept risk register</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_create" value="1" {% if pj.get('risk_create', True) %}checked{% endif %}><label>Create Risk Assessments<small>Submit new RA forms</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_hazard_log" value="1" {% if pj.get('hazard_log', true) %}checked{% endif %}><span class="pl">View Hazard Log<small>Dept hazard register</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_view" value="1" {% if pj.get('risk_view', true) %}checked{% endif %}><span class="pl">View Risk Assessments<small>Dept risk register</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_risk_create" value="1" {% if pj.get('risk_create', true) %}checked{% endif %}><span class="pl">Create Risk Assessments<small>Submit new RA forms</small></span></label>
           </div>
 
           <div class="perm-module">
             <div class="perm-module-title">Action Management</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_my_actions" value="1" {% if pj.get('my_actions', True) %}checked{% endif %}><label>My Actions<small>Personally assigned actions</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_dept_actions" value="1" {% if pj.get('dept_actions', True) %}checked{% endif %}><label>Department Actions<small>All actions in dept</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_my_actions" value="1" {% if pj.get('my_actions', true) %}checked{% endif %}><span class="pl">My Actions<small>Personally assigned actions</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_dept_actions" value="1" {% if pj.get('dept_actions', true) %}checked{% endif %}><span class="pl">Department Actions<small>All actions in dept</small></span></label>
           </div>
         </div>
 
         <div>
           <div class="perm-module">
             <div class="perm-module-title">Audit &amp; Compliance</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_audit_findings" value="1" {% if pj.get('audit_findings', True) %}checked{% endif %}><label>View Audit Findings<small>Assigned to user or dept</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_audit_findings" value="1" {% if pj.get('audit_findings', true) %}checked{% endif %}><span class="pl">View Audit Findings<small>Assigned to user or dept</small></span></label>
           </div>
 
           <div class="perm-module">
             <div class="perm-module-title">Investigation</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_investigations" value="1" {% if pj.get('investigations', True) %}checked{% endif %}><label>View Investigations<small>Dept investigations</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_investigations" value="1" {% if pj.get('investigations', true) %}checked{% endif %}><span class="pl">View Investigations<small>Dept investigations</small></span></label>
           </div>
 
           <div class="perm-module">
             <div class="perm-module-title">Management of Change</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_view" value="1" {% if pj.get('moc_view', True) %}checked{% endif %}><label>View MOC Register<small>Dept change requests</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_create" value="1" {% if pj.get('moc_create', True) %}checked{% endif %}><label>Create MOC Requests<small>Submit new MOC forms</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_view" value="1" {% if pj.get('moc_view', true) %}checked{% endif %}><span class="pl">View MOC Register<small>Dept change requests</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_moc_create" value="1" {% if pj.get('moc_create', true) %}checked{% endif %}><span class="pl">Create MOC Requests<small>Submit new MOC forms</small></span></label>
           </div>
 
           <div class="perm-module">
             <div class="perm-module-title">Documents &amp; Training</div>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_documents" value="1" {% if pj.get('documents', True) %}checked{% endif %}><label>Document Library / DMS<small>View controlled documents</small></label></label>
-            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_training" value="1" {% if pj.get('training', True) %}checked{% endif %}><label>Training Records<small>My training &amp; safety bulletins</small></label></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_documents" value="1" {% if pj.get('documents', true) %}checked{% endif %}><span class="pl">Document Library / DMS<small>View controlled documents</small></span></label>
+            <label class="perm-row"><input type="checkbox" form="editForm" name="perm_training" value="1" {% if pj.get('training', true) %}checked{% endif %}><span class="pl">Training &amp; Safety Bulletins<small>My training records &amp; bulletins</small></span></label>
           </div>
         </div>
 
       </div>
-
-      <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--r2);padding:10px 12px;font-size:11px;color:var(--blue);margin-top:4px;line-height:1.6">
-        Unchecked sections are hidden from the user's sidebar and portal. The user can still submit public forms (Hazard Report, ASR) regardless of permissions.
+      <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--r2);padding:10px 12px;font-size:11px;color:var(--blue);margin-top:8px;line-height:1.6">
+        Unchecked sections are hidden from the user's portal sidebar. Users can still submit public Hazard Reports and ASR forms regardless of permissions.
       </div>
     </div>
   </div>
 
 </div>
+<script>
+function setAll(state){
+  document.querySelectorAll('#editForm input[type=checkbox]').forEach(cb=>cb.checked=state);
+}
+</script>
 
 {% else %}
-{# ════════════════════════════════════════════════════════════
-   LIST + ADD NEW USER
-   ════════════════════════════════════════════════════════════ #}
+{# ── LIST + ADD NEW USER ───────────────────────────────────────── #}
 
-<!-- KPI strip -->
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 12px">
     <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ users|length }}</div>
@@ -209,7 +196,7 @@
     <table style="width:100%;border-collapse:collapse;font-size:12px">
       <thead>
         <tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-          {% for h in ['Username','Full Name','Role','Department','Permissions','Last Login','Status',''] %}
+          {% for h in ['Username','Full Name','Role','Department','Access','Last Login','Status',''] %}
           <th style="padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">{{ h }}</th>
           {% endfor %}
         </tr>
@@ -222,9 +209,9 @@
         </td>
         <td style="padding:10px 12px;font-size:12px;font-weight:600;color:var(--text)">{{ u.full_name or '—' }}</td>
         <td style="padding:10px 12px">
-          {% set rc = {'admin':'var(--red)','safety_manager':'var(--navy)','safety_officer':'var(--blue)','auditor':'#7c3aed','dept_manager':'var(--amber)','accountable_executive':'#065f46'} %}
-          {% set rbg = {'admin':'var(--red-bg)','safety_manager':'rgba(15,28,63,.08)','safety_officer':'var(--blue-bg)','auditor':'#faf5ff','dept_manager':'#fffbeb','accountable_executive':'#ecfdf5'} %}
-          <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:{{ rbg.get(u.role,'var(--surface)') }};color:{{ rc.get(u.role,'var(--muted)') }};border:1px solid {{ rc.get(u.role,'var(--border)') }}33;text-transform:uppercase;letter-spacing:.4px">{{ u.role.replace('_',' ') }}</span>
+          {% set rc = {'admin':'var(--red)','safety_manager':'var(--navy)','safety_officer':'var(--blue)','auditor':'#7c3aed','dept_manager':'var(--amber)','accountable_executive':'#065f46','read_only':'var(--muted)'} %}
+          {% set rbg = {'admin':'var(--red-bg)','safety_manager':'rgba(15,28,63,.08)','safety_officer':'var(--blue-bg)','auditor':'#faf5ff','dept_manager':'#fffbeb','accountable_executive':'#ecfdf5','read_only':'var(--surface)'} %}
+          <span style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;background:{{ rbg.get(u.role,'var(--surface)') }};color:{{ rc.get(u.role,'var(--muted)') }};border:1px solid {{ rc.get(u.role,'var(--border)') }}33;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap">{{ u.role.replace('_',' ') }}</span>
         </td>
         <td style="padding:10px 12px">
           {% if u.department %}<span class="dept-badge">{{ u.department.name }}</span>{% else %}<span style="color:var(--muted);font-size:11px">—</span>{% endif %}
@@ -232,20 +219,19 @@
         <td style="padding:10px 12px">
           {% if u.permissions %}
             {% set pc = u.permissions | fromjson %}
-            {% set cnt = pc.values() | selectattr('__class__.__name__', 'equalto', 'bool') | list | length %}
             {% set on_cnt = pc.values() | select | list | length %}
-            <span style="font-size:10.5px;color:var(--navy);font-weight:700">{{ on_cnt }}/{{ pc|length }}</span>
+            <span style="font-size:10.5px;color:var(--navy);font-weight:700">{{ on_cnt }}/{{ pc | length }}</span>
             <span style="font-size:10px;color:var(--muted)"> modules</span>
           {% else %}
             <span style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);font-weight:700">Full Access</span>
           {% endif %}
         </td>
-        <td style="padding:10px 12px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ u.last_login.strftime('%d %b %y %H:%M') if u.last_login else 'Never' }}</td>
+        <td style="padding:10px 12px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;white-space:nowrap">{{ u.last_login.strftime('%d %b %y %H:%M') if u.last_login else 'Never' }}</td>
         <td style="padding:10px 12px">
           <span style="font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px;{% if u.is_active %}background:var(--green-bg);color:var(--green);border:1px solid var(--green-border){% else %}background:var(--surface);color:var(--muted);border:1px solid var(--border){% endif %}">{{ 'Active' if u.is_active else 'Disabled' }}</span>
         </td>
         <td style="padding:10px 12px;white-space:nowrap">
-          <a href="/admin/users/{{ u.id }}/edit" style="padding:4px 10px;border-radius:4px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid var(--navy);background:var(--navy);color:#fff;text-decoration:none;margin-right:4px">Edit Permissions</a>
+          <a href="/admin/users/{{ u.id }}/edit" style="padding:4px 10px;border-radius:4px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid var(--navy);background:var(--navy);color:#fff;text-decoration:none;margin-right:4px">Edit</a>
           {% if u.username != session.admin_user %}
           <form method="POST" action="/admin/users/{{ u.id }}/toggle" style="display:inline">
             <button type="submit" style="padding:4px 10px;border-radius:4px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;border:1.5px solid;{% if u.is_active %}background:var(--red-bg);color:var(--red);border-color:var(--red-border){% else %}background:var(--green-bg);color:var(--green);border-color:var(--green-border){% endif %}">{{ 'Disable' if u.is_active else 'Enable' }}</button>
@@ -299,18 +285,16 @@
           </select>
         </div>
 
-        <!-- Quick permission presets -->
-        <div style="margin-bottom:10px">
-          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);margin-bottom:6px">Module Access</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-            <button type="button" onclick="applyPreset('all')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer;font-weight:700">All Modules</button>
+        <div style="margin-bottom:12px">
+          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--navy);margin-bottom:7px">Module Access</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px">
+            <button type="button" onclick="applyPreset('all')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;cursor:pointer;font-weight:700">All</button>
             <button type="button" onclick="applyPreset('ops')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Ops Dept</button>
             <button type="button" onclick="applyPreset('safety')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Safety Only</button>
             <button type="button" onclick="applyPreset('readonly')" style="font-size:10px;padding:3px 9px;border-radius:4px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font-weight:700">Read Only</button>
           </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 12px">
-            {% set perms_def = [
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">
+            {% for key,label in [
               ('hazard_reports','Hazard Reports'),('asr','ASR Reports'),
               ('voluntary','Voluntary Reports'),('hazard_log','Hazard Log'),
               ('risk_view','View Risk Assessments'),('risk_create','Create Risk Assessments'),
@@ -319,10 +303,9 @@
               ('moc_view','View MOC'),('moc_create','Create MOC'),
               ('documents','Documents'),('training','Training')
             ] %}
-            {% for key, label in perms_def %}
             <label style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;padding:2px 0">
               <input type="checkbox" class="perm-cb" data-key="{{ key }}" name="perm_{{ key }}" value="1" checked
-                style="width:13px;height:13px;accent-color:var(--navy);cursor:pointer"/>
+                style="width:13px;height:13px;accent-color:var(--navy);cursor:pointer;flex-shrink:0"/>
               {{ label }}
             </label>
             {% endfor %}
@@ -335,24 +318,18 @@
   </div>
 
 </div>
-{% endif %}
 
 <script>
-function setAll(state){
-  document.querySelectorAll('#editForm input[type=checkbox]').forEach(cb=>cb.checked=state);
-}
-// Preset configurations for new user form
 const PRESETS={
-  all: ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','audit_findings','investigations','moc_view','moc_create','documents','training'],
-  ops: ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','moc_view','moc_create','documents'],
-  safety: ['hazard_reports','asr','voluntary','hazard_log','risk_view','my_actions','audit_findings','investigations','documents'],
+  all:      ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','audit_findings','investigations','moc_view','moc_create','documents','training'],
+  ops:      ['hazard_reports','asr','voluntary','hazard_log','risk_view','risk_create','my_actions','dept_actions','moc_view','moc_create','documents'],
+  safety:   ['hazard_reports','asr','voluntary','hazard_log','risk_view','my_actions','audit_findings','investigations','documents'],
   readonly: ['hazard_reports','asr','voluntary','hazard_log','risk_view','my_actions','dept_actions','documents']
 };
 function applyPreset(name){
   const on=new Set(PRESETS[name]||[]);
-  document.querySelectorAll('.perm-cb').forEach(cb=>{
-    cb.checked=on.has(cb.dataset.key);
-  });
+  document.querySelectorAll('.perm-cb').forEach(cb=>{ cb.checked=on.has(cb.dataset.key); });
 }
 </script>
+{% endif %}
 {% endblock %}
