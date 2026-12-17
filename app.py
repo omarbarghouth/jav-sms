@@ -5433,7 +5433,7 @@ def safety_closure_approve(rid):
 @require_login
 def admin_safety_reports():
     """Combined admin Safety Reports: Hazard / ASR / Voluntary / Confidential with filters."""
-    tab       = request.args.get('tab', 'all')
+    tab       = request.args.get('tab', 'dashboard')
     f_dept    = request.args.get('dept', '').strip()
     f_status  = request.args.get('status', '').strip()
     f_sev     = request.args.get('severity', '').strip()
@@ -5507,12 +5507,68 @@ def admin_safety_reports():
     except Exception: db.session.rollback()
 
     all_departments = Department.query.order_by(Department.name).all()
+
+    # ── Analytics for dashboard ──────────────────────────────────────────
+    from datetime import datetime as _dt
+    from collections import Counter as _Counter
+
+    _now = _dt.utcnow()
+    # Last 6 months (year-month strings + short labels)
+    _months = []
+    for _i in range(5, -1, -1):
+        _m = _now.month - _i
+        _y = _now.year
+        while _m <= 0: _m += 12; _y -= 1
+        _months.append((_y, _m, _dt(_y, _m, 1).strftime('%b %y')))
+
+    monthly_data = []
+    for _y, _m, _lbl in _months:
+        _ms = f'{_y}-{_m:02d}'
+        _h = sum(1 for r in haz_reports if (r.date or '')[:7] == _ms)
+        _a = sum(1 for r in asr_reports if (r.date or '')[:7] == _ms)
+        _v = sum(1 for r in vol_reports if (r.date or '')[:7] == _ms)
+        _c = sum(1 for r in con_reports if (r.date or '')[:7] == _ms)
+        monthly_data.append({'label': _lbl, 'haz': _h, 'asr': _a, 'vol': _v, 'con': _c, 'total': _h+_a+_v+_c})
+
+    _this_month = f'{_now.year}-{_now.month:02d}'
+    this_month_total = sum(1 for r in haz_reports + vol_reports + con_reports
+                           if (getattr(r,'date',None) or '')[:7] == _this_month) + \
+                       sum(1 for r in asr_reports if (r.date or '')[:7] == _this_month)
+
+    _all = haz_reports + vol_reports + con_reports
+    _closed = sum(1 for r in _all if (r.status or '') in ('Closed','Safety Closure'))
+    closure_rate = int(_closed / len(_all) * 100) if _all else 0
+
+    # Severity counts for hazard reports
+    sev_counts = _Counter(r.reporter_severity or 'Unknown' for r in haz_reports)
+
+    # Department breakdown (all types)
+    dept_counts = _Counter()
+    for r in haz_reports:
+        if r.department: dept_counts[r.department.name] += 1
+    for r in vol_reports:
+        if r.department: dept_counts[r.department.name] += 1
+    for r in con_reports:
+        if r.department: dept_counts[r.department.name] += 1
+    top_depts = dept_counts.most_common(8)
+
+    # Recent 10 reports across all types (sorted by created_at desc)
+    _recent_all = []
+    for r in haz_reports[:20]:  _recent_all.append({'type':'Hazard','id':r.id,'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'/hazard-reports/{r.id}','sev':r.reporter_severity or ''})
+    for r in asr_reports[:10]:  _recent_all.append({'type':'ASR','id':r.id,'desc':(r.occurrence_type or '')[:60],'dept':'Flight Ops','date':r.date or '—','status':'Submitted','url':f'/asr/{r.id}','sev':''})
+    for r in vol_reports[:10]:  _recent_all.append({'type':'Voluntary','id':str(r.id),'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'#','sev':''})
+    for r in con_reports[:10]:  _recent_all.append({'type':'Confidential','id':str(r.id),'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'/confidential/{r.id}','sev':''})
+    recent_reports = sorted(_recent_all, key=lambda x: x['date'], reverse=True)[:10]
+
     return render_template('admin/safety_reports_combined.html',
         haz_reports=haz_reports, asr_reports=asr_reports,
         vol_reports=vol_reports, con_reports=con_reports,
         tab=tab, all_departments=all_departments,
         f_dept=f_dept, f_status=f_status, f_sev=f_sev,
-        f_from=f_from, f_to=f_to, f_q=f_q)
+        f_from=f_from, f_to=f_to, f_q=f_q,
+        monthly_data=monthly_data, this_month_total=this_month_total,
+        closure_rate=closure_rate, sev_counts=sev_counts,
+        top_depts=top_depts, recent_reports=recent_reports)
 
 
 @app.route('/hazard-reports')
