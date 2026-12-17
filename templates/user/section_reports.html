@@ -48,7 +48,7 @@
       <td><span class="mono">{{ r.ref_number or r.id }}</span></td>
       <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or r.report_type or '—')[:70] }}</td>
       <td>{{ r.location or '—' }}</td>
-      <td>{{ r.date_filed or '—' }}</td>
+      <td>{{ r.date or (r.created_at.strftime('%Y-%m-%d') if r.created_at else '—') }}</td>
       <td>
         {% if r.severity in ('High','Critical') %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>{{ r.severity }}</span>
         {% elif r.severity == 'Medium' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ r.severity }}</span>

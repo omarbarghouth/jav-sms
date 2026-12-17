@@ -20,9 +20,9 @@
   </div>
   <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:flex-start">
     <a href="/hazard-report" class="btn btn-gold btn-sm">+ Hazard Report</a>
-    <a href="/audit-dashboard"    class="btn btn-nav btn-sm">Audits</a>
-    <a href="/sag/governance"     class="btn btn-nav btn-sm">SAG</a>
-    <a href="/spi"                class="btn btn-nav btn-sm">SPI</a>
+    <a href="/audit-dashboard"       class="btn btn-nav btn-sm">Audits</a>
+    <a href="/admin/safety-reports"  class="btn btn-nav btn-sm">Reports</a>
+    <a href="/spi"                   class="btn btn-nav btn-sm">SPI</a>
   </div>
 </div>
 
@@ -49,10 +49,10 @@
       ('Open Hazards',       open_haz,          '/hazard-log',             '#dc2626'),
       ('Open Findings',      open_findings,     '/audit-findings-report',  '#dc2626'),
       ('Overdue Actions',    overdue_act,       '/actions?status=Overdue', '#dc2626'),
-      ('Pending SAG Review', pending_review,    '/sag/governance',         '#c2610a'),
+      ('Pending Review',     pending_review,    '/admin/safety-reports',   '#c2610a'),
       ('SPI Alerts',         spi_alerts,        '/spi',                    '#c2610a' if spi_alerts>0 else '#15803d'),
       ('Open RA',            ra_open,           '/risk-assessments',       '#374151'),
-      ('Unassigned Actions', unassigned_act,    '/sag/governance',         '#5e6e8c'),
+      ('Unassigned Actions', unassigned_act,    '/actions?status=Open',    '#5e6e8c'),
       ('Active Surveys',     active_surveys,    '/safety-promotion',       '#1d4ed8'),
       ('Closure Rate',       closure_rate,      '/actions',                '#15803d'),
       ('Finding Close Rate', finding_close_rate,'/audit-findings-report',  '#15803d'),
@@ -157,7 +157,7 @@
     <div class="card" style="padding:0;border-left:3px solid var(--amber)">
       <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:#fafafa">
         <div style="font-size:9.5px;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.8px">⏳ Pending Safety Review ({{ pending_review }})</div>
-        <a href="/sag/governance" class="btn btn-sm btn-outline">Review →</a>
+        <a href="/admin/safety-reports" class="btn btn-sm btn-outline">Review →</a>
       </div>
       {% if pending_review_list %}
       <div style="overflow-x:auto">
@@ -211,7 +211,7 @@
       {% else %}
       <div style="text-align:center;padding:18px;color:var(--muted);font-size:12px">No department data yet.</div>
       {% endif %}
-      <a href="/sag/governance" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:6px">Full Governance View →</a>
+      <a href="/admin/safety-reports" class="btn btn-outline btn-sm" style="width:100%;justify-content:center;margin-top:6px">Safety Reports →</a>
     </div>
 
     <div class="card">
@@ -516,7 +516,7 @@
         ('🔺 Risk Assessment',     '/risk-assessments',         '#c2610a'),
         ('🔬 Investigation',       '/investigations',           '#374151'),
         ('📈 SPI Dashboard',       '/spi',                      '#1d4ed8'),
-        ('🛡 SAG Governance',      '/sag/governance',           '#0f1c3f'),
+        ('📊 Safety Reports',      '/admin/safety-reports',     '#0f1c3f'),
         ('📢 Safety Bulletins',    '/safety-promotion',         '#15803d'),
         ('📊 Safety Surveys',      '/safety-promotion/surveys', '#7c3aed'),
         ('📁 Document Control',    '/documents',                '#5e6e8c'),
