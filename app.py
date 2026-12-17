@@ -6887,7 +6887,9 @@ def new_moc():
             flash(f'MOC {m.moc_number} created successfully.', 'success')
         return redirect(url_for('moc_detail', mid=mid_new))
     all_departments = Department.query.order_by(Department.name).all()
-    return render_template('investigation/moc_form.html', m=None, edit=False, all_departments=all_departments)
+    prefill_dept = request.args.get('dept_id', '')
+    return render_template('investigation/moc_form.html', m=None, edit=False,
+                           all_departments=all_departments, prefill_dept=prefill_dept)
 
 @app.route('/moc/<mid>/update', methods=['POST'])
 @require_login
@@ -14330,8 +14332,10 @@ def new_ra():
         return redirect(url_for('ra_assign_sag', ra_id=ra_id))
 
     # GET — pre-populate from hazard if provided
+    prefill_dept = request.args.get('dept_id', '')
     return render_template('risk/ra_form.html', hazard=hazard,
-                           today=date.today().isoformat())
+                           today=date.today().isoformat(),
+                           prefill_dept=prefill_dept)
 
 # ─── RA DETAIL (all 5 pages in one view) ────────────────────────────────────
 @app.route('/risk-assessments/<ra_id>')
@@ -19365,7 +19369,7 @@ def user_risk_assessments():
     except Exception:
         db.session.rollback()
         ras = []
-    return render_template('user/section_risk_assessments.html', ras=ras)
+    return render_template('user/section_risk_assessments.html', ras=ras, dept_id=dept_id or '')
 
 
 @app.route('/user/dept-actions')
@@ -19458,7 +19462,7 @@ def user_moc():
     except Exception:
         db.session.rollback()
         mocs = []
-    return render_template('user/section_moc.html', mocs=mocs)
+    return render_template('user/section_moc.html', mocs=mocs, dept_id=dept_id or '')
 
 
 @app.route('/user/my-training')
