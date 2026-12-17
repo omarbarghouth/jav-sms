@@ -341,10 +341,24 @@ def inject_globals():
     except Exception:
         db.session.rollback()
         avi_open = 0
+    # Per-user overdue count for the user portal sidebar badge
+    nav_my_overdue = 0
+    try:
+        _uname = session.get('admin_name', '')
+        _uuser = session.get('admin_user', '')
+        if _uname or _uuser:
+            nav_my_overdue = Action.query.filter(
+                db.or_(Action.sag_member == _uname, Action.sag_member == _uuser),
+                Action.status == 'Overdue'
+            ).count()
+    except Exception:
+        db.session.rollback()
+        nav_my_overdue = 0
     now = datetime.utcnow()
     return dict(all_departments=depts, now=now, today=date.today(),
                 get_tolerance=get_tolerance,
-                nav_overdue=overdue, nav_avi_open=avi_open, enumerate=enumerate)
+                nav_overdue=overdue, nav_avi_open=avi_open,
+                nav_my_overdue=nav_my_overdue, enumerate=enumerate)
 
 
 @app.after_request
@@ -4713,12 +4727,17 @@ def admin_login():
             raw_next = request.args.get('next', '')
             from urllib.parse import urlparse
             parsed = urlparse(raw_next)
+            # Default landing depends on role
+            if user.role in ('admin', 'safety_manager'):
+                default_next = url_for('dashboard')
+            else:
+                default_next = url_for('user_dashboard')
             # Accept only relative paths that don't loop back to login
             if raw_next and not parsed.netloc and not parsed.scheme \
                     and not raw_next.startswith('/admin/login'):
                 next_url = raw_next
             else:
-                next_url = url_for('dashboard')
+                next_url = default_next
             return redirect(next_url)
         else:
             error = 'Invalid username or password.'
@@ -4975,6 +4994,9 @@ def asr_report_delete(rid):
 @app.route('/dashboard')
 @require_login
 def dashboard():
+    # Non-admin roles go to their personal portal
+    if session.get('admin_role') not in ('admin', 'safety_manager'):
+        return redirect(url_for('user_dashboard'))
     check_overdue_actions()
     from sqlalchemy import func as sqf
     db.session.rollback()  # ensure clean PostgreSQL transaction state
@@ -19090,6 +19112,175 @@ def doclib_search():
             DocLibFile.is_current == True
         ).order_by(DocLibFile.uploaded_at.desc()).limit(100).all()
     return render_template('doclib/search.html', files=files, q=q)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  USER PORTAL  — personal dashboard for non-admin roles
+# ═══════════════════════════════════════════════════════════════════════════════
+
+def _user_identity():
+    """Return (username, full_name) for the current session user."""
+    return session.get('admin_user', ''), session.get('admin_name', '')
+
+
+@app.route('/user/dashboard')
+@require_login
+def user_dashboard():
+    username, name = _user_identity()
+    role = session.get('admin_role', '')
+
+    # Admins go to the full dashboard
+    if role in ('admin', 'safety_manager'):
+        return redirect(url_for('dashboard'))
+
+    db.session.rollback()
+
+    # ── MY ACTIONS ──────────────────────────────────────────────────
+    try:
+        my_actions = Action.query.filter(
+            db.or_(Action.sag_member == name, Action.sag_member == username)
+        ).order_by(Action.due_date).all()
+        my_open    = [a for a in my_actions if a.status not in ('Closed',)]
+        my_overdue = [a for a in my_actions if a.status == 'Overdue']
+        my_recent  = sorted(my_open, key=lambda a: a.due_date or '')[:6]
+    except Exception:
+        db.session.rollback()
+        my_actions = my_open = my_overdue = my_recent = []
+
+    # ── MY HAZARD REPORTS ───────────────────────────────────────────
+    try:
+        my_haz = HazardReport.query.filter(
+            db.or_(HazardReport.reporter_name == name,
+                   HazardReport.reporter_name == username)
+        ).order_by(HazardReport.date_filed.desc()).limit(8).all()
+    except Exception:
+        db.session.rollback()
+        my_haz = []
+
+    # ── MY TRAINING ─────────────────────────────────────────────────
+    try:
+        my_training = Training.query.filter(
+            db.or_(Training.employee_name == name,
+                   Training.employee_name == username)
+        ).order_by(Training.expiry_date).all()
+        expiring = [t for t in my_training if t.status in ('Active', 'Expiring')]
+    except Exception:
+        db.session.rollback()
+        my_training = []
+        expiring = []
+
+    return render_template('user/dashboard.html',
+        my_open=my_open, my_overdue=my_overdue, my_recent=my_recent,
+        total_actions=len(my_actions), closed_actions=len(my_actions) - len(my_open),
+        my_haz=my_haz, my_training=my_training, expiring=expiring,
+        username=username, name=name, role=role
+    )
+
+
+@app.route('/user/my-actions')
+@require_login
+def user_my_actions():
+    username, name = _user_identity()
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('actions'))
+
+    db.session.rollback()
+    status_filter = request.args.get('status', '')
+
+    try:
+        q = Action.query.filter(
+            db.or_(Action.sag_member == name, Action.sag_member == username)
+        )
+        if status_filter:
+            q = q.filter(Action.status == status_filter)
+        actions_list = q.order_by(Action.due_date).all()
+    except Exception:
+        db.session.rollback()
+        actions_list = []
+
+    open_cnt    = Action.query.filter(
+        db.or_(Action.sag_member == name, Action.sag_member == username),
+        Action.status.in_(['Open', 'In Progress'])).count()
+    overdue_cnt = Action.query.filter(
+        db.or_(Action.sag_member == name, Action.sag_member == username),
+        Action.status == 'Overdue').count()
+    closed_cnt  = Action.query.filter(
+        db.or_(Action.sag_member == name, Action.sag_member == username),
+        Action.status == 'Closed').count()
+
+    return render_template('user/my_actions.html',
+        actions_list=actions_list, status_filter=status_filter,
+        open_cnt=open_cnt, overdue_cnt=overdue_cnt, closed_cnt=closed_cnt
+    )
+
+
+@app.route('/user/my-reports')
+@require_login
+def user_my_reports():
+    username, name = _user_identity()
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('hazard_reports'))
+
+    db.session.rollback()
+    try:
+        haz_reports = HazardReport.query.filter(
+            db.or_(HazardReport.reporter_name == name,
+                   HazardReport.reporter_name == username)
+        ).order_by(HazardReport.date_filed.desc()).all()
+    except Exception:
+        db.session.rollback()
+        haz_reports = []
+
+    try:
+        asr_reports = ASRReport.query.filter(
+            db.or_(ASRReport.reporter_name == name,
+                   ASRReport.reporter_name == username)
+        ).order_by(ASRReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        asr_reports = []
+
+    try:
+        vol_reports = VoluntaryReport.query.filter(
+            db.or_(VoluntaryReport.reporter_name == name,
+                   VoluntaryReport.reporter_name == username)
+        ).order_by(VoluntaryReport.date.desc()).all()
+    except Exception:
+        db.session.rollback()
+        vol_reports = []
+
+    return render_template('user/my_reports.html',
+        haz_reports=haz_reports, asr_reports=asr_reports,
+        vol_reports=vol_reports
+    )
+
+
+@app.route('/user/my-training')
+@require_login
+def user_my_training():
+    username, name = _user_identity()
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return redirect(url_for('training_list'))
+
+    db.session.rollback()
+    try:
+        training_list = Training.query.filter(
+            db.or_(Training.employee_name == name,
+                   Training.employee_name == username)
+        ).order_by(Training.expiry_date).all()
+    except Exception:
+        db.session.rollback()
+        training_list = []
+
+    completed = [t for t in training_list if t.status == 'Completed']
+    active    = [t for t in training_list if t.status in ('Active', 'Scheduled', 'In Progress')]
+    expired   = [t for t in training_list if t.status in ('Expired', 'Overdue')]
+
+    return render_template('user/my_training.html',
+        training_list=training_list, completed=completed,
+        active=active, expired=expired
+    )
+
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
