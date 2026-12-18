@@ -124,6 +124,26 @@
   {% endif %}
 </div>
 
+{% if new_creds %}
+{% set mail_subject = 'Your AviaS SMS login details' %}
+{% set mail_body = 'Hello ' ~ new_creds.name ~ ',\n\nYour AviaS Safety Management System account is ready.\n\nSign in: ' ~ new_creds.login_url ~ '\nUsername: ' ~ new_creds.username ~ '\nPassword: ' ~ new_creds.password ~ '\n\nPlease keep these details private.' %}
+<div class="um-card" style="max-width:860px;margin-bottom:20px;border-color:var(--gold)">
+  <div class="um-head"><div><h3>Send login details to {{ new_creds.name }}<small>Shown once. The email opens in your own Gmail, ready to send.</small></h3></div></div>
+  <div style="padding:16px 20px">
+    <textarea id="credMsg" readonly rows="7" style="width:100%;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px;border:1px solid var(--border);border-radius:6px">To: {{ new_creds.email }}
+Subject: {{ mail_subject }}
+
+{{ mail_body }}</textarea>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <a class="btn btn-nav" target="_blank" rel="noopener"
+         href="https://mail.google.com/mail/?view=cm&fs=1&to={{ new_creds.email | urlencode }}&su={{ mail_subject | urlencode }}&body={{ mail_body | urlencode }}">Send from my Gmail</a>
+      <a class="btn btn-outline" href="mailto:{{ new_creds.email | urlencode }}?subject={{ mail_subject | urlencode }}&body={{ mail_body | urlencode }}">Open in my mail app</a>
+      <button type="button" class="btn btn-outline" onclick="var t=document.getElementById('credMsg');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):document.execCommand('copy'));this.textContent='Copied'">Copy</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% if edit_user %}
 <div class="um-card" style="max-width:860px">
   <div class="um-head"><div><h3>Edit user<small>{{ edit_user.full_name or edit_user.username }}</small></h3></div><a href="/admin/users" style="font-size:11px;color:rgba(255,255,255,.7);text-decoration:none">✕ Close</a></div>
