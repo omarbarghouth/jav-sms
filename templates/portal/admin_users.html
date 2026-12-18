@@ -209,6 +209,9 @@
           <form method="POST" action="/admin/users/{{ u.id }}/toggle" style="display:inline">
             <button type="submit" class="um-btn" style="{% if u.is_active %}background:var(--red-bg);color:var(--red);border-color:var(--red-border){% else %}background:var(--green-bg);color:var(--green);border-color:var(--green-border){% endif %}">{{ 'Disable' if u.is_active else 'Enable' }}</button>
           </form>
+          <form method="POST" action="/admin/users/{{ u.id }}/delete" style="display:inline" data-name="{{ nm }}" onsubmit="return confirm('Permanently delete ' + this.dataset.name + '? This cannot be undone. To keep their history, use Disable instead.')">
+            <button type="submit" class="um-btn" title="Delete user" style="background:var(--red-bg);color:var(--red);border-color:var(--red-border)">🗑</button>
+          </form>
           {% endif %}
         </td>
       </tr>
