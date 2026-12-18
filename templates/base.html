@@ -432,17 +432,19 @@
     <a href="/user/moc" class="nav-a {% if request.path=='/user/moc' %}active{% endif %}" data-tip="MOC"><span class="nav-icon">🔄</span><span class="nav-label">MOC Register</span></a>
     {% endif %}
 
-    {% if has_perm('documents') %}
+    {% if has_perm('library') or has_perm('documents') %}
     <div class="sb-section">Documents</div>
-    <a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span></a>
-    <a href="/dms" class="nav-a {% if request.path=='/dms' %}active{% endif %}" data-tip="Controlled Docs"><span class="nav-icon">📄</span><span class="nav-label">Controlled Documents</span></a>
+    {% if has_perm('library') %}<a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span></a>{% endif %}
+    {% if has_perm('documents') %}<a href="/dms" class="nav-a {% if request.path=='/dms' %}active{% endif %}" data-tip="Controlled Docs"><span class="nav-icon">📄</span><span class="nav-label">Controlled Documents</span></a>{% endif %}
     {% endif %}
 
-    {% if has_perm('training') %}
+    {% if has_perm('promotion') or has_perm('training') %}
     <div class="sb-section">Training &amp; Safety</div>
-    <a href="/user/my-training" class="nav-a {% if request.path=='/user/my-training' %}active{% endif %}" data-tip="My Training"><span class="nav-icon">◈</span><span class="nav-label">My Training</span></a>
+    {% if has_perm('training') %}<a href="/user/my-training" class="nav-a {% if request.path=='/user/my-training' %}active{% endif %}" data-tip="My Training"><span class="nav-icon">◈</span><span class="nav-label">My Training</span></a>{% endif %}
+    {% if has_perm('promotion') %}
     <a href="/safety-promotion/bulletins" class="nav-a {% if '/bulletins' in request.path %}active{% endif %}" data-tip="Bulletins"><span class="nav-icon">🔔</span><span class="nav-label">Safety Bulletins</span></a>
     <a href="/safety-policy" class="nav-a {% if request.path=='/safety-policy' %}active{% endif %}" data-tip="Policy"><span class="nav-icon">📜</span><span class="nav-label">Safety Policy</span></a>
+    {% endif %}
     {% endif %}
   </nav>
 {% endif %}
