@@ -5140,7 +5140,16 @@ def admin_users():
     if session.get('admin_role') != 'admin':
         flash('⚠ Admin access required.', 'error')
         return redirect(url_for('dashboard'))
-    return render_template('portal/admin_users.html', **_user_form_ctx())
+    return render_template('portal/admin_users.html',
+                           **_user_form_ctx(new_creds=session.pop('new_creds', None)))
+
+
+def _stash_credentials(u, password):
+    """One-time login details shown on the users page with a send-from-Gmail button."""
+    session['new_creds'] = {
+        'name': u.full_name or u.username, 'email': u.email or '',
+        'username': u.username, 'password': password,
+        'login_url': request.host_url.rstrip('/') + '/admin/login'}
 
 
 @app.route('/admin/users/generate-password')
@@ -5186,10 +5195,12 @@ def admin_user_new():
         if sent:
             flash(f'✓ {u.full_name} created. Login details emailed to {u.email}.', 'success')
         else:
-            flash(f'✓ {u.full_name} created, but the email was not sent ({err}). '
-                  f'Give them these details: username {u.username} / password {password}', 'warning')
+            _stash_credentials(u, password)
+            flash(f'✓ {u.full_name} created, but the system could not email them ({err}). '
+                  'Use the button below to send the login details from your own Gmail.', 'warning')
     else:
-        flash(f'✓ {u.full_name} created. Username {u.username} / password {password}', 'success')
+        _stash_credentials(u, password)
+        flash(f'✓ {u.full_name} created. Use the button below to send them their login details.', 'success')
     return redirect(url_for('admin_users'))
 
 
@@ -5267,8 +5278,9 @@ def admin_user_reset_password(uid):
     if sent:
         flash(f'✓ New password emailed to {u.email}.', 'success')
     else:
-        flash(f'Password reset for {u.username}, but the email was not sent ({err}). '
-              f'New password: {password}', 'warning')
+        _stash_credentials(u, password)
+        flash(f'Password reset for {u.username}, but the system could not email it ({err}). '
+              'Use the button below to send it from your own Gmail.', 'warning')
     return redirect(url_for('admin_users'))
 
 
