@@ -5669,6 +5669,12 @@ def hazard_report_detail(rid):
     hazard = Hazard.query.get(rep.hazard_id) if rep.hazard_id else None
     ra     = RiskAssessment.query.filter_by(hazard_id=rep.hazard_id).first() if rep.hazard_id else None
     actions = Action.query.filter_by(hazard_id=rep.hazard_id).all() if rep.hazard_id else []
+    if hazard and hazard.status in ('Actioned', 'Awaiting Safety Approval') \
+            and actions and all(x.status == 'Closed' for x in actions):
+        hazard.status = 'Closed'
+        HazardReport.query.filter_by(hazard_id=hazard.id).update(
+            {'status': 'Closed'}, synchronize_session=False)
+        db.session.commit()
     # SPI link context
     spi_indicators, spi_links = [], []
     try:
