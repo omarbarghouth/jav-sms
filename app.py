@@ -17550,6 +17550,7 @@ with app.app_context():
 
 def seed():
     db.create_all()
+    _hazard_acceptance_migrate()   # must precede any Hazard query
     # Add permissions column before any User.query (migration function defined later in file)
     try:
         from sqlalchemy import inspect as _insp2, text as _t2
@@ -17573,6 +17574,7 @@ def seed():
     except Exception:
         db.session.rollback()
     seed_admin()
+    _close_fully_actioned_hazards()
 
 with app.app_context():
     seed()
