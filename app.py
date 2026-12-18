@@ -4960,8 +4960,8 @@ USER_JOB_PROFILES = [
 ]
 USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
-    ('admin', 'Admin (Safety Manager)', 'Full safety system, no user management'),
-    ('employee', 'Employee', 'Portal access limited by permissions'),
+    ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
+    ('employee', 'Employee', 'Pilots, managers and staff — access set by permissions'),
 ]
 
 
