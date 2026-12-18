@@ -144,6 +144,36 @@
     </div>
   </div>
 
+  <!-- Closure requirements & residual risk acceptance -->
+  <div class="card" style="border-left:4px solid {% if h.status=='Closed' %}var(--green){% else %}var(--gold){% endif %}">
+    <div class="card-title">Closure &amp; Risk Acceptance</div>
+    {% if h.status=='Closed' %}
+    <div style="font-size:12px;line-height:1.7">
+      <div><strong>Residual risk accepted by:</strong> {{ h.risk_accepted_by or '—' }} · {{ h.risk_accepted_date or '—' }}</div>
+      {% if h.acceptance_notes %}<div><strong>Acceptance notes:</strong> {{ h.acceptance_notes }}</div>{% endif %}
+      {% if h.monitoring_plan %}<div><strong>Monitoring plan:</strong> {{ h.monitoring_plan }}</div>{% endif %}
+      {% if closure_blockers %}<div style="color:var(--red);margin-top:6px">⚠ Closed without: {{ closure_blockers|join('; ') }}</div>{% endif %}
+    </div>
+    {% else %}
+    <div style="font-size:12px;margin-bottom:8px;color:var(--muted)">A hazard closes only after: risk assessed, residual risk recorded, all actions closed, and residual risk accepted by the Safety Manager.</div>
+    {% for t in closure_blockers_pre_acceptance %}
+    <div style="font-size:12px;color:var(--red);padding:2px 0">✗ {{ t[0]|upper }}{{ t[1:] }}</div>
+    {% endfor %}
+    {% if not closure_blockers_pre_acceptance %}
+    <div style="font-size:12px;color:var(--green);padding:2px 0">✓ Risk assessed, mitigations complete, actions closed</div>
+    {% if session.get('admin_role') in ('admin','safety_manager') %}
+    <form method="POST" action="/hazard-log/{{ h.id }}/accept-risk" style="margin-top:10px">
+      <div class="fg"><label>Acceptance notes</label><input type="text" name="acceptance_notes" placeholder="Basis for accepting the residual risk"/></div>
+      <div class="fg"><label>Monitoring plan</label><input type="text" name="monitoring_plan" placeholder="How you will confirm the controls keep working (SPI, review date)"/></div>
+      <button type="submit" class="btn btn-nav" style="background:#15803d;border-color:#15803d">Accept Residual Risk &amp; Close Hazard</button>
+    </form>
+    {% else %}
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">Waiting for the Safety Manager to accept residual risk.</div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+  </div>
+
   <!-- Assign to Responsible Manager — ADMIN / SAFETY MANAGER ONLY, only when hazard is still open -->
   {% if session.get('admin_role') in ('admin','safety_manager') and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
   <div class="card" style="padding:0;overflow:hidden">
