@@ -478,6 +478,7 @@ def seed():
         db.session.commit()
         app.logger.info('✅ Departments seeded.')
     _user_permissions_migrate()   # must run before seed_admin()
+    _hazard_acceptance_migrate()
     seed_admin()
     _dms_migrate()
     _doclib_migrate()
@@ -485,17 +486,31 @@ def seed():
     app.logger.info('✅ Database ready.')
 
 
-def _close_fully_actioned_hazards():
-    """Hazards whose linked actions are all closed must show Closed."""
+def _hazard_acceptance_migrate():
+    """Additive migration — risk acceptance columns on hazards."""
+    from sqlalchemy import text as _t, inspect as _insp
     try:
-        stuck = Hazard.query.filter(
-            Hazard.status.in_(['Actioned', 'Awaiting Safety Approval'])).all()
-        for h in stuck:
-            acts = Action.query.filter_by(hazard_id=h.id).all()
-            if acts and all(a.status == 'Closed' for a in acts):
-                h.status = 'Closed'
-                HazardReport.query.filter_by(hazard_id=h.id).update(
-                    {'status': 'Closed'}, synchronize_session=False)
+        have = {c['name'] for c in _insp(db.engine).get_columns('hazards')}
+    except Exception:
+        return
+    for col, typedef in (('risk_accepted_by', 'VARCHAR(100)'),
+                         ('risk_accepted_date', 'VARCHAR(20)'),
+                         ('acceptance_notes', 'TEXT'),
+                         ('monitoring_plan', 'TEXT')):
+        if col not in have:
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(_t(f'ALTER TABLE hazards ADD COLUMN {col} {typedef}'))
+            except Exception:
+                pass
+
+
+def _close_fully_actioned_hazards():
+    """Legacy Actioned / Awaiting Safety Approval hazards become Controlled."""
+    try:
+        Hazard.query.filter(
+            Hazard.status.in_(['Actioned', 'Awaiting Safety Approval'])
+        ).update({'status': 'Controlled'}, synchronize_session=False)
         db.session.commit()
     except Exception:
         db.session.rollback()
@@ -1341,9 +1356,9 @@ def resolve_report_status(hazard_id=None, hr_status=None):
                 cap_acts    = [a for a in actions if a.status in ('CAP Submitted','Root Cause Submitted')]
 
                 if all(a.status == 'Closed' for a in actions):
-                    status      = 'Closed'
+                    status      = 'Awaiting Closure'
                     responsible = 'Safety Manager'
-                    next_step   = 'Occurrence fully closed'
+                    next_step   = 'Complete risk assessment and accept residual risk'
 
                 elif cap_acts:
                     status      = 'Mitigation In Progress'
@@ -1498,6 +1513,24 @@ def get_report_timeline(hazard_id, created_at, report_type='Hazard Report'):
         except Exception:
             pass
     return events
+
+
+def hazard_closure_blockers(h, include_acceptance=True):
+    """What still stands between this hazard and Closed (ICAO Doc 9859 sequence)."""
+    todo = []
+    risks = Risk.query.filter_by(hazard_id=h.id).all()
+    if not any(r.initial_risk_index for r in risks):
+        todo.append('complete a risk assessment')
+    elif not any(r.residual_risk_index for r in risks):
+        todo.append('record residual risk after mitigation')
+    elif any((r.residual_tolerance or '').upper() == 'INTOLERABLE' for r in risks):
+        todo.append('residual risk is still intolerable — add controls')
+    acts = Action.query.filter_by(hazard_id=h.id).all()
+    if any(a.status != 'Closed' for a in acts):
+        todo.append('close all linked actions')
+    if include_acceptance and not h.risk_accepted_by:
+        todo.append('Safety Manager must accept residual risk')
+    return todo
 
 
 def sync_report_status(hazard_id):
@@ -5669,11 +5702,8 @@ def hazard_report_detail(rid):
     hazard = Hazard.query.get(rep.hazard_id) if rep.hazard_id else None
     ra     = RiskAssessment.query.filter_by(hazard_id=rep.hazard_id).first() if rep.hazard_id else None
     actions = Action.query.filter_by(hazard_id=rep.hazard_id).all() if rep.hazard_id else []
-    if hazard and hazard.status in ('Actioned', 'Awaiting Safety Approval') \
-            and actions and all(x.status == 'Closed' for x in actions):
-        hazard.status = 'Closed'
-        HazardReport.query.filter_by(hazard_id=hazard.id).update(
-            {'status': 'Closed'}, synchronize_session=False)
+    if hazard and hazard.status in ('Actioned', 'Awaiting Safety Approval'):
+        hazard.status = 'Controlled'
         db.session.commit()
     # SPI link context
     spi_indicators, spi_links = [], []
@@ -5987,7 +6017,32 @@ def hazard_detail(hid):
         spi_link_category=h.classification or '',
         spi_return_url=f'/hazard-log/{hid}',
         assignable_users=assignable_users,
+        closure_blockers=hazard_closure_blockers(h),
+        closure_blockers_pre_acceptance=hazard_closure_blockers(h, include_acceptance=False),
     )
+
+@app.route('/hazard-log/<hid>/accept-risk', methods=['POST'])
+@require_login
+def hazard_accept_risk(hid):
+    """Safety Manager accepts residual risk and closes the hazard."""
+    h = Hazard.query.get_or_404(hid)
+    if session.get('admin_role') not in ('admin', 'safety_manager'):
+        flash('Only the Safety Manager can accept residual risk.', 'error')
+        return redirect(f'/hazard-log/{hid}')
+    blockers = hazard_closure_blockers(h, include_acceptance=False)
+    if blockers:
+        flash('Cannot accept risk yet: ' + '; '.join(blockers), 'error')
+        return redirect(f'/hazard-log/{hid}')
+    h.risk_accepted_by   = session.get('admin_name', session.get('admin_user', 'Safety Manager'))
+    h.risk_accepted_date = date.today().isoformat()
+    h.acceptance_notes   = request.form.get('acceptance_notes', '').strip()
+    h.monitoring_plan    = request.form.get('monitoring_plan', '').strip()
+    h.status = 'Closed'
+    HazardReport.query.filter_by(hazard_id=h.id).update(
+        {'status': 'Closed'}, synchronize_session=False)
+    db.session.commit()
+    flash('Residual risk accepted. Hazard is now Closed.', 'success')
+    return redirect(f'/hazard-log/{hid}')
 
 @app.route('/hazard-log/<hid>/assign', methods=['POST'])
 @require_login
@@ -6042,7 +6097,13 @@ def hazard_assign(hid):
 def hazard_update(hid):
     h = Hazard.query.get_or_404(hid)
     f = request.form
-    h.status = f.get('status', h.status)
+    new_status = f.get('status', h.status)
+    if new_status == 'Closed' and h.status != 'Closed':
+        blockers = hazard_closure_blockers(h)
+        if blockers:
+            flash('Cannot close hazard: ' + '; '.join(blockers), 'error')
+            return redirect(url_for('hazard_detail', hid=hid))
+    h.status = new_status
     h.owner  = f.get('owner', h.owner)
     h.generic_hazard   = f.get('generic_hazard', h.generic_hazard)
     h.classification   = f.get('classification', h.classification)
@@ -6400,17 +6461,21 @@ def update_action(aid):
             'status'
         )
         db.session.commit()
-        # The Safety Manager already approved this action's closure, so when
-        # every linked action is closed the hazard closes with it.
+        # All actions closed → hazard becomes Controlled. It only reaches Closed
+        # once a risk assessment exists and the Safety Manager accepts residual risk.
         if a.hazard_id and new_status == 'Closed':
             try:
                 all_acts = Action.query.filter_by(hazard_id=a.hazard_id).all()
                 if all_acts and all(x.status == 'Closed' for x in all_acts):
                     haz = Hazard.query.filter_by(id=a.hazard_id).first()
                     if haz and haz.status != 'Closed':
-                        haz.status = 'Closed'
+                        haz.status = 'Controlled'
                         db.session.commit()
-                        flash('✓ Action closed — Hazard is now Closed.', 'success')
+                        todo = hazard_closure_blockers(haz)
+                        if todo:
+                            flash('✓ Action closed. To close the hazard: ' + '; '.join(todo), 'success')
+                        else:
+                            flash('✓ Action closed. Hazard is ready for risk acceptance.', 'success')
             except Exception:
                 pass
         sync_report_status(a.hazard_id)
