@@ -152,7 +152,7 @@
           <span class="badge {% if r.initial_tolerance=='INTOLERABLE' %}b-red{% elif r.initial_tolerance=='TOLERABLE' %}b-yellow{% else %}b-green{% endif %}">
             {{ r.initial_tolerance }}
           </span>
-          {% else %}
+          {% elif hazard.status != 'Closed' %}
           <span class="badge b-yellow">Awaiting Risk Assessment</span>
           {% endif %}
         </div>
