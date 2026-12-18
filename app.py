@@ -1,4 +1,5 @@
 ﻿import json
+import re
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from sqlalchemy import text as _sa_text
 from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
@@ -4935,6 +4936,8 @@ USER_PERM_GROUPS = [
         ('audit_findings', 'Audit Findings'), ('investigations', 'Investigations')]),
     ('Management of Change', [
         ('moc_view', 'View MOC'), ('moc_create', 'Create MOC')]),
+    ('SPI / SPT', [
+        ('spi', 'SPI / SPT Indicators')]),
     ('Documents & Promotion', [
         ('library', 'Document Library'), ('documents', 'Controlled Documents'),
         ('promotion', 'Safety Promotion'), ('training', 'My Training')]),
@@ -4947,8 +4950,8 @@ USER_JOB_PROFILES = [
     ('flight_crew',   'Pilot / Flight Crew',
      ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library']),
     ('employee',      'General Employee',
-     ['hazard_reports', 'voluntary', 'promotion', 'library']),
-    ('dept_manager',  'Department Manager', USER_PERM_KEYS),
+     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library']),
+    ('dept_manager',  'SAG Member', USER_PERM_KEYS),
     ('safety_officer', 'Safety Officer', USER_PERM_KEYS),
     ('auditor',       'Auditor',
      ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
@@ -4961,9 +4964,109 @@ USER_JOB_PROFILES = [
 USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
     ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
-    ('dept_manager', 'Department Manager', 'Manages their department — full portal access'),
-    ('employee', 'Employees', 'Pilots and staff — access set by permissions'),
+    ('dept_manager', 'SAG Member', 'Safety Action Group — works hazards, risks, actions and MOC for their department'),
+    ('employee', 'Employees', 'Pilots and staff — submit reports, read promotion and documents'),
 ]
+
+
+_PRIVILEGED_ROLES = ('admin', 'safety_manager')
+
+# Longest prefix wins. A value starting with "any:" means any one of the listed keys.
+_PORTAL_PERM_RULES = [
+    ('/user/reports', 'any:hazard_reports,asr,voluntary'),
+    ('/user/my-reports', 'any:hazard_reports,asr,voluntary'),
+    ('/user/hazard-reports', 'hazard_reports'),
+    ('/user/asr-reports', 'asr'),
+    ('/user/voluntary-reports', 'voluntary'),
+    ('/user/hazard-log', 'hazard_log'), ('/hazard-log', 'hazard_log'),
+    ('/user/risk-assessments', 'risk_view'), ('/risk-assessments', 'risk_view'),
+    ('/risk-assessments/new', 'risk_create'),
+    ('/user/my-actions', 'my_actions'), ('/user/dept-actions', 'dept_actions'),
+    ('/actions', 'any:my_actions,dept_actions'),
+    ('/user/audit-findings', 'audit_findings'), ('/audit-findings', 'audit_findings'),
+    ('/user/investigations', 'investigations'), ('/investigations', 'investigations'),
+    ('/user/moc', 'moc_view'), ('/moc', 'moc_view'), ('/moc/new', 'moc_create'),
+    ('/user/my-training', 'training'),
+    ('/safety-promotion', 'promotion'), ('/safety-policy', 'promotion'),
+    ('/docs-lib', 'library'), ('/dms', 'documents'),
+    ('/spi', 'spi'),
+]
+# Staff are sent to their department-scoped page instead of the all-departments list.
+_PORTAL_LIST_REDIRECTS = {
+    '/hazard-log': '/user/hazard-log', '/risk-assessments': '/user/risk-assessments',
+    '/moc': '/user/moc', '/investigations': '/user/investigations',
+}
+# Approvals, closures and assignments that stay with the Safety Manager / admin.
+_PRIVILEGED_ONLY_PATHS = re.compile(
+    r'^/(hazard-log/[^/]+/(assign|update)'
+    r'|moc/[^/]+/(approve-safety|approve-sm|approve-ae|close)'
+    r'|risk-assessments/[^/]+/close'
+    r'|investigations/[^/]+/close'
+    r'|delete/.*'
+    r'|dashboard|employee-management|erp-dashboard|compliance'
+    r'|admin/(?!login|logout).*)$')
+
+
+def session_has_perm(key):
+    raw = session.get('user_permissions', '')
+    try:
+        perms = json.loads(raw) if raw else None
+    except Exception:
+        perms = None
+    if perms is None:
+        return True
+    if key not in perms and key in _PERM_FALLBACK:
+        key = _PERM_FALLBACK[key]
+    return bool(perms.get(key, False))
+
+
+def _path_under(path, prefix):
+    return path == prefix or path.startswith(prefix + '/')
+
+
+@app.before_request
+def enforce_portal_permissions():
+    """Server-side enforcement of module permissions for non-admin accounts."""
+    if not session.get('admin_logged_in') or session.get('admin_role') in _PRIVILEGED_ROLES:
+        return None
+    path = request.path
+    if path.startswith('/static') or path.startswith('/api/'):
+        return None
+    if _PRIVILEGED_ONLY_PATHS.match(path):
+        flash('⚠ This action is limited to the Safety Manager.', 'error')
+        return redirect(url_for('user_dashboard'))
+    if request.method == 'GET' and path in _PORTAL_LIST_REDIRECTS:
+        return redirect(_PORTAL_LIST_REDIRECTS[path])
+    for prefix, rule in sorted(_PORTAL_PERM_RULES, key=lambda r: -len(r[0])):
+        if _path_under(path, prefix):
+            keys = rule[4:].split(',') if rule.startswith('any:') else [rule]
+            if not any(session_has_perm(k) for k in keys):
+                flash('⚠ You do not have permission to open that page.', 'error')
+                return redirect(url_for('user_dashboard'))
+            break
+    return _department_scope_check(path)
+
+
+def _department_scope_check(path):
+    """Hazard and action detail pages are limited to the user's own department."""
+    m = re.match(r'^/(hazard-log|actions)/([^/]+)$', path)
+    if not m or m.group(2) in ('new', 'dashboard', 'export-excel'):
+        return None
+    me = User.query.filter_by(username=session.get('admin_user')).first()
+    names = {session.get('admin_user'), session.get('admin_name')}
+    if m.group(1) == 'hazard-log':
+        h = Hazard.query.get(m.group(2))
+        if h and h.department_id and me and me.department_id and h.department_id != me.department_id \
+                and h.owner not in names:
+            flash('⚠ That hazard belongs to another department.', 'error')
+            return redirect(url_for('user_dashboard'))
+    else:
+        a = Action.query.get(m.group(2))
+        if a and me and me.department_id and a.department_id and a.department_id != me.department_id \
+                and not ({a.owner, a.sag_member} & names):
+            flash('⚠ That action belongs to another department.', 'error')
+            return redirect(url_for('user_dashboard'))
+    return None
 
 
 def _generate_password(length=12):
@@ -6533,6 +6636,11 @@ def update_action(aid):
     return_url    = f.get('return_url', url_for('actions'))
 
     actor = session.get('admin_name', session.get('admin_user', 'System'))
+
+    # Closing or returning an action is the Safety Manager's review decision
+    if new_status in ('Closed', 'Returned') and session.get('admin_role') not in _PRIVILEGED_ROLES:
+        flash('⚠ Only the Safety Manager can close or return an action.', 'error')
+        return redirect(return_url)
 
     # SoD enforcement: action owner / assigner cannot close their own action
     if new_status == 'Closed':
