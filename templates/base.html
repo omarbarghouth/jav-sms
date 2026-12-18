@@ -432,6 +432,11 @@
     <a href="/user/moc" class="nav-a {% if request.path=='/user/moc' %}active{% endif %}" data-tip="MOC"><span class="nav-icon">🔄</span><span class="nav-label">MOC Register</span></a>
     {% endif %}
 
+    {% if has_perm('spi') %}
+    <div class="sb-section">SPI / SPT</div>
+    <a href="/spi" class="nav-a {% if request.path.startswith('/spi') %}active{% endif %}" data-tip="SPI / SPT"><span class="nav-icon">📈</span><span class="nav-label">SPI / SPT Indicators</span></a>
+    {% endif %}
+
     {% if has_perm('library') or has_perm('documents') %}
     <div class="sb-section">Documents</div>
     {% if has_perm('library') %}<a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span></a>{% endif %}
