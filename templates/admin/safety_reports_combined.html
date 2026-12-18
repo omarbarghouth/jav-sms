@@ -382,7 +382,14 @@
       <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
       <td style="padding:8px 12px">{% if r.reporter_severity %}<span class="ops-chip ops-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"><span class="ops-dot ops-dot-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"></span>{{ r.reporter_severity }}</span>{% else %}—{% endif %}</td>
       <td style="padding:8px 12px">{% if r.status in ('Closed','Safety Closure') %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Under Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;white-space:nowrap"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
+        {% if session.get('admin_role') in ('admin','safety_manager') %}
+        <form method="POST" action="/delete/hazard-report/{{ r.id }}" style="display:inline" onsubmit="return confirm('Permanently delete {{ r.id }} and its linked hazard, actions and risk records? This cannot be undone.')">
+          <input type="hidden" name="return_url" value="/admin/safety-reports"/>
+          <button type="submit" class="btn btn-sm" title="Delete report" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">🗑</button>
+        </form>
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
     </tbody>
@@ -414,7 +421,13 @@
       <td style="padding:8px 12px;font-size:11px">{{ r.flight_phase or '—' }}</td>
       <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
       <td style="padding:8px 12px">{% set sv = r.severity|int(0) if r.severity else 0 %}{% if sv >= 4 %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>High</span>{% elif sv >= 3 %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Medium</span>{% elif sv > 0 %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Low</span>{% else %}—{% endif %}</td>
-      <td style="padding:8px 12px"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;white-space:nowrap"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
+        {% if session.get('admin_role') in ('admin','safety_manager') %}
+        <form method="POST" action="/delete/asr/{{ r.id }}" style="display:inline" onsubmit="return confirm('Permanently delete {{ r.id }} and its linked hazard, actions and risk records? This cannot be undone.')">
+          <button type="submit" class="btn btn-sm" title="Delete report" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">🗑</button>
+        </form>
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
     </tbody>
@@ -445,7 +458,13 @@
       <td style="padding:8px 12px;font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
       <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
       <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a></td>
+      <td style="padding:8px 12px;white-space:nowrap"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a>
+        {% if session.get('admin_role') in ('admin','safety_manager') %}
+        <form method="POST" action="/admin/reports/voluntary/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('Permanently delete this voluntary report? This cannot be undone.')">
+          <button type="submit" class="btn btn-sm" title="Delete report" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">🗑</button>
+        </form>
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
     </tbody>
@@ -479,7 +498,13 @@
       <td style="padding:8px 12px;font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
       <td style="padding:8px 12px;font-size:11px;white-space:nowrap">{{ r.date or '—' }}</td>
       <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px"><a href="/confidential/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>
+      <td style="padding:8px 12px;white-space:nowrap"><a href="/confidential/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
+        {% if session.get('admin_role') in ('admin','safety_manager') %}
+        <form method="POST" action="/admin/reports/confidential/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('Permanently delete this confidential report? This cannot be undone.')">
+          <button type="submit" class="btn btn-sm" title="Delete report" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca">🗑</button>
+        </form>
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
     </tbody>
