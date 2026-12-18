@@ -4961,7 +4961,8 @@ USER_JOB_PROFILES = [
 USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
     ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
-    ('employee', 'Employee', 'Pilots, managers and staff — access set by permissions'),
+    ('dept_manager', 'Department Manager', 'Manages their department — full portal access'),
+    ('employee', 'Employees', 'Pilots and staff — access set by permissions'),
 ]
 
 
@@ -5011,8 +5012,11 @@ def _apply_account_type(u, f):
     elif acct == 'admin':
         u.role, u.permissions = 'safety_manager', None
     else:
-        valid = {k for k, _, _ in USER_JOB_PROFILES}
-        u.role = f.get('job_profile') if f.get('job_profile') in valid else 'employee'
+        valid = {k for k, _, _ in USER_JOB_PROFILES} - {'dept_manager'}
+        if acct == 'dept_manager':
+            u.role = 'dept_manager'
+        else:
+            u.role = f.get('job_profile') if f.get('job_profile') in valid else 'employee'
         u.permissions = json.dumps({k: (f.get(f'perm_{k}') == '1') for k in USER_PERM_KEYS})
 
 
