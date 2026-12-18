@@ -481,7 +481,24 @@ def seed():
     seed_admin()
     _dms_migrate()
     _doclib_migrate()
+    _close_fully_actioned_hazards()
     app.logger.info('✅ Database ready.')
+
+
+def _close_fully_actioned_hazards():
+    """Hazards whose linked actions are all closed must show Closed."""
+    try:
+        stuck = Hazard.query.filter(
+            Hazard.status.in_(['Actioned', 'Awaiting Safety Approval'])).all()
+        for h in stuck:
+            acts = Action.query.filter_by(hazard_id=h.id).all()
+            if acts and all(a.status == 'Closed' for a in acts):
+                h.status = 'Closed'
+                HazardReport.query.filter_by(hazard_id=h.id).update(
+                    {'status': 'Closed'}, synchronize_session=False)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
 
 
 def _dms_migrate():
@@ -1324,10 +1341,9 @@ def resolve_report_status(hazard_id=None, hr_status=None):
                 cap_acts    = [a for a in actions if a.status in ('CAP Submitted','Root Cause Submitted')]
 
                 if all(a.status == 'Closed' for a in actions):
-                    # Actions closed but safety approval still needed
-                    status      = 'Awaiting Safety Approval'
+                    status      = 'Closed'
                     responsible = 'Safety Manager'
-                    next_step   = 'Safety Manager must verify effectiveness and approve closure'
+                    next_step   = 'Occurrence fully closed'
 
                 elif cap_acts:
                     status      = 'Mitigation In Progress'
@@ -6378,17 +6394,17 @@ def update_action(aid):
             'status'
         )
         db.session.commit()
-        # When all actions closed → set hazard to Awaiting Safety Approval
-        # (Safety Manager must perform final closure — NOT automatic)
+        # The Safety Manager already approved this action's closure, so when
+        # every linked action is closed the hazard closes with it.
         if a.hazard_id and new_status == 'Closed':
             try:
                 all_acts = Action.query.filter_by(hazard_id=a.hazard_id).all()
                 if all_acts and all(x.status == 'Closed' for x in all_acts):
                     haz = Hazard.query.filter_by(id=a.hazard_id).first()
-                    if haz and haz.status not in ('Closed', 'Actioned', 'Awaiting Safety Approval'):
-                        haz.status = 'Actioned'
+                    if haz and haz.status != 'Closed':
+                        haz.status = 'Closed'
                         db.session.commit()
-                        flash('✓ All actions closed — Hazard is now marked Actioned.', 'success')
+                        flash('✓ Action closed — Hazard is now Closed.', 'success')
             except Exception:
                 pass
         sync_report_status(a.hazard_id)
