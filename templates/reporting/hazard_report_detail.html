@@ -158,8 +158,8 @@
         </div>
         <div style="margin-top:10px;font-size:11.5px">
           Status:
-          <strong style="color:{% if hazard.status=='Open' %}#d97706{% elif hazard.status=='Controlled' %}#15803d{% else %}#6b7280{% endif %}">
-            {{ hazard.status }}
+          <strong style="color:{% if hazard.status=='Open' %}#d97706{% elif hazard.status in ('Actioned','Awaiting Safety Approval') %}#2563eb{% elif hazard.status in ('Controlled','Closed') %}#15803d{% else %}#6b7280{% endif %}">
+            {% if hazard.status=='Awaiting Safety Approval' %}Actioned{% else %}{{ hazard.status }}{% endif %}
           </strong>
         </div>
         <a href="/hazard-log/{{ hazard.id }}" class="btn btn-outline btn-sm" style="margin-top:10px">
