@@ -5103,34 +5103,10 @@ def _send_credentials_email(u, password, reset=False):
         <p style="font-size:12px;color:#6b7280">Keep these details private. If you did not expect this email, contact your Safety Manager.</p>
       </div>
     </div>"""
-    return _send_account_email(u.email, 'Your AviaS SMS login details', html)
-
-
-def _send_account_email(to_addr, subject, html):
-    """Send via the configured SMTP account (e.g. Gmail); fall back to Resend."""
-    host = os.environ.get('SMTP_HOST', '')
-    user = os.environ.get('SMTP_USER', '')
-    if host and user:
-        import smtplib
-        from email.mime.multipart import MIMEMultipart
-        from email.mime.text import MIMEText
-        from email.utils import formataddr
-        try:
-            m = MIMEMultipart('alternative')
-            m['Subject'] = subject
-            m['From'] = formataddr((SMTP_FROM_NAME, user))
-            m['To'] = to_addr
-            m.attach(MIMEText(html, 'html'))
-            srv = smtplib.SMTP(host, int(os.environ.get('SMTP_PORT', '587')), timeout=20)
-            srv.starttls()
-            srv.login(user, os.environ.get('SMTP_PASSWORD', ''))
-            srv.sendmail(user, [to_addr], m.as_string())
-            srv.quit()
-            return True, None
-        except Exception as e:
-            return False, str(e)[:150]
-    sent, err = send_email([to_addr], subject, html)
+    sent, err = send_email([u.email], 'Your AviaS SMS login details', html)
     return bool(sent), err
+
+
 
 
 def _apply_account_type(u, f):
@@ -5248,6 +5224,34 @@ def admin_user_edit(uid):
         flash(f'✓ {u.full_name or u.username} updated.', 'success')
         return redirect(url_for('admin_users'))
     return render_template('portal/admin_users.html', **_user_form_ctx(edit_user=u))
+
+
+@app.route('/admin/users/<int:uid>/delete', methods=['POST'])
+@require_login
+def admin_user_delete(uid):
+    if session.get('admin_role') != 'admin':
+        return redirect(url_for('dashboard'))
+    u = User.query.get_or_404(uid)
+    if u.username == session.get('admin_user'):
+        flash('⚠ You cannot delete your own account.', 'error')
+        return redirect(url_for('admin_users'))
+    if u.role == 'admin' and User.query.filter_by(role='admin').count() <= 1:
+        flash('⚠ You cannot delete the last Full Admin.', 'error')
+        return redirect(url_for('admin_users'))
+    name = u.full_name or u.username
+    try:
+        AccountableExecutive.query.filter_by(user_id=u.id).update(
+            {'user_id': None}, synchronize_session=False)
+        if JustCulturePolicy is not None:
+            JustCulturePolicy.query.filter_by(ae_user_id=u.id).update(
+                {'ae_user_id': None}, synchronize_session=False)
+        db.session.delete(u)
+        db.session.commit()
+        flash(f'✓ {name} deleted.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'⚠ Could not delete {name}: {str(e)[:120]}. Disable the account instead.', 'error')
+    return redirect(url_for('admin_users'))
 
 
 @app.route('/admin/users/<int:uid>/reset-password', methods=['POST'])
