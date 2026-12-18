@@ -489,6 +489,21 @@ def seed():
     app.logger.info('✅ Database ready.')
 
 
+def _user_profile_migrate():
+    """Add first_name / last_name / email columns to users if absent."""
+    try:
+        from sqlalchemy import text as _t, inspect as _insp
+        cols = {c['name'] for c in _insp(db.engine).get_columns('users')}
+        for col, typedef in (('first_name', 'VARCHAR(60)'),
+                             ('last_name', 'VARCHAR(60)'),
+                             ('email', 'VARCHAR(150)')):
+            if col not in cols:
+                with db.engine.begin() as conn:
+                    conn.execute(_t(f'ALTER TABLE users ADD COLUMN {col} {typedef}'))
+    except Exception as e:
+        app.logger.warning(f'user_profile_migrate: {e}')
+
+
 def _hazard_acceptance_migrate():
     """Additive migration — risk acceptance columns on hazards."""
     from sqlalchemy import text as _t, inspect as _insp
@@ -19027,21 +19042,6 @@ def _doclib_migrate():
         db.create_all()
     except Exception as e:
         app.logger.warning(f'doclib migrate: {e}')
-
-
-def _user_profile_migrate():
-    """Add first_name / last_name / email columns to users if absent."""
-    try:
-        from sqlalchemy import text as _t, inspect as _insp
-        cols = {c['name'] for c in _insp(db.engine).get_columns('users')}
-        for col, typedef in (('first_name', 'VARCHAR(60)'),
-                             ('last_name', 'VARCHAR(60)'),
-                             ('email', 'VARCHAR(150)')):
-            if col not in cols:
-                with db.engine.begin() as conn:
-                    conn.execute(_t(f'ALTER TABLE users ADD COLUMN {col} {typedef}'))
-    except Exception as e:
-        app.logger.warning(f'user_profile_migrate: {e}')
 
 
 def _user_permissions_migrate():
