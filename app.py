@@ -5103,7 +5103,33 @@ def _send_credentials_email(u, password, reset=False):
         <p style="font-size:12px;color:#6b7280">Keep these details private. If you did not expect this email, contact your Safety Manager.</p>
       </div>
     </div>"""
-    sent, err = send_email([u.email], 'Your AviaS SMS login details', html)
+    return _send_account_email(u.email, 'Your AviaS SMS login details', html)
+
+
+def _send_account_email(to_addr, subject, html):
+    """Send via the configured SMTP account (e.g. Gmail); fall back to Resend."""
+    host = os.environ.get('SMTP_HOST', '')
+    user = os.environ.get('SMTP_USER', '')
+    if host and user:
+        import smtplib
+        from email.mime.multipart import MIMEMultipart
+        from email.mime.text import MIMEText
+        from email.utils import formataddr
+        try:
+            m = MIMEMultipart('alternative')
+            m['Subject'] = subject
+            m['From'] = formataddr((SMTP_FROM_NAME, user))
+            m['To'] = to_addr
+            m.attach(MIMEText(html, 'html'))
+            srv = smtplib.SMTP(host, int(os.environ.get('SMTP_PORT', '587')), timeout=20)
+            srv.starttls()
+            srv.login(user, os.environ.get('SMTP_PASSWORD', ''))
+            srv.sendmail(user, [to_addr], m.as_string())
+            srv.quit()
+            return True, None
+        except Exception as e:
+            return False, str(e)[:150]
+    sent, err = send_email([to_addr], subject, html)
     return bool(sent), err
 
 
