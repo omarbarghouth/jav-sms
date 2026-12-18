@@ -5028,24 +5028,36 @@ def conf_report_review(rid):
     return redirect(url_for('admin_reports_inbox'))
 
 
+def _report_delete_denied():
+    """True (after flashing) when the user may not delete safety reports."""
+    if session.get('admin_role') in ('admin', 'safety_manager'):
+        return False
+    flash('Only the Safety Manager can delete reports.', 'error')
+    return True
+
+
 @app.route('/admin/reports/voluntary/<int:rid>/delete', methods=['POST'])
 @require_login
 def vol_report_delete(rid):
+    if _report_delete_denied():
+        return redirect('/admin/safety-reports')
     r = VoluntaryReport.query.get_or_404(rid)
     db.session.delete(r)
     db.session.commit()
     flash('Voluntary report deleted.', 'success')
-    return redirect(url_for('admin_reports_inbox'))
+    return redirect('/admin/safety-reports?tab=voluntary')
 
 
 @app.route('/admin/reports/confidential/<int:rid>/delete', methods=['POST'])
 @require_login
 def conf_report_delete(rid):
+    if _report_delete_denied():
+        return redirect('/admin/safety-reports')
     r = ConfidentialReport.query.get_or_404(rid)
     db.session.delete(r)
     db.session.commit()
     flash('Confidential report deleted.', 'success')
-    return redirect(url_for('admin_reports_inbox'))
+    return redirect('/admin/safety-reports?tab=confidential')
 
 
 @app.route('/admin/reports/hazard/<rid>/delete', methods=['POST'])
@@ -10467,6 +10479,8 @@ def update_compliance_status(oid):
 @require_login
 def delete_hazard_report(rid):
     """Safe delete: nullify FKs first, then cascade in correct dependency order."""
+    if _report_delete_denied():
+        return redirect('/admin/safety-reports')
     rep = HazardReport.query.get_or_404(rid)
     hid = rep.hazard_id
     try:
@@ -10554,6 +10568,8 @@ def delete_hazard(hid):
 @app.route('/delete/asr/<aid>', methods=['POST'])
 @require_login
 def delete_asr(aid):
+    if _report_delete_denied():
+        return redirect('/admin/safety-reports')
     rec = ASRReport.query.get_or_404(aid)
     try:
         if rec.hazard_id:
