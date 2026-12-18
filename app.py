@@ -365,6 +365,9 @@ def inject_globals():
         """Return True if current user has the given permission (None = unrestricted)."""
         if _user_perms is None:
             return True
+        # Accounts created before 'library'/'promotion' existed inherit from the old keys
+        if key not in _user_perms and key in _PERM_FALLBACK:
+            key = _PERM_FALLBACK[key]
         return bool(_user_perms.get(key, False))
 
     now = datetime.utcnow()
@@ -4904,17 +4907,124 @@ def admin_employee_delete(eid):
     return redirect(url_for('admin_employees'))
 
 
+USER_PERM_GROUPS = [
+    ('Safety Reporting', [
+        ('hazard_reports', 'Hazard Reports'), ('asr', 'ASR Reports'),
+        ('voluntary', 'Voluntary Reports')]),
+    ('Risk Management', [
+        ('hazard_log', 'Hazard Log'), ('risk_view', 'View Risk Assessments'),
+        ('risk_create', 'Create Risk Assessments')]),
+    ('Actions', [
+        ('my_actions', 'My Actions'), ('dept_actions', 'Department Actions')]),
+    ('Audit & Investigation', [
+        ('audit_findings', 'Audit Findings'), ('investigations', 'Investigations')]),
+    ('Management of Change', [
+        ('moc_view', 'View MOC'), ('moc_create', 'Create MOC')]),
+    ('Documents & Promotion', [
+        ('library', 'Document Library'), ('documents', 'Controlled Documents'),
+        ('promotion', 'Safety Promotion'), ('training', 'My Training')]),
+]
+USER_PERM_KEYS = [k for _, items in USER_PERM_GROUPS for k, _ in items]
+_PERM_FALLBACK = {'library': 'documents', 'promotion': 'training'}
+
+# Employee job profiles → (label, role stored, default permissions)
+USER_JOB_PROFILES = [
+    ('flight_crew',   'Pilot / Flight Crew',
+     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library']),
+    ('employee',      'General Employee',
+     ['hazard_reports', 'voluntary', 'promotion', 'library']),
+    ('dept_manager',  'Department Manager', USER_PERM_KEYS),
+    ('safety_officer', 'Safety Officer', USER_PERM_KEYS),
+    ('auditor',       'Auditor',
+     ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
+      'audit_findings', 'investigations', 'library', 'documents', 'promotion']),
+    ('accountable_executive', 'Accountable Executive', USER_PERM_KEYS),
+    ('read_only',     'Read Only',
+     ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
+      'my_actions', 'dept_actions', 'library', 'documents', 'promotion']),
+]
+USER_ACCOUNT_TYPES = [
+    ('full_admin', 'Full Admin', 'Everything, including user management'),
+    ('admin', 'Admin (Safety Manager)', 'Full safety system, no user management'),
+    ('employee', 'Employee', 'Portal access limited by permissions'),
+]
+
+
+def _generate_password(length=12):
+    import secrets, string
+    pools = [string.ascii_uppercase, string.ascii_lowercase, string.digits, '@#$%&*!?']
+    pw = [secrets.choice(p) for p in pools]
+    allchars = ''.join(pools)
+    pw += [secrets.choice(allchars) for _ in range(length - len(pw))]
+    secrets.SystemRandom().shuffle(pw)
+    return ''.join(pw)
+
+
+def _send_credentials_email(u, password, reset=False):
+    """Email login details. Returns (sent: bool, error: str|None)."""
+    if not u.email:
+        return False, 'No email address on file'
+    login_url = request.host_url.rstrip('/') + '/admin/login'
+    name = u.first_name or u.full_name or u.username
+    heading = 'Your password has been reset' if reset else 'Your AviaS SMS account is ready'
+    html = f"""
+    <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1f2937">
+      <div style="background:#0f1c3f;padding:18px 24px;border-bottom:3px solid #c9a84c">
+        <span style="color:#fff;font-size:18px;font-weight:bold">AviaS</span>
+        <span style="color:rgba(255,255,255,.6);font-size:12px"> Safety Management System</span>
+      </div>
+      <div style="padding:24px;border:1px solid #e5e7eb;border-top:0">
+        <p style="font-size:15px">Hello {name},</p>
+        <p style="font-size:14px">{heading}. Use the details below to sign in.</p>
+        <table style="font-size:14px;background:#f8f9fc;border-radius:6px;padding:12px 16px;width:100%">
+          <tr><td style="color:#6b7280;padding:4px 0">Username</td><td><strong>{u.username}</strong></td></tr>
+          <tr><td style="color:#6b7280;padding:4px 0">Password</td><td><strong style="font-family:monospace">{password}</strong></td></tr>
+        </table>
+        <p style="margin:20px 0"><a href="{login_url}" style="background:#0f1c3f;color:#fff;padding:10px 20px;border-radius:5px;text-decoration:none;font-size:14px">Sign in</a></p>
+        <p style="font-size:12px;color:#6b7280">Keep these details private. If you did not expect this email, contact your Safety Manager.</p>
+      </div>
+    </div>"""
+    sent, err = send_email([u.email], 'Your AviaS SMS login details', html)
+    return bool(sent), err
+
+
+def _apply_account_type(u, f):
+    """Set role + permissions from the account-type / job-profile fields."""
+    acct = f.get('account_type', 'employee')
+    if acct == 'full_admin':
+        u.role, u.permissions = 'admin', None
+    elif acct == 'admin':
+        u.role, u.permissions = 'safety_manager', None
+    else:
+        valid = {k for k, _, _ in USER_JOB_PROFILES}
+        u.role = f.get('job_profile') if f.get('job_profile') in valid else 'employee'
+        u.permissions = json.dumps({k: (f.get(f'perm_{k}') == '1') for k in USER_PERM_KEYS})
+
+
+def _user_form_ctx(**extra):
+    return dict(users=User.query.order_by(User.created_at).all(),
+                all_departments=Department.query.order_by(Department.name).all(),
+                perm_groups=USER_PERM_GROUPS, perm_keys=USER_PERM_KEYS,
+                job_profiles=USER_JOB_PROFILES, account_types=USER_ACCOUNT_TYPES,
+                **extra)
+
+
 @app.route('/admin/users')
 @require_login
 def admin_users():
-    """User management — admin only."""
+    """User management — full admin only."""
     if session.get('admin_role') != 'admin':
         flash('⚠ Admin access required.', 'error')
         return redirect(url_for('dashboard'))
-    users = User.query.order_by(User.created_at).all()
-    all_departments = Department.query.order_by(Department.name).all()
-    return render_template('portal/admin_users.html', users=users,
-                           all_departments=all_departments)
+    return render_template('portal/admin_users.html', **_user_form_ctx())
+
+
+@app.route('/admin/users/generate-password')
+@require_login
+def admin_user_generate_password():
+    if session.get('admin_role') != 'admin':
+        return jsonify(error='forbidden'), 403
+    return jsonify(password=_generate_password())
 
 
 @app.route('/admin/users/new', methods=['POST'])
@@ -4923,22 +5033,39 @@ def admin_user_new():
     if session.get('admin_role') != 'admin':
         return redirect(url_for('dashboard'))
     f = request.form
-    if User.query.filter_by(username=f['username']).first():
+    first = f.get('first_name', '').strip()
+    last = f.get('last_name', '').strip()
+    email = f.get('email', '').strip().lower()
+    username = f.get('username', '').strip()
+    password = f.get('password', '').strip()
+    if not (first and last and email and username):
+        flash('⚠ First name, last name, email and username are required.', 'error')
+        return redirect(url_for('admin_users'))
+    if '@' not in email:
+        flash('⚠ Enter a valid email address.', 'error')
+        return redirect(url_for('admin_users'))
+    if User.query.filter_by(username=username).first():
         flash('⚠ Username already exists.', 'error')
         return redirect(url_for('admin_users'))
-    perm_keys = ['hazard_reports','asr','voluntary','hazard_log',
-                 'risk_view','risk_create','my_actions','dept_actions',
-                 'audit_findings','investigations','moc_view','moc_create',
-                 'documents','training']
-    perms = {k: (f.get(f'perm_{k}') == '1') for k in perm_keys}
-    u = User(username=f['username'], password_hash=hash_pw(f['password']),
-             full_name=f.get('full_name',''), role=f.get('role','safety_officer'),
-             sag_role=f.get('sag_role',''),
+    if len(password) < 8:
+        password = _generate_password()
+    u = User(username=username, password_hash=hash_pw(password),
+             first_name=first, last_name=last, full_name=f'{first} {last}',
+             email=email,
              department_id=int(f['department_id']) if f.get('department_id') else None,
-             is_active=True,
-             permissions=json.dumps(perms))
-    db.session.add(u); db.session.commit()
-    flash(f'✓ User {u.username} created.', 'success')
+             is_active=True)
+    _apply_account_type(u, f)
+    db.session.add(u)
+    db.session.commit()
+    if f.get('send_email') == '1':
+        sent, err = _send_credentials_email(u, password)
+        if sent:
+            flash(f'✓ {u.full_name} created. Login details emailed to {u.email}.', 'success')
+        else:
+            flash(f'✓ {u.full_name} created, but the email was not sent ({err}). '
+                  f'Give them these details: username {u.username} / password {password}', 'warning')
+    else:
+        flash(f'✓ {u.full_name} created. Username {u.username} / password {password}', 'success')
     return redirect(url_for('admin_users'))
 
 
@@ -4957,28 +5084,40 @@ def admin_user_edit(uid):
                 flash('⚠ Username already taken.', 'error')
                 return redirect(url_for('admin_users'))
             u.username = new_username
-        if f.get('full_name') is not None:
-            u.full_name = f['full_name'].strip()
-        new_pw = f.get('password', '').strip()
-        if new_pw:
-            u.password_hash = hash_pw(new_pw)
-        u.role = f.get('role', u.role)
-        u.sag_role = f.get('sag_role', u.sag_role)
+        first = f.get('first_name', '').strip()
+        last = f.get('last_name', '').strip()
+        if first or last:
+            u.first_name, u.last_name = first, last
+            u.full_name = f'{first} {last}'.strip()
+        u.email = f.get('email', '').strip().lower() or None
         u.department_id = int(f['department_id']) if f.get('department_id') else None
         u.is_active = f.get('is_active') == '1'
-        perm_keys = ['hazard_reports','asr','voluntary','hazard_log',
-                     'risk_view','risk_create','my_actions','dept_actions',
-                     'audit_findings','investigations','moc_view','moc_create',
-                     'documents','training']
-        perms = {k: (f.get(f'perm_{k}') == '1') for k in perm_keys}
-        u.permissions = json.dumps(perms)
+        if u.username == session.get('admin_user') and f.get('account_type') != 'full_admin':
+            flash('⚠ You cannot remove your own Full Admin access.', 'error')
+            return redirect(url_for('admin_users'))
+        _apply_account_type(u, f)
         db.session.commit()
-        flash(f'✓ User {u.username} updated.', 'success')
+        flash(f'✓ {u.full_name or u.username} updated.', 'success')
         return redirect(url_for('admin_users'))
-    users = User.query.order_by(User.created_at).all()
-    all_departments = Department.query.order_by(Department.name).all()
-    return render_template('portal/admin_users.html', users=users, edit_user=u,
-                           all_departments=all_departments)
+    return render_template('portal/admin_users.html', **_user_form_ctx(edit_user=u))
+
+
+@app.route('/admin/users/<int:uid>/reset-password', methods=['POST'])
+@require_login
+def admin_user_reset_password(uid):
+    if session.get('admin_role') != 'admin':
+        return redirect(url_for('dashboard'))
+    u = User.query.get_or_404(uid)
+    password = _generate_password()
+    u.password_hash = hash_pw(password)
+    db.session.commit()
+    sent, err = _send_credentials_email(u, password, reset=True)
+    if sent:
+        flash(f'✓ New password emailed to {u.email}.', 'success')
+    else:
+        flash(f'Password reset for {u.username}, but the email was not sent ({err}). '
+              f'New password: {password}', 'warning')
+    return redirect(url_for('admin_users'))
 
 
 @app.route('/admin/users/<int:uid>/toggle', methods=['POST'])
@@ -17567,6 +17706,7 @@ with app.app_context():
 def seed():
     db.create_all()
     _hazard_acceptance_migrate()   # must precede any Hazard query
+    _user_profile_migrate()        # must precede any User query
     # Add permissions column before any User.query (migration function defined later in file)
     try:
         from sqlalchemy import inspect as _insp2, text as _t2
@@ -18887,6 +19027,21 @@ def _doclib_migrate():
         db.create_all()
     except Exception as e:
         app.logger.warning(f'doclib migrate: {e}')
+
+
+def _user_profile_migrate():
+    """Add first_name / last_name / email columns to users if absent."""
+    try:
+        from sqlalchemy import text as _t, inspect as _insp
+        cols = {c['name'] for c in _insp(db.engine).get_columns('users')}
+        for col, typedef in (('first_name', 'VARCHAR(60)'),
+                             ('last_name', 'VARCHAR(60)'),
+                             ('email', 'VARCHAR(150)')):
+            if col not in cols:
+                with db.engine.begin() as conn:
+                    conn.execute(_t(f'ALTER TABLE users ADD COLUMN {col} {typedef}'))
+    except Exception as e:
+        app.logger.warning(f'user_profile_migrate: {e}')
 
 
 def _user_permissions_migrate():

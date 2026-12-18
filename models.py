@@ -17,6 +17,9 @@ class User(db.Model):
     username      = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(200), nullable=False)
     full_name     = db.Column(db.String(100))
+    first_name    = db.Column(db.String(60))
+    last_name     = db.Column(db.String(60))
+    email         = db.Column(db.String(150))
     role          = db.Column(db.String(30), default='safety_officer')
     # Roles: admin / safety_manager / safety_officer / auditor /
     #        accountable_executive / dept_manager / read_only
