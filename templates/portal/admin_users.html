@@ -8,7 +8,7 @@
   .um-head small{display:block;font-size:11px;color:rgba(255,255,255,.55);margin-top:2px;font-weight:400}
   .um-sec{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--navy);border-bottom:1px solid var(--border);padding-bottom:5px;margin:18px 0 10px}
   .um-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-  .um-types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .um-types{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .um-type{border:1.5px solid var(--border);border-radius:8px;padding:11px 12px;cursor:pointer;display:block}
   .um-type input{display:none}
   .um-type b{display:block;font-size:12.5px;color:var(--navy)}
@@ -31,7 +31,7 @@
 {% macro user_form(u, action, pfx) %}
 {% set pj = (u.permissions | fromjson) if (u and u.permissions) else {} %}
 {% set cur_type = 'employee' %}
-{% if u and u.role == 'admin' %}{% set cur_type = 'full_admin' %}{% elif u and u.role == 'safety_manager' %}{% set cur_type = 'admin' %}{% endif %}
+{% if u and u.role == 'admin' %}{% set cur_type = 'full_admin' %}{% elif u and u.role == 'safety_manager' %}{% set cur_type = 'admin' %}{% elif u and u.role == 'dept_manager' %}{% set cur_type = 'dept_manager' %}{% endif %}
 {% set fn = (u.first_name if u and u.first_name else ((u.full_name or '').split(' ')[0] if u else '')) %}
 {% set ln = (u.last_name if u and u.last_name else (((u.full_name or '').split(' ')[1:] | join(' ')) if u else '')) %}
 <form method="POST" action="{{ action }}" id="{{ pfx }}Form" data-pfx="{{ pfx }}">
@@ -67,11 +67,11 @@
     {% endfor %}
   </div>
 
-  <div class="{{ pfx }}-emp" style="{% if cur_type != 'employee' %}display:none{% endif %}">
-    <div class="um-sec">Job profile &amp; permissions</div>
-    <div class="fg"><label>Job profile <span style="font-weight:400;color:var(--muted);font-size:10px">(pre-selects permissions — you can adjust them)</span></label>
+  <div class="{{ pfx }}-emp" style="{% if cur_type not in ('employee','dept_manager') %}display:none{% endif %}">
+    <div class="um-sec">Permissions</div>
+    <div class="fg {{ pfx }}-prof" style="{% if cur_type != 'employee' %}display:none{% endif %}"><label>Job profile <span style="font-weight:400;color:var(--muted);font-size:10px">(pre-selects permissions — you can adjust them)</span></label>
       <select name="job_profile" id="{{ pfx }}Profile">
-        {% for key,label,perms in job_profiles %}
+        {% for key,label,perms in job_profiles if key != 'dept_manager' %}
         <option value="{{ key }}" data-perms="{{ perms | join(',') }}" {% if u and u.role == key %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
@@ -89,7 +89,7 @@
     </div>
     <div style="font-size:11px;color:var(--muted);margin-top:2px">Unchecked sections are hidden from the user's portal menu. Everyone can still submit public hazard reports and ASRs.</div>
   </div>
-  <div class="{{ pfx }}-adm" style="{% if cur_type == 'employee' %}display:none{% endif %};margin-top:10px;background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:6px;padding:10px 12px;font-size:11.5px;color:var(--blue)">
+  <div class="{{ pfx }}-adm" style="{% if cur_type in ('employee','dept_manager') %}display:none{% endif %};margin-top:10px;background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:6px;padding:10px 12px;font-size:11.5px;color:var(--blue)">
     Admin accounts open the full safety dashboard. Module permissions do not apply.
   </div>
 
@@ -153,7 +153,7 @@
     <input type="search" id="umSearch" placeholder="Search name, email, username…" style="min-width:240px" oninput="umFilter()"/>
     <select id="umType" onchange="umFilter()">
       <option value="">All account types</option>
-      <option value="full_admin">Full Admin</option><option value="admin">Admin</option><option value="employee">Employee</option>
+      <option value="full_admin">Full Admin</option><option value="admin">Admin</option><option value="dept_manager">Department Manager</option><option value="employee">Employees</option>
     </select>
     <select id="umStatus" onchange="umFilter()">
       <option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option>
@@ -170,7 +170,7 @@
     </thead>
     <tbody>
     {% for u in users %}
-      {% set atype = 'full_admin' if u.role=='admin' else ('admin' if u.role=='safety_manager' else 'employee') %}
+      {% set atype = 'full_admin' if u.role=='admin' else ('admin' if u.role=='safety_manager' else ('dept_manager' if u.role=='dept_manager' else 'employee')) %}
       {% set nm = u.full_name or u.username %}
       <tr data-type="{{ atype }}" data-status="{{ 'active' if u.is_active else 'disabled' }}"
           data-text="{{ (nm ~ ' ' ~ (u.email or '') ~ ' ' ~ u.username) | lower }}"
@@ -186,6 +186,7 @@
         <td style="padding:10px 12px">
           {% if atype=='full_admin' %}<span class="um-badge" style="background:var(--red-bg);color:var(--red);border-color:var(--red-border)">Full Admin</span>
           {% elif atype=='admin' %}<span class="um-badge" style="background:rgba(15,28,63,.08);color:var(--navy);border-color:rgba(15,28,63,.25)">Admin</span>
+          {% elif atype=='dept_manager' %}<span class="um-badge" style="background:#fffbeb;color:var(--amber);border-color:var(--amber)">Department Manager</span>
           {% else %}<span class="um-badge" style="background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border)">{{ u.role.replace('_',' ') if u.role else 'employee' }}</span>{% endif %}
         </td>
         <td style="padding:10px 12px;font-size:11.5px">{{ u.department.name if u.department else '—' }}</td>
@@ -237,6 +238,7 @@ function copyPw(p){
 }
 document.querySelectorAll('form[data-pfx]').forEach(function(form){
   var p=form.dataset.pfx, emp=document.querySelector('.'+p+'-emp'), adm=document.querySelector('.'+p+'-adm');
+  var profBox=document.querySelector('.'+p+'-prof');
   var prof=document.getElementById(p+'Profile'), cbs=document.querySelectorAll('.'+p+'-cb');
   function applyProfile(){
     if(!prof)return;
@@ -246,7 +248,13 @@ document.querySelectorAll('form[data-pfx]').forEach(function(form){
   function syncType(){
     var v=form.querySelector('input[name=account_type]:checked').value;
     form.querySelectorAll('.um-type').forEach(function(l){l.classList.toggle('on',l.querySelector('input').checked);});
-    emp.style.display=(v==='employee')?'':'none'; adm.style.display=(v==='employee')?'none':'';
+    var staff=(v==='employee'||v==='dept_manager');
+    emp.style.display=staff?'':'none'; adm.style.display=staff?'none':'';
+    profBox.style.display=(v==='employee')?'':'none';
+    if(p==='nw'){
+      if(v==='dept_manager'){cbs.forEach(function(cb){cb.checked=true;});}
+      else if(v==='employee'){applyProfile();}
+    }
   }
   form.querySelectorAll('input[name=account_type]').forEach(function(r){r.addEventListener('change',syncType);});
   if(prof){prof.addEventListener('change',applyProfile);}
