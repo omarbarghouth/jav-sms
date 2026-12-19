@@ -837,6 +837,19 @@ class AuditPlan(db.Model):
     schedules          = db.relationship('AuditSchedule', backref='plan', lazy=True,
                                          cascade='all, delete-orphan')
 
+class AuditCriterion(db.Model):
+    """A requirement or document a department is audited against (company-editable library)."""
+    __tablename__ = 'audit_criteria'
+    id            = db.Column(db.Integer, primary_key=True)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=True)  # NULL = all departments
+    title         = db.Column(db.String(150), nullable=False)
+    reference     = db.Column(db.String(150))     # manual section / regulation clause
+    is_active     = db.Column(db.Boolean, default=True)
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    department    = db.relationship('Department', foreign_keys=[department_id],
+                                    backref=db.backref('audit_criterion_set', lazy=True))
+
+
 class AuditSchedule(db.Model):
     """Individual scheduled audit - converted from audit plan."""
     __tablename__ = 'audit_schedules'

@@ -2,7 +2,7 @@
 import re
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from sqlalchemy import text as _sa_text
-from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
+from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditCriterion, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
 try:
     from models import SPIEventLink
 except ImportError:
@@ -12319,12 +12319,107 @@ def audit_schedule_calendar():
                            dept_f=dept_f)
 
 
-AUDIT_CRITERIA_OPTIONS = [
-    'Operations Manual (OM)', 'SMS Manual', 'Company procedures / SOPs',
-    'ICAO Annex 19 (Safety Management)', 'ICAO Doc 9859 (SMM)',
-    'ICAO Annex 6 (Operation of Aircraft)', 'National aviation regulations (CAA)',
-    'Training / Maintenance programme', 'Previous audit findings (follow-up)',
+# Starter criteria, matched to departments by keywords in the department name.
+# They are suggestions: the company edits them under Audit Plans > Audit criteria.
+_CRITERIA_GENERAL = [
+    ('SMS Manual', 'Company SMS Manual'),
+    ('Company safety policy and objectives', 'Annex 19 / Doc 9859'),
+    ('Closure of previous audit findings', 'Follow-up of open findings'),
 ]
+_CRITERIA_BY_KEYWORD = [
+    (('flight op', 'flt', 'operations control', 'occ'), [
+        ('Operations Manual (OM) Part A - General / Basic', 'OM-A'),
+        ('Operations Manual (OM) Part B - Aircraft operating', 'OM-B'),
+        ('Operations Manual (OM) Part C - Routes and aerodromes', 'OM-C'),
+        ('Flight crew licensing, ratings and recency', 'ICAO Annex 1'),
+        ('Flight time and duty limitations / fatigue management', 'OM-A / State regulations'),
+        ('Flight planning, fuel policy and dispatch / flight watch', 'ICAO Annex 6'),
+        ('Safety reporting and flight data monitoring', 'ICAO Annex 19'),
+    ]),
+    (('cabin',), [
+        ('Cabin Crew / Cabin Safety Manual', 'OM / Cabin manual'),
+        ('Cabin crew training and recurrent safety equipment and procedures (SEP)', 'Training programme'),
+        ('Emergency equipment checks and passenger briefing', 'OM / Cabin manual'),
+        ('Dangerous goods awareness and in-flight security procedures', 'ICAO Annex 18 / 17'),
+        ('Cabin crew duty time and rest', 'State regulations'),
+    ]),
+    (('mainten', 'engineer', 'mnt'), [
+        ('Maintenance Control / Organisation Manual', 'Company manual'),
+        ('Approved maintenance programme and task cards', 'Maintenance programme'),
+        ('Airworthiness: defect reporting, deferrals (MEL/CDL) and release to service', 'ICAO Annex 8 / Annex 6'),
+        ('Technical records, parts traceability and tool calibration', 'Company manual'),
+        ('Certifying staff authorisations and competence', 'Company manual'),
+        ('Maintenance human factors and error reporting', 'ICAO Annex 19'),
+    ]),
+    (('ground', 'gnd', 'ramp'), [
+        ('Ground Handling / Ramp Safety Manual', 'Company manual'),
+        ('Aircraft loading, load control and weight and balance', 'Ground handling manual'),
+        ('Apron safety, FOD control and vehicle movement', 'ICAO Annex 14 / local rules'),
+        ('Dangerous goods acceptance and handling', 'ICAO Annex 18 / Doc 9284'),
+        ('Refuelling safety and ground equipment serviceability', 'Ground handling manual'),
+        ('Ground staff training and authorisations', 'Training records'),
+    ]),
+    (('secur', 'sec'), [
+        ('Aviation Security Programme', 'ICAO Annex 17'),
+        ('Access control, screening and airside permits', 'Security programme'),
+        ('Security incident reporting and response', 'Security programme'),
+    ]),
+    (('train',), [
+        ('Training Manual and approved training programmes', 'Training manual'),
+        ('Instructor qualifications and training records', 'Training records'),
+        ('Competency assessment and recurrent training schedule', 'Training manual'),
+        ('Safety training and SMS awareness delivery', 'ICAO Annex 19'),
+    ]),
+    (('quality', 'qa'), [
+        ('Quality Manual and compliance monitoring programme', 'Quality manual'),
+        ('Audit programme, independence of auditors and corrective action control', 'Quality manual'),
+        ('Document control and records management', 'Quality manual'),
+    ]),
+    (('safety', 'sms'), [
+        ('SMS Manual - safety policy, objectives and accountabilities', 'ICAO Annex 19 / Doc 9859'),
+        ('Hazard identification and risk management process', 'Doc 9859'),
+        ('Safety performance monitoring (SPIs / SPTs) and safety assurance', 'Doc 9859'),
+        ('Safety promotion, training and communication', 'Doc 9859'),
+        ('Emergency Response Plan', 'ICAO Annex 19'),
+        ('Management of change', 'Doc 9859'),
+    ]),
+    (('manage', 'mgt', 'executive'), [
+        ('Accountable Executive safety responsibilities', 'ICAO Annex 19'),
+        ('Management review of safety performance', 'SMS Manual'),
+        ('Resources, organisation and key post-holders', 'Company manual'),
+    ]),
+]
+
+
+def _seed_audit_criteria():
+    """Fill the criteria library once, so a new company starts with useful lists."""
+    try:
+        if AuditCriterion.query.first():
+            return
+        for title, ref in _CRITERIA_GENERAL:
+            db.session.add(AuditCriterion(department_id=None, title=title, reference=ref))
+        for d in Department.query.all():
+            name = (d.name or '').lower()
+            code = (d.code or '').lower()
+            for keys, items in _CRITERIA_BY_KEYWORD:
+                if any(k in name or k == code for k in keys):
+                    for title, ref in items:
+                        db.session.add(AuditCriterion(department_id=d.id, title=title, reference=ref))
+                    break
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def _criteria_map():
+    """{'all': [...], '<dept_id>': [...]} for the plan form."""
+    m = {'all': []}
+    for c in AuditCriterion.query.filter_by(is_active=True).order_by(AuditCriterion.title).all():
+        key = 'all' if c.department_id is None else str(c.department_id)
+        m.setdefault(key, []).append({'title': c.title, 'ref': c.reference or ''})
+    return m
+
+
 AUDIT_PLAN_STATUSES = ['Planned', 'Approved', 'In Progress', 'Completed', 'Rescheduled', 'Cancelled']
 
 
@@ -12352,6 +12447,9 @@ def _audit_plan_apply(p, f):
     other = f.get('criteria_other', '').strip()
     if other:
         crit.append(other)
+        if f.get('save_criterion') == '1' and not AuditCriterion.query.filter_by(
+                department_id=p.department_id, title=other).first():
+            db.session.add(AuditCriterion(department_id=p.department_id, title=other))
     p.audit_criteria = ', '.join(crit)
     # a planned date inside the chosen month overrides the month/week guess
     if p.planned_start:
@@ -12474,7 +12572,7 @@ def audit_plans():
 
 def _plan_form_ctx(edit=None):
     return dict(years=list(range(datetime.now().year - 1, datetime.now().year + 4)),
-                criteria_options=AUDIT_CRITERIA_OPTIONS, statuses=AUDIT_PLAN_STATUSES,
+                criteria_map=_criteria_map(), statuses=AUDIT_PLAN_STATUSES,
                 last_info=_audit_last_info(), edit=edit)
 
 
@@ -12518,6 +12616,47 @@ def edit_audit_plan(pid):
             flash('⚠ ' + w, 'warning')
         return redirect(url_for('audit_plans') + f'?year={p.year}')
     return render_template('audit/audit_plan_form.html', **_plan_form_ctx(p))
+
+
+@app.route('/audit-criteria', methods=['GET', 'POST'])
+@require_login
+def audit_criteria_lib():
+    """Company-specific audit criteria library, per department."""
+    can_edit = session.get('admin_role') in _PRIVILEGED_ROLES
+    if request.method == 'POST':
+        if not can_edit:
+            flash('Only the Safety Manager or an administrator can change audit criteria.', 'error')
+            return redirect(url_for('audit_criteria_lib'))
+        f = request.form
+        act = f.get('action')
+        if act == 'add' and f.get('title', '').strip():
+            dep = f.get('department_id')
+            db.session.add(AuditCriterion(
+                department_id=int(dep) if dep else None,
+                title=f['title'].strip()[:150], reference=f.get('reference', '').strip()[:150]))
+            flash('✓ Criterion added.', 'success')
+        elif act in ('delete', 'toggle', 'edit'):
+            c = AuditCriterion.query.get_or_404(int(f['id']))
+            if act == 'delete':
+                db.session.delete(c)
+                flash('✓ Criterion removed. Existing plans keep their saved text.', 'success')
+            elif act == 'toggle':
+                c.is_active = not c.is_active
+            else:
+                if f.get('title', '').strip():
+                    c.title = f['title'].strip()[:150]
+                c.reference = f.get('reference', '').strip()[:150]
+                flash('✓ Criterion updated.', 'success')
+        db.session.commit()
+        return redirect(url_for('audit_criteria_lib') + (f"#d{f.get('department_id') or 'all'}"))
+    depts = Department.query.order_by(Department.name).all()
+    rows = AuditCriterion.query.order_by(AuditCriterion.title).all()
+    groups = [{'key': 'all', 'name': 'All departments (general)', 'dept_id': '',
+               'items': [c for c in rows if c.department_id is None]}]
+    for d in depts:
+        groups.append({'key': str(d.id), 'name': d.name, 'dept_id': d.id,
+                       'items': [c for c in rows if c.department_id == d.id]})
+    return render_template('audit/audit_criteria.html', groups=groups, can_edit=can_edit)
 
 
 @app.route('/audit-plans/<pid>/approve', methods=['POST'])
@@ -18046,6 +18185,7 @@ def seed():
     except Exception:
         db.session.rollback()
     seed_admin()
+    _seed_audit_criteria()
     _close_fully_actioned_hazards()
 
 with app.app_context():
