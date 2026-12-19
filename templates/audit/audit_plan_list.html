@@ -2,7 +2,7 @@
 {% block title %}Annual Audit Plan{% endblock %}
 {% block content %}
 <div class="page-title">Annual Audit Plan</div>
-<div class="page-sub">ICAO Annex 19 §5 · IOSA ISM 1.1 · Planned audits by month and department</div>
+<div class="page-sub">Safety assurance programme · risk-based priority · approval · coverage by department (ICAO Annex 19, ISO 19011 principles)</div>
 
 <!-- ═══ ALERT BANNERS ════════════════════════════════════════════════════════ -->
 {% if alerts_this_month %}
@@ -95,7 +95,12 @@
         <option value="{{ mn }}" {% if month_f==mn %}selected{% endif %}>{{ mlbl }}</option>
         {% endfor %}
       </select>
-      {% if dept_f or month_f %}
+      <select name="priority" onchange="this.form.submit()"
+              style="font-size:12px;padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;background:#fff">
+        <option value="">All priorities</option>
+        {% for pr in ['High','Medium','Low'] %}<option {% if prio_f==pr %}selected{% endif %}>{{ pr }}</option>{% endfor %}
+      </select>
+      {% if dept_f or month_f or prio_f %}
       <a href="/audit-plans?year={{ year_f }}" class="btn btn-outline btn-sm">Clear</a>
       {% endif %}
     </form>
@@ -104,24 +109,21 @@
 </div>
 
 <!-- ═══ STAT STRIP ════════════════════════════════════════════════════════════ -->
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px">
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ total_p }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Total — {{ year_f }}</div>
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:20px">
+  {% for val,lbl,col in [(total_p,'Total — '~year_f,'navy'),(completed_p,'Completed','green'),(active_p,'Open','amber'),(pending_approval,'Awaiting approval','blue'),(overdue_ids|length,'Overdue','red')] %}
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--{{ col }});border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--{{ col }})">{{ val }}</div>
+    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ lbl }}</div>
   </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ completed_p }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Completed</div>
-  </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--amber)">{{ active_p }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Active / Planned</div>
-  </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ overdue_plans|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Overdue</div>
-  </div>
+  {% endfor %}
 </div>
+{% if total_p %}
+<div style="font-size:12px;color:var(--muted);margin:-8px 0 16px">
+  Completion {{ ((completed_p / total_p) * 100)|round|int }}% ·
+  <strong style="color:#b91c1c">{{ high_p }}</strong> high-priority audit{{ 's' if high_p != 1 }} still open
+  {% if gaps %}· <strong style="color:#b45309">{{ gaps|length }} department{{ 's' if gaps|length != 1 }} with no audit planned in {{ year_f }}</strong>{% endif %}
+</div>
+{% endif %}
 
 <!-- ═══ MAIN PLAN TABLE ═══════════════════════════════════════════════════════ -->
 {% if plans %}
@@ -142,17 +144,17 @@
   </div>
 
   <div style="overflow-x:auto">
-    <table style="min-width:780px">
+    <table style="min-width:1000px">
       <thead>
         <tr>
           <th style="width:110px">Month</th>
           <th>Department</th>
           <th>Audit Type</th>
-          <th>Scope</th>
+          <th>Priority</th>
+          <th>Scope &amp; criteria</th>
           <th>Frequency</th>
-          <th>IOSA Ref</th>
-          <th>Auditor</th>
-          <th>Week</th>
+          <th>Team</th>
+          <th>Timing</th>
           <th>Status</th>
           <th style="width:130px">Actions</th>
         </tr>
@@ -160,7 +162,7 @@
       <tbody>
         {% for p in plans %}
         {% set is_this_month = (p.month == this_month and p.year == now.year) %}
-        {% set is_overdue = (p.month and p.month < this_month and p.year == now.year and p.status != 'Completed') %}
+        {% set is_overdue = p.id in overdue_ids %}
         <tr style="
           {% if is_overdue %}background:#fff8f8;{% endif %}
           {% if is_this_month and p.status != 'Completed' %}background:#fffbeb;{% endif %}
@@ -195,46 +197,52 @@
             </span>
           </td>
 
-          <!-- Scope -->
-          <td style="max-width:200px;font-size:12px;color:#374151">
-            {{ p.scope or '—' }}
+          <!-- Priority -->
+          <td>
+            {% set pr = p.risk_priority or 'Medium' %}
+            <span class="badge {{ {'High':'b-red','Medium':'b-yellow','Low':'b-green'}[pr] }}" style="font-size:10px">{{ pr }}</span>
+            {% if p.priority_reason %}<div style="font-size:10.5px;color:var(--muted);margin-top:3px;max-width:120px">{{ p.priority_reason[:70] }}{{ '…' if p.priority_reason|length > 70 }}</div>{% endif %}
+          </td>
+
+          <!-- Scope & criteria -->
+          <td style="max-width:240px;font-size:12px;color:#374151">
+            {{ (p.scope or '—')[:110] }}{{ '…' if p.scope and p.scope|length > 110 }}
+            {% if p.audit_criteria %}<div style="font-size:10.5px;color:#1d4ed8;margin-top:3px">📏 {{ p.audit_criteria[:90] }}{{ '…' if p.audit_criteria|length > 90 }}</div>{% endif %}
+            {% if p.iosa_reference %}<div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-top:2px">{{ p.iosa_reference }}</div>{% endif %}
           </td>
 
           <!-- Frequency -->
+          <td style="font-size:11px;color:var(--muted);white-space:nowrap">{{ p.frequency or '—' }}</td>
+
+          <!-- Team -->
+          <td style="font-size:12px">
+            <div><strong>{{ p.auditor_name or '—' }}</strong></div>
+            {% if p.audit_team %}<div style="font-size:10.5px;color:var(--muted)">+ {{ p.audit_team }}</div>{% endif %}
+            <div style="font-size:10.5px;color:var(--muted)">Auditee: {{ p.auditee_contact or p.responsible_manager or '—' }}</div>
+          </td>
+
+          <!-- Timing -->
           <td style="font-size:11px;color:var(--muted);white-space:nowrap">
-            {{ p.frequency or '—' }}
-          </td>
-
-          <!-- IOSA Ref -->
-          <td style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)">
-            {{ p.iosa_reference or '—' }}
-          </td>
-
-          <!-- Auditor -->
-          <td style="font-size:12px">{{ p.auditor_name or p.responsible_manager or '—' }}</td>
-
-          <!-- Week -->
-          <td style="font-size:11px;color:var(--muted);text-align:center">
-            {% if p.planned_week %}W{{ p.planned_week }}{% else %}—{% endif %}
+            {% if p.planned_start %}{{ p.planned_start }}{% elif p.planned_week %}Week {{ p.planned_week }}{% else %}Any week{% endif %}
+            {% if p.duration_days %}<div>{{ p.duration_days }} day{{ 's' if p.duration_days != 1 }}</div>{% endif %}
+            {% if p.location %}<div>📍 {{ p.location }}</div>{% endif %}
           </td>
 
           <!-- Status -->
           <td>
-            {% if p.status == 'Completed' %}
-            <span class="badge b-green">✓ Done</span>
-            {% elif is_overdue %}
-            <span class="badge b-red">Overdue</span>
-            {% elif is_this_month %}
-            <span class="badge b-yellow">⚡ This Month</span>
-            {% else %}
-            <span class="badge b-gray">Planned</span>
-            {% endif %}
-            <!-- Show if already scheduled -->
-            {% if p.schedules %}
-            <div style="font-size:10px;color:#15803d;margin-top:3px;font-weight:700">
-              ✓ {{ p.schedules|length }} scheduled
+            {% if p.status == 'Completed' %}<span class="badge b-green">✓ Done</span>
+            {% elif p.status == 'Cancelled' %}<span class="badge b-gray">Cancelled</span>
+            {% elif p.id in overdue_ids %}<span class="badge b-red">Overdue</span>
+            {% elif p.status == 'Rescheduled' %}<span class="badge b-yellow">Rescheduled</span>
+            {% elif p.status == 'In Progress' %}<span class="badge b-blue">In progress</span>
+            {% elif is_this_month %}<span class="badge b-yellow">⚡ This month</span>
+            {% else %}<span class="badge b-gray">{{ p.status or 'Planned' }}</span>{% endif %}
+            <div style="margin-top:4px;font-size:10px;font-weight:700;color:{{ '#15803d' if (p.approval_status or 'Approved')=='Approved' else '#b45309' }}">
+              {{ '✔ Approved' if (p.approval_status or 'Approved')=='Approved' else '⏳ Awaiting approval' }}
             </div>
-            {% endif %}
+            {% if p.approved_by %}<div style="font-size:10px;color:var(--muted)">{{ p.approved_by }} · {{ p.approved_date }}</div>{% endif %}
+            {% if p.schedules %}<div style="font-size:10px;color:#15803d;margin-top:3px;font-weight:700">✓ {{ p.schedules|length }} scheduled</div>{% endif %}
+            {% if p.reschedule_reason and p.status == 'Rescheduled' %}<div style="font-size:10px;color:var(--muted);margin-top:3px">{{ p.reschedule_reason[:60] }}</div>{% endif %}
           </td>
 
           <!-- Actions -->
@@ -246,8 +254,14 @@
                  class="btn btn-outline btn-sm"
                  style="font-size:11px;padding:4px 10px">✏ Edit</a>
 
+              {% if can_approve and (p.approval_status or 'Approved') != 'Approved' and p.status not in ['Completed','Cancelled'] %}
+              <form method="POST" action="/audit-plans/{{ p.id }}/approve">
+                <button type="submit" class="btn btn-nav btn-sm" style="font-size:11px;padding:4px 10px;width:100%">✔ Approve</button>
+              </form>
+              {% endif %}
+
               <!-- Schedule — mini inline form -->
-              {% if p.status != 'Completed' and p.status != 'Cancelled' %}
+              {% if p.status not in ['Completed','Cancelled'] and (p.approval_status or 'Approved') == 'Approved' %}
               <details style="position:relative">
                 <summary style="cursor:pointer;list-style:none;font-size:11px;font-weight:700;
                                 padding:4px 10px;border-radius:6px;background:var(--navy);color:#fff;
@@ -264,7 +278,7 @@
                     <div style="display:flex;flex-direction:column;gap:8px">
                       <div>
                         <label style="font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px">Audit Date *</label>
-                        <input type="date" name="scheduled_date" required
+                        <input type="date" name="scheduled_date" required value="{{ p.planned_start or '' }}"
                                style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;font-family:inherit"/>
                       </div>
                       <div>
@@ -272,6 +286,11 @@
                         <input type="text" name="lead_auditor" required
                                value="{{ p.auditor_name or '' }}"
                                placeholder="Name"
+                               style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;font-family:inherit"/>
+                      </div>
+                      <div>
+                        <label style="font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:2px">Audit Team</label>
+                        <input type="text" name="audit_team" value="{{ p.audit_team or '' }}" placeholder="Comma-separated"
                                style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:5px 8px;font-size:12px;font-family:inherit"/>
                       </div>
                       <button type="submit" class="btn btn-nav btn-sm" style="width:100%">
@@ -329,12 +348,53 @@
 </div>
 {% endif %}
 
+<!-- ═══ COVERAGE MATRIX ══════════════════════════════════════════════════════ -->
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:20px">
+  <div style="background:var(--navy);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center">
+    <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px">Audit coverage — {{ year_f }}</span>
+    <span style="color:var(--gold2);font-size:11px">Every department should be audited within your cycle</span>
+  </div>
+  <div style="overflow-x:auto">
+  <table style="min-width:900px;font-size:12px">
+    <thead><tr>
+      <th>Department</th>
+      {% for m in ['J','F','M','A','M','J','J','A','S','O','N','D'] %}<th style="text-align:center;width:34px">{{ m }}</th>{% endfor %}
+      <th>Last audit</th><th>Open findings</th>
+    </tr></thead>
+    <tbody>
+    {% for c in coverage %}
+      <tr style="{% if c.count == 0 %}background:#fffbeb{% endif %}">
+        <td style="font-weight:700">{{ c.dept.name }}{% if c.count == 0 %}<div style="font-size:10px;color:#b45309;font-weight:800">GAP · none planned</div>{% endif %}</td>
+        {% for m in range(1,13) %}
+        <td style="text-align:center;padding:4px">
+          {% for p in c.cells[m] %}
+            {% set col = '#16a34a' if p.status=='Completed' else ('#dc2626' if p.id in overdue_ids else ('#d97706' if p.risk_priority=='High' else '#2563eb')) %}
+            <a href="/audit-plans/{{ p.id }}/edit" title="{{ p.audit_type }} · {{ p.risk_priority or 'Medium' }} · {{ p.status }}"
+               style="display:inline-block;width:18px;height:18px;border-radius:5px;background:{{ col }};vertical-align:middle"></a>
+          {% endfor %}
+        </td>
+        {% endfor %}
+        <td style="white-space:nowrap">{{ c.last or 'Never' }}</td>
+        <td>{% if c.open %}<span class="badge b-red">{{ c.open }}</span>{% else %}<span style="color:var(--muted)">0</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div style="padding:10px 20px;font-size:11px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap">
+    <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#2563eb"></span> Planned</span>
+    <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#d97706"></span> High priority</span>
+    <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#dc2626"></span> Overdue</span>
+    <span><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:#16a34a"></span> Completed</span>
+  </div>
+</div>
+
 <!-- Legend -->
 <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:4px">
   <span>🔔 = Audit due this month</span>
   <span>⚠ = Overdue (month has passed)</span>
   <span>▶ Schedule = convert plan into a live audit</span>
-  <span>✓ Complete = mark plan entry as done</span>
+  <span>✔ Approve = Safety Manager signs off the plan; only approved plans can be scheduled</span>
 </div>
 
 {% endblock %}
