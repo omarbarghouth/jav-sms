@@ -819,6 +819,19 @@ class AuditPlan(db.Model):
     auditor_name       = db.Column(db.String(100))   # planned auditor
     planned_week       = db.Column(db.Integer)        # 1-4 (week of month)
     status             = db.Column(db.String(20), default='Planned')
+    # Planned / Approved / In Progress / Completed / Rescheduled / Cancelled
+    risk_priority      = db.Column(db.String(10), default='Medium')   # High / Medium / Low
+    priority_reason    = db.Column(db.Text)
+    audit_criteria     = db.Column(db.Text)           # standards audited against (comma-separated)
+    audit_team         = db.Column(db.String(200))    # comma-separated team members
+    auditee_contact    = db.Column(db.String(100))
+    planned_start      = db.Column(db.String(20))     # ISO date
+    duration_days      = db.Column(db.Integer)
+    location           = db.Column(db.String(100))
+    approval_status    = db.Column(db.String(20), default='Draft')    # Draft / Approved
+    approved_by        = db.Column(db.String(100))
+    approved_date      = db.Column(db.String(20))
+    reschedule_reason  = db.Column(db.Text)
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
     department         = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("audit_plan_set", lazy=True))
     schedules          = db.relationship('AuditSchedule', backref='plan', lazy=True,

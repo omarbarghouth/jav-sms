@@ -524,6 +524,37 @@ def _hazard_acceptance_migrate():
                 pass
 
 
+def _audit_plan_migrate():
+    """Additive migration: professional audit-plan columns."""
+    from sqlalchemy import text as _t, inspect as _insp
+    try:
+        have = {c['name'] for c in _insp(db.engine).get_columns('audit_plans')}
+    except Exception:
+        return
+    added_approval = 'approval_status' not in have
+    for col, typedef in (('risk_priority', 'VARCHAR(10)'), ('priority_reason', 'TEXT'),
+                         ('audit_criteria', 'TEXT'), ('audit_team', 'VARCHAR(200)'),
+                         ('auditee_contact', 'VARCHAR(100)'), ('planned_start', 'VARCHAR(20)'),
+                         ('duration_days', 'INTEGER'), ('location', 'VARCHAR(100)'),
+                         ('approval_status', 'VARCHAR(20)'), ('approved_by', 'VARCHAR(100)'),
+                         ('approved_date', 'VARCHAR(20)'), ('reschedule_reason', 'TEXT')):
+        if col not in have:
+            try:
+                with db.engine.begin() as conn:
+                    conn.execute(_t(f'ALTER TABLE audit_plans ADD COLUMN {col} {typedef}'))
+            except Exception:
+                pass
+    try:
+        with db.engine.begin() as conn:
+            conn.execute(_t("UPDATE audit_plans SET risk_priority='Medium' WHERE risk_priority IS NULL"))
+            # plans that existed before approval was introduced keep working
+            conn.execute(_t("UPDATE audit_plans SET approval_status='Approved' WHERE approval_status IS NULL"
+                            if added_approval else
+                            "UPDATE audit_plans SET approval_status='Draft' WHERE approval_status IS NULL"))
+    except Exception:
+        pass
+
+
 def _close_fully_actioned_hazards():
     """Legacy Actioned / Awaiting Safety Approval hazards become Controlled."""
     try:
@@ -12288,119 +12319,223 @@ def audit_schedule_calendar():
                            dept_f=dept_f)
 
 
+AUDIT_CRITERIA_OPTIONS = [
+    'Operations Manual (OM)', 'SMS Manual', 'Company procedures / SOPs',
+    'ICAO Annex 19 (Safety Management)', 'ICAO Doc 9859 (SMM)',
+    'ICAO Annex 6 (Operation of Aircraft)', 'National aviation regulations (CAA)',
+    'Training / Maintenance programme', 'Previous audit findings (follow-up)',
+]
+AUDIT_PLAN_STATUSES = ['Planned', 'Approved', 'In Progress', 'Completed', 'Rescheduled', 'Cancelled']
+
+
+def _audit_plan_apply(p, f):
+    """Copy the submitted plan form onto an AuditPlan."""
+    p.year = int(f['year'])
+    p.month = int(f['month']) if f.get('month') else None
+    p.department_id = int(f['department_id'])
+    p.audit_type = f['audit_type']
+    p.frequency = f.get('frequency', 'Annual')
+    p.responsible_manager = f.get('responsible_manager', '').strip()
+    p.auditor_name = f.get('auditor_name', '').strip()
+    p.audit_team = f.get('audit_team', '').strip()
+    p.auditee_contact = f.get('auditee_contact', '').strip()
+    p.planned_week = int(f['planned_week']) if f.get('planned_week') else None
+    p.planned_start = f.get('planned_start', '').strip() or None
+    p.duration_days = int(f['duration_days']) if f.get('duration_days', '').strip().isdigit() else None
+    p.location = f.get('location', '').strip()
+    p.scope = f.get('scope', '')
+    p.objectives = f.get('objectives', '')
+    p.iosa_reference = f.get('iosa_reference', '').strip()
+    p.risk_priority = f.get('risk_priority') if f.get('risk_priority') in ('High', 'Medium', 'Low') else 'Medium'
+    p.priority_reason = f.get('priority_reason', '').strip()
+    crit = [c for c in f.getlist('criteria') if c]
+    other = f.get('criteria_other', '').strip()
+    if other:
+        crit.append(other)
+    p.audit_criteria = ', '.join(crit)
+    # a planned date inside the chosen month overrides the month/week guess
+    if p.planned_start:
+        try:
+            d = datetime.strptime(p.planned_start, '%Y-%m-%d')
+            p.year, p.month = d.year, d.month
+            p.planned_week = min(4, (d.day - 1) // 7 + 1)
+        except ValueError:
+            p.planned_start = None
+
+
+def _audit_plan_warnings(p):
+    """Independence and consistency checks shown after saving."""
+    warns = []
+    dept_users = {}
+    for u in User.query.filter_by(department_id=p.department_id).all():
+        for n in (u.full_name, u.username):
+            if n:
+                dept_users[n.strip().lower()] = u
+    names = [n.strip() for n in ([p.auditor_name] + (p.audit_team or '').split(',')) if n and n.strip()]
+    for n in names:
+        if n.lower() in dept_users:
+            warns.append(f'{n} works in the audited department. Auditors should be independent of the area they audit.')
+    if p.auditor_name and p.responsible_manager and \
+            p.auditor_name.strip().lower() == p.responsible_manager.strip().lower():
+        warns.append('The lead auditor is also the responsible manager. Choose an independent auditor.')
+    return warns
+
+
+def _audit_last_info():
+    """Per department: last completed audit date and open finding count."""
+    info = {}
+    for s_ in AuditSchedule.query.all():
+        if s_.department_id is None:
+            continue
+        d = info.setdefault(s_.department_id, {'last': None, 'open': 0})
+        if s_.status == 'Completed':
+            dt = s_.actual_date or s_.closure_date or s_.scheduled_date
+            if dt and (d['last'] is None or dt > d['last']):
+                d['last'] = dt
+        for fnd in s_.findings:
+            if fnd.status not in ('Closed', 'Accepted'):
+                d['open'] += 1
+    return info
+
+
 @app.route('/audit-plans')
 @require_login
 def audit_plans():
     year_f     = request.args.get('year', datetime.now().year, type=int)
     dept_f     = request.args.get('dept', '', type=str)
     month_f    = request.args.get('month', 0, type=int)
+    prio_f     = request.args.get('priority', '', type=str)
     all_plans  = AuditPlan.query.order_by(AuditPlan.year.desc(), AuditPlan.month).all()
     years      = list(range(datetime.now().year - 1, datetime.now().year + 3))
     this_month = datetime.now().month
     this_year  = datetime.now().year
 
-    # Build monthly grid
     grid = {m: [] for m in range(1, 13)}
     year_plans = []
     for p in all_plans:
         if p.year == year_f:
-            # Apply dept filter
             if dept_f and str(p.department_id) != dept_f:
                 continue
-            # Apply month filter
             if month_f and p.month != month_f:
+                continue
+            if prio_f and (p.risk_priority or 'Medium') != prio_f:
                 continue
             year_plans.append(p)
             if p.month:
                 grid[p.month].append(p)
 
+    _done = ('Completed', 'Cancelled')
     total_p     = len(year_plans)
     completed_p = sum(1 for p in year_plans if p.status == 'Completed')
-    active_p    = sum(1 for p in year_plans if p.status == 'Active')
+    active_p    = sum(1 for p in year_plans if p.status not in _done)
+    pending_approval = sum(1 for p in year_plans
+                           if (p.approval_status or 'Approved') != 'Approved' and p.status not in _done)
+    high_p      = sum(1 for p in year_plans if p.risk_priority == 'High' and p.status not in _done)
 
-    # Alert data — audits THIS month
-    alerts_this_month = [
-        p for p in all_plans
-        if p.year == this_year and p.month == this_month and p.status != 'Completed'
-    ]
-    # Upcoming — next 2 months
-    upcoming = [
-        p for p in all_plans
-        if p.year == this_year
-        and p.month in [this_month + 1, this_month + 2]
-        and p.status != 'Completed'
-    ]
-    # Overdue — past months this year, not completed
-    overdue_plans = [
-        p for p in all_plans
-        if p.year == this_year
-        and p.month is not None
-        and p.month < this_month
-        and p.status != 'Completed'
-    ]
+    alerts_this_month = [p for p in all_plans if p.year == this_year and p.month == this_month
+                         and p.status not in _done]
+    upcoming = [p for p in all_plans if p.year == this_year
+                and p.month in [this_month + 1, this_month + 2] and p.status not in _done]
+    overdue_plans = [p for p in all_plans if p.year == this_year and p.month is not None
+                     and p.month < this_month and p.status not in _done]
+    if year_f == this_year:
+        overdue_ids = {p.id for p in overdue_plans}
+    else:
+        overdue_ids = {p.id for p in year_plans if year_f < this_year and p.status not in _done}
+
+    # Coverage: every department against the 12 months of the chosen year
+    last_info = _audit_last_info()
+    coverage = []
+    for d in Department.query.order_by(Department.name).all():
+        cells = {m: [] for m in range(1, 13)}
+        n = 0
+        for p in all_plans:
+            if p.year == year_f and p.department_id == d.id and p.status != 'Cancelled' and p.month:
+                cells[p.month].append(p)
+                n += 1
+        coverage.append({'dept': d, 'cells': cells, 'count': n,
+                         'last': last_info.get(d.id, {}).get('last'),
+                         'open': last_info.get(d.id, {}).get('open', 0)})
+    gaps = [c['dept'].name for c in coverage if c['count'] == 0]
 
     return render_template('audit/audit_plan_list.html',
                            plans=year_plans, grid=grid,
                            year_f=year_f, years=years,
-                           dept_f=dept_f, month_f=month_f,
+                           dept_f=dept_f, month_f=month_f, prio_f=prio_f,
                            total_p=total_p, completed_p=completed_p, active_p=active_p,
+                           pending_approval=pending_approval, high_p=high_p,
                            alerts_this_month=alerts_this_month,
                            upcoming=upcoming,
-                           overdue_plans=overdue_plans,
-                           this_month=this_month)
+                           overdue_plans=overdue_plans, overdue_ids=overdue_ids,
+                           coverage=coverage, gaps=gaps, last_info=last_info,
+                           this_month=this_month,
+                           can_approve=session.get('admin_role') in _PRIVILEGED_ROLES)
+
+
+def _plan_form_ctx(edit=None):
+    return dict(years=list(range(datetime.now().year - 1, datetime.now().year + 4)),
+                criteria_options=AUDIT_CRITERIA_OPTIONS, statuses=AUDIT_PLAN_STATUSES,
+                last_info=_audit_last_info(), edit=edit)
+
 
 @app.route('/audit-plans/new', methods=['GET', 'POST'])
 @require_login
 def new_audit_plan():
     if request.method == 'POST':
-        f   = request.form
-        pid = new_id('PLAN')
-        p   = AuditPlan(
-            id=pid,
-            year=int(f['year']),
-            month=int(f['month']) if f.get('month') else None,
-            department_id=int(f['department_id']),
-            audit_type=f['audit_type'],
-            frequency=f.get('frequency', 'Annual'),
-            responsible_manager=f.get('responsible_manager', ''),
-            auditor_name=f.get('auditor_name', ''),
-            planned_week=int(f['planned_week']) if f.get('planned_week') else None,
-            scope=f.get('scope', ''),
-            objectives=f.get('objectives', ''),
-            iosa_reference=f.get('iosa_reference', ''),
-            status='Planned'
-        )
+        p = AuditPlan(id=new_id('PLAN'), status='Planned', approval_status='Draft')
+        _audit_plan_apply(p, request.form)
         db.session.add(p)
         db.session.commit()
-        flash(f'✓ Audit Plan {pid} saved — {p.audit_type} for {f["year"]}.', 'success')
-        return redirect(url_for('audit_plans') + f'?year={f["year"]}')
-    years = list(range(datetime.now().year, datetime.now().year + 3))
-    return render_template('audit/audit_plan_form.html', years=years)
+        flash(f'✓ Audit Plan {p.id} saved as Draft. It must be approved before it can be scheduled.', 'success')
+        for w in _audit_plan_warnings(p):
+            flash('⚠ ' + w, 'warning')
+        return redirect(url_for('audit_plans') + f'?year={p.year}')
+    return render_template('audit/audit_plan_form.html', **_plan_form_ctx())
 
 
-@app.route('/audit-plans/<pid>/edit', methods=['GET','POST'])
+@app.route('/audit-plans/<pid>/edit', methods=['GET', 'POST'])
 @require_login
 def edit_audit_plan(pid):
     p = AuditPlan.query.get_or_404(pid)
     if request.method == 'POST':
         f = request.form
-        p.year               = int(f['year'])
-        p.month              = int(f['month']) if f.get('month') else None
-        p.department_id      = int(f['department_id'])
-        p.audit_type         = f['audit_type']
-        p.frequency          = f.get('frequency', p.frequency)
-        p.responsible_manager = f.get('responsible_manager', p.responsible_manager)
-        p.auditor_name       = f.get('auditor_name', p.auditor_name)
-        p.planned_week       = int(f['planned_week']) if f.get('planned_week') else None
-        p.scope              = f.get('scope', p.scope)
-        p.objectives         = f.get('objectives', p.objectives)
-        p.iosa_reference     = f.get('iosa_reference', p.iosa_reference)
-        p.status             = f.get('status', p.status)
+        old_key = (p.year, p.month, p.planned_start)
+        _audit_plan_apply(p, f)
+        new_status = f.get('status', p.status)
+        if new_status in AUDIT_PLAN_STATUSES:
+            p.status = new_status
+        if (p.year, p.month, p.planned_start) != old_key and p.status == 'Planned' and p.schedules:
+            p.status = 'Rescheduled'
+        if p.status == 'Rescheduled' and not (f.get('reschedule_reason') or p.reschedule_reason):
+            flash('⚠ Please record the reason for rescheduling.', 'warning')
+        p.reschedule_reason = f.get('reschedule_reason', p.reschedule_reason or '').strip()
+        # material changes to an approved plan need approval again
+        if p.approval_status == 'Approved' and f.get('needs_reapproval') == '1':
+            p.approval_status, p.approved_by, p.approved_date = 'Draft', None, None
         db.session.commit()
         flash(f'✓ Audit Plan {p.id} updated.', 'success')
+        for w in _audit_plan_warnings(p):
+            flash('⚠ ' + w, 'warning')
         return redirect(url_for('audit_plans') + f'?year={p.year}')
-    years = list(range(datetime.now().year, datetime.now().year + 3))
-    return render_template('audit/audit_plan_form.html', years=years, edit=p)
+    return render_template('audit/audit_plan_form.html', **_plan_form_ctx(p))
+
+
+@app.route('/audit-plans/<pid>/approve', methods=['POST'])
+@require_login
+def approve_audit_plan(pid):
+    if session.get('admin_role') not in _PRIVILEGED_ROLES:
+        flash('Only the Safety Manager or an administrator can approve an audit plan.', 'error')
+        return redirect(url_for('audit_plans'))
+    p = AuditPlan.query.get_or_404(pid)
+    p.approval_status = 'Approved'
+    p.approved_by = session.get('admin_name') or session.get('admin_user')
+    p.approved_date = datetime.now().strftime('%Y-%m-%d')
+    if p.status == 'Planned':
+        p.status = 'Approved'
+    db.session.commit()
+    flash(f'✓ Audit plan {p.id} approved. It can now be scheduled.', 'success')
+    return redirect(url_for('audit_plans') + f'?year={p.year}')
+
 
 @app.route('/audit-plans/<pid>/delete', methods=['POST'])
 @require_login
@@ -12450,8 +12585,14 @@ def complete_audit_plan(pid):
 def schedule_from_plan(pid):
     """Convert an audit plan entry into a scheduled audit."""
     plan = AuditPlan.query.get_or_404(pid)
+    if (plan.approval_status or 'Approved') != 'Approved':
+        flash('⚠ This plan has not been approved yet. The Safety Manager must approve it first.', 'warning')
+        return redirect(url_for('audit_plans') + f'?year={plan.year}')
     f    = request.form
     sid  = new_id('AUD')
+    scope = plan.scope or ''
+    if plan.audit_criteria:
+        scope = (scope + '\n\nAudit criteria: ' + plan.audit_criteria).strip()
     s = AuditSchedule(
         id=sid,
         plan_id=pid,
@@ -12459,13 +12600,14 @@ def schedule_from_plan(pid):
         audit_type=plan.audit_type,
         scheduled_date=f['scheduled_date'],
         lead_auditor=f['lead_auditor'],
-        audit_team=f.get('audit_team', ''),
-        scope=plan.scope,
+        audit_team=f.get('audit_team') or plan.audit_team or '',
+        scope=scope,
         objectives=plan.objectives,
         status='Planned'
     )
     db.session.add(s)
-    # Auto-populate checklist from template
+    if plan.status in ('Planned', 'Approved', 'Rescheduled'):
+        plan.status = 'In Progress'
     dept = Department.query.get(plan.department_id)
     template = get_checklist_template(dept.code if dept else 'default')
     for idx, (cat, ref, question) in enumerate(template):
@@ -12821,6 +12963,10 @@ def close_audit(sid):
     s.closed_by       = request.form.get('closed_by', 'Safety Manager')
     s.final_remarks   = request.form.get('final_remarks', '')
     s.closing_meeting = request.form.get('closing_meeting', date.today().isoformat())
+    if s.plan_id:
+        _pl = AuditPlan.query.get(s.plan_id)
+        if _pl and all(x.status == 'Completed' or x.id == s.id for x in _pl.schedules):
+            _pl.status = 'Completed'
     # Save additional review fields if columns exist
     try:
         s.audit_result      = request.form.get('audit_result', 'Satisfactory')
@@ -17876,6 +18022,7 @@ def seed():
     db.create_all()
     _hazard_acceptance_migrate()   # must precede any Hazard query
     _user_profile_migrate()        # must precede any User query
+    _audit_plan_migrate()          # audit plan columns
     # Add permissions column before any User.query (migration function defined later in file)
     try:
         from sqlalchemy import inspect as _insp2, text as _t2
