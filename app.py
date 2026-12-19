@@ -4845,6 +4845,8 @@ def admin_login():
             # Default landing depends on role
             if user.role in ('admin', 'safety_manager'):
                 default_next = url_for('dashboard')
+            elif user.role == 'compliance_quality':
+                default_next = url_for('audit_dashboard')
             else:
                 default_next = url_for('user_dashboard')
             # Accept only relative paths that don't loop back to login
@@ -4996,8 +4998,15 @@ USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
     ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
     ('dept_manager', 'SAG Member', 'Safety Action Group — works hazards, risks, actions and MOC for their department'),
+    ('compliance_quality', 'Compliance & Quality', 'Administers the audit programme: plans, approval, schedules, checklists, findings and criteria'),
     ('employee', 'Employees', 'Pilots and staff — submit reports, read promotion and documents'),
 ]
+CQ_DEFAULT_PERMS = ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
+                    'my_actions', 'dept_actions', 'audit_findings', 'investigations',
+                    'library', 'documents', 'promotion', 'training']
+# Roles that administer the audit module (plans, approval, criteria, findings).
+_AUDIT_ADMIN_ROLES = ('admin', 'safety_manager', 'compliance_quality')
+_AUDIT_PATH_RE = re.compile(r'^/(audit-[a-z-]+|audits)(/.*)?$')
 
 
 _PRIVILEGED_ROLES = ('admin', 'safety_manager')
@@ -5062,6 +5071,8 @@ def enforce_portal_permissions():
         return None
     path = request.path
     if path.startswith('/static') or path.startswith('/api/'):
+        return None
+    if session.get('admin_role') == 'compliance_quality' and _AUDIT_PATH_RE.match(path):
         return None
     if _PRIVILEGED_ONLY_PATHS.match(path):
         flash('⚠ This action is limited to the Safety Manager.', 'error')
@@ -5149,7 +5160,9 @@ def _apply_account_type(u, f):
         u.role, u.permissions = 'safety_manager', None
     else:
         valid = {k for k, _, _ in USER_JOB_PROFILES} - {'dept_manager'}
-        if acct == 'dept_manager':
+        if acct == 'compliance_quality':
+            u.role = 'compliance_quality'
+        elif acct == 'dept_manager':
             u.role = 'dept_manager'
         else:
             u.role = f.get('job_profile') if f.get('job_profile') in valid else 'employee'
@@ -5160,7 +5173,7 @@ def _user_form_ctx(**extra):
     return dict(users=User.query.order_by(User.created_at).all(),
                 all_departments=Department.query.order_by(Department.name).all(),
                 perm_groups=USER_PERM_GROUPS, perm_keys=USER_PERM_KEYS,
-                job_profiles=USER_JOB_PROFILES, account_types=USER_ACCOUNT_TYPES,
+                job_profiles=USER_JOB_PROFILES, account_types=USER_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
                 **extra)
 
 
@@ -12567,7 +12580,7 @@ def audit_plans():
                            overdue_plans=overdue_plans, overdue_ids=overdue_ids,
                            coverage=coverage, gaps=gaps, last_info=last_info,
                            this_month=this_month,
-                           can_approve=session.get('admin_role') in _PRIVILEGED_ROLES)
+                           can_approve=session.get('admin_role') in _AUDIT_ADMIN_ROLES)
 
 
 def _plan_form_ctx(edit=None):
@@ -12622,10 +12635,10 @@ def edit_audit_plan(pid):
 @require_login
 def audit_criteria_lib():
     """Company-specific audit criteria library, per department."""
-    can_edit = session.get('admin_role') in _PRIVILEGED_ROLES
+    can_edit = session.get('admin_role') in _AUDIT_ADMIN_ROLES
     if request.method == 'POST':
         if not can_edit:
-            flash('Only the Safety Manager or an administrator can change audit criteria.', 'error')
+            flash('Only Compliance & Quality, the Safety Manager or an administrator can change audit criteria.', 'error')
             return redirect(url_for('audit_criteria_lib'))
         f = request.form
         act = f.get('action')
@@ -12662,8 +12675,8 @@ def audit_criteria_lib():
 @app.route('/audit-plans/<pid>/approve', methods=['POST'])
 @require_login
 def approve_audit_plan(pid):
-    if session.get('admin_role') not in _PRIVILEGED_ROLES:
-        flash('Only the Safety Manager or an administrator can approve an audit plan.', 'error')
+    if session.get('admin_role') not in _AUDIT_ADMIN_ROLES:
+        flash('Only Compliance & Quality, the Safety Manager or an administrator can approve an audit plan.', 'error')
         return redirect(url_for('audit_plans'))
     p = AuditPlan.query.get_or_404(pid)
     p.approval_status = 'Approved'
