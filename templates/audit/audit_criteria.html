@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Audit Criteria{% endblock %}
+{% block content %}
+<div style="margin-bottom:14px"><a href="/audit-plans" style="color:var(--muted);font-size:13px">← Annual Audit Plan</a></div>
+<div class="page-title">Audit Criteria Library</div>
+<div class="page-sub">What each department is audited against: your own manuals, procedures and regulations. These lists load automatically when you plan an audit.</div>
+
+<div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#1e40af">
+  The lists below are <strong>starter suggestions</strong>. Replace them with your company's real documents (for example the exact manual names and section numbers).
+  {% if not can_edit %}<br>Only the Safety Manager or an administrator can change them.{% endif %}
+</div>
+
+<style>
+  .cr-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
+  .cr-head{background:var(--navy);color:#fff;padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;display:flex;justify-content:space-between}
+  .cr-row{display:grid;grid-template-columns:1fr 230px auto;gap:8px;padding:8px 16px;border-top:1px solid var(--border);align-items:center}
+  .cr-row input{width:100%;padding:6px 8px;border:1.5px solid var(--border);border-radius:6px;font:inherit;font-size:12.5px}
+  .cr-row.off input{opacity:.5}
+  .cr-add{background:#f8fafc}
+  .cr-btn{font-size:11px;padding:5px 9px;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-weight:700}
+  .cr-btn.del{color:#b91c1c;border-color:#fca5a5;background:#fef2f2}
+</style>
+
+{% for g in groups %}
+<div class="cr-card" id="d{{ g.key }}">
+  <div class="cr-head"><span>{{ g.name }}</span><span style="color:var(--gold2)">{{ g['items']|length }} criteria</span></div>
+  {% for c in g['items'] %}
+  <div class="cr-row {% if not c.is_active %}off{% endif %}">
+    {% if can_edit %}
+      <input form="e{{ c.id }}" name="title" value="{{ c.title }}" maxlength="150"/>
+      <input form="e{{ c.id }}" name="reference" value="{{ c.reference or '' }}" placeholder="Manual section / regulation" maxlength="150"/>
+      <div style="display:flex;gap:5px">
+        <form id="e{{ c.id }}" method="POST" style="margin:0"><input type="hidden" name="action" value="edit"/><input type="hidden" name="id" value="{{ c.id }}"/><input type="hidden" name="department_id" value="{{ g.dept_id }}"/><button class="cr-btn" type="submit">Save</button></form>
+        <form method="POST" style="margin:0"><input type="hidden" name="action" value="toggle"/><input type="hidden" name="id" value="{{ c.id }}"/><input type="hidden" name="department_id" value="{{ g.dept_id }}"/><button class="cr-btn" type="submit">{{ 'Hide' if c.is_active else 'Show' }}</button></form>
+        <form method="POST" style="margin:0" onsubmit="return confirm('Remove this criterion?')"><input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ c.id }}"/><input type="hidden" name="department_id" value="{{ g.dept_id }}"/><button class="cr-btn del" type="submit">🗑</button></form>
+      </div>
+    {% else %}
+      <div>{{ c.title }}</div><div style="color:var(--muted);font-size:12px">{{ c.reference or '' }}</div><div>{{ '' if c.is_active else 'Hidden' }}</div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="cr-row"><div style="color:var(--muted);font-size:12.5px">No criteria yet.</div></div>
+  {% endfor %}
+  {% if can_edit %}
+  <form method="POST" class="cr-row cr-add">
+    <input type="hidden" name="action" value="add"/><input type="hidden" name="department_id" value="{{ g.dept_id }}"/>
+    <input name="title" placeholder="+ New criterion, e.g. Ground Handling Manual ch. 4" maxlength="150" required/>
+    <input name="reference" placeholder="Manual section / regulation" maxlength="150"/>
+    <button class="cr-btn" type="submit">Add</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -2,7 +2,6 @@
 {% block title %}{% if edit %}Edit Audit Plan{% else %}New Audit Plan Entry{% endif %}{% endblock %}
 {% block content %}
 {% set crit_saved = ((edit.audit_criteria or '').split(', ') if edit else []) %}
-{% set crit_other = (crit_saved | reject('in', criteria_options) | list) %}
 
 <div style="margin-bottom:14px">
   <a href="/audit-plans" style="color:var(--muted);font-size:13px">← Annual Audit Plan</a>
@@ -22,7 +21,7 @@
   .pl-side{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px;position:sticky;top:12px}
   .pl-side h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
   .pl-side .big{font-size:13px;color:#374151;line-height:1.5}
-  .crit-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+  .crit-grid{display:grid;grid-template-columns:1fr;gap:6px 14px}
   .crit-grid label{display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:500;text-transform:none;letter-spacing:0;color:#374151;margin:0}
   .crit-grid input{width:auto;margin:0}
   .prio-opts{display:flex;gap:8px}
@@ -128,13 +127,13 @@
   </div>
 
   <div class="fg">
-    <label>Audit Criteria — audited against</label>
-    <div class="crit-grid">
-      {% for c in criteria_options %}
-      <label><input type="checkbox" name="criteria" value="{{ c }}" {% if c in crit_saved %}checked{% endif %}/> {{ c }}</label>
-      {% endfor %}
-    </div>
-    <input type="text" name="criteria_other" style="margin-top:8px" value="{{ crit_other|join(', ') }}" placeholder="Other standard or requirement (optional)"/>
+    <label>Audit Criteria — what this department is audited against</label>
+    <div class="crit-grid" id="critBox"><div class="hint">Select a department to load its criteria.</div></div>
+    <input type="text" name="criteria_other" id="critOther" style="margin-top:8px" placeholder="Another requirement or document (optional)"/>
+    <label style="display:flex;gap:7px;align-items:center;font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;margin-top:6px">
+      <input type="checkbox" name="save_criterion" value="1" style="width:auto"/> Save it to this department's criteria for next time
+    </label>
+    <div class="hint">The lists come from your own criteria library, kept per department. <a href="/audit-criteria" target="_blank">Manage the library</a></div>
   </div>
   <div class="fg">
     <label>Specific requirement references</label>
@@ -236,13 +235,30 @@
     var open = i.open ? ('<br><span style="color:#b91c1c;font-weight:700">'+i.open+' finding(s) still open.</span> Verify them in this audit.') : '<br>No open findings.';
     box.innerHTML = '<strong>'+DEPT_NAMES[v]+'</strong><br>'+last+open;
   }
-  document.getElementById('deptSel').addEventListener('change', showDept);
+  var CRIT = {{ criteria_map | tojson }};
+  var SAVED = {{ (edit.audit_criteria.split(', ') if edit and edit.audit_criteria else []) | tojson }};
+  function esc(t){ var d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+  function renderCrit(first){
+    var v = document.getElementById('deptSel').value, box = document.getElementById('critBox');
+    var checked = first ? SAVED.slice() : Array.prototype.map.call(box.querySelectorAll('input:checked'), function(i){return i.value;});
+    var list = (CRIT['all']||[]).concat(v ? (CRIT[v]||[]) : []);
+    var titles = list.map(function(c){return c.title;});
+    var extra = checked.filter(function(t){ return titles.indexOf(t) < 0; });
+    if(!list.length && !extra.length){ box.innerHTML = '<div class="hint">No criteria yet for this department. Add one below, or in the library.</div>'; return; }
+    var html = '';
+    list.forEach(function(c){
+      html += '<label title="'+esc(c.ref)+'"><input type="checkbox" name="criteria" value="'+esc(c.title)+'"'+(checked.indexOf(c.title)>=0?' checked':'')+'/> '+esc(c.title)+(c.ref?' <span style="color:var(--muted);font-size:11px">· '+esc(c.ref)+'</span>':'')+'</label>';
+    });
+    extra.forEach(function(t){ html += '<label><input type="checkbox" name="criteria" value="'+esc(t)+'" checked/> '+esc(t)+'</label>'; });
+    box.innerHTML = html;
+  }
+  document.getElementById('deptSel').addEventListener('change', function(){ showDept(); renderCrit(false); });
   function syncPrio(){
     document.querySelectorAll('#prioOpts label').forEach(function(l){
       l.classList.toggle('on', l.querySelector('input').checked);
     });
   }
   document.querySelectorAll('#prioOpts input').forEach(function(i){ i.addEventListener('change', syncPrio); });
-  syncPrio(); showDept();
+  syncPrio(); showDept(); renderCrit(true);
 </script>
 {% endblock %}
