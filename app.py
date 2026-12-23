@@ -209,6 +209,10 @@ from sms_enforcement import (
 )
 app.register_blueprint(enforcement_bp)
 
+# ── Audit module (/audit) ─────────────────────────────────────────────────────
+import audit_module
+app.register_blueprint(audit_module.audit)
+
 # ─── Global error handlers ────────────────────────────────────────────────────
 @app.errorhandler(404)
 def err_404(e):
@@ -290,6 +294,8 @@ def new_id(prefix):
     # fallback
     short = str(uuid.uuid4())[:6].upper()
     return f'{prefix}-SMS-{short}'
+
+audit_module.configure(send_email, new_id)
 
 _overdue_last_run: float = 0.0          # module-level timestamp; 0 = never run
 _OVERDUE_COOLDOWN: int  = 300           # seconds between DB sweeps (5 minutes)
@@ -4846,7 +4852,7 @@ def admin_login():
             if user.role in ('admin', 'safety_manager'):
                 default_next = url_for('dashboard')
             elif user.role == 'compliance_quality':
-                default_next = url_for('audit_dashboard')
+                default_next = url_for('audit.dashboard')
             else:
                 default_next = url_for('user_dashboard')
             # Accept only relative paths that don't loop back to login
@@ -4998,9 +5004,13 @@ USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
     ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
     ('dept_manager', 'SAG Member', 'Safety Action Group — works hazards, risks, actions and MOC for their department'),
-    ('compliance_quality', 'Compliance & Quality', 'Administers the audit programme: plans, approval, schedules, checklists, findings and criteria'),
+    ('accountable_executive', 'Accountable Manager', 'Approves the annual audit plan'),
+    ('compliance_quality', 'Quality Manager', 'Runs the audit programme: plan, schedule, checklists and closing findings'),
+    ('auditor', 'Auditor', 'Performs audits, sets finding levels and reviews corrective actions'),
+    ('responsible_manager', 'Responsible Manager', 'Answers findings for their area: root cause and corrective actions'),
     ('employee', 'Employees', 'Pilots and staff — submit reports, read promotion and documents'),
 ]
+AUDIT_ACCOUNT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor', 'responsible_manager')
 CQ_DEFAULT_PERMS = ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
                     'my_actions', 'dept_actions', 'audit_findings', 'investigations',
                     'library', 'documents', 'promotion', 'training']
@@ -5160,8 +5170,8 @@ def _apply_account_type(u, f):
         u.role, u.permissions = 'safety_manager', None
     else:
         valid = {k for k, _, _ in USER_JOB_PROFILES} - {'dept_manager'}
-        if acct == 'compliance_quality':
-            u.role = 'compliance_quality'
+        if acct in AUDIT_ACCOUNT_ROLES:
+            u.role = acct
         elif acct == 'dept_manager':
             u.role = 'dept_manager'
         else:
@@ -5173,7 +5183,7 @@ def _user_form_ctx(**extra):
     return dict(users=User.query.order_by(User.created_at).all(),
                 all_departments=Department.query.order_by(Department.name).all(),
                 perm_groups=USER_PERM_GROUPS, perm_keys=USER_PERM_KEYS,
-                job_profiles=USER_JOB_PROFILES, account_types=USER_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
+                job_profiles=[p for p in USER_JOB_PROFILES if p[0] not in AUDIT_ACCOUNT_ROLES], account_types=USER_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
                 **extra)
 
 
@@ -5498,7 +5508,7 @@ def dashboard():
         total_findings  = AuditFinding.query.count()
         finding_close_rate = round(closed_findings / total_findings * 100) \
                              if total_findings > 0 else 100
-        major_findings    = AuditFinding.query.filter_by(severity='Major').filter(
+        major_findings    = AuditFinding.query.filter(AuditFinding.severity.in_(['Major','Level 1'])).filter(
                                 AuditFinding.status.notin_(['Closed'])).count()
         critical_findings = AuditFinding.query.filter_by(severity='Critical').filter(
                                 AuditFinding.status.notin_(['Closed'])).count()
@@ -5622,8 +5632,8 @@ def dashboard():
     try:
         sev_data = {
             'Critical': AuditFinding.query.filter_by(severity='Critical').count(),
-            'Major':    AuditFinding.query.filter_by(severity='Major').count(),
-            'Minor':    AuditFinding.query.filter_by(severity='Minor').count(),
+            'Major':    AuditFinding.query.filter(AuditFinding.severity.in_(['Major','Level 1'])).count(),
+            'Minor':    AuditFinding.query.filter(AuditFinding.severity.in_(['Minor','Level 2'])).count(),
             'Obs':      AuditFinding.query.filter_by(severity='Observation').count(),
         }
     except Exception:
@@ -12335,93 +12345,103 @@ def audit_schedule_calendar():
 # Starter criteria, matched to departments by keywords in the department name.
 # They are suggestions: the company edits them under Audit Plans > Audit criteria.
 _CRITERIA_GENERAL = [
-    ('SMS Manual', 'Company SMS Manual'),
-    ('Company safety policy and objectives', 'Annex 19 / Doc 9859'),
-    ('Closure of previous audit findings', 'Follow-up of open findings'),
+    ('Company Quality Manual and procedures', 'Quality Manual'),
+    ('Applicable aviation regulations (State civil aviation authority)', 'National regulations'),
+    ('Document control and records management', 'Quality Manual'),
+    ('Corrective and preventive action: closure of previous audit findings', 'Audit follow-up'),
+    ('Personnel competence, authorisations and training records', 'Training records'),
 ]
 _CRITERIA_BY_KEYWORD = [
     (('flight op', 'flt', 'operations control', 'occ'), [
         ('Operations Manual (OM) Part A - General / Basic', 'OM-A'),
         ('Operations Manual (OM) Part B - Aircraft operating', 'OM-B'),
         ('Operations Manual (OM) Part C - Routes and aerodromes', 'OM-C'),
-        ('Flight crew licensing, ratings and recency', 'ICAO Annex 1'),
-        ('Flight time and duty limitations / fatigue management', 'OM-A / State regulations'),
-        ('Flight planning, fuel policy and dispatch / flight watch', 'ICAO Annex 6'),
-        ('Safety reporting and flight data monitoring', 'ICAO Annex 19'),
+        ('Flight crew licences, ratings, medicals and recency', 'ICAO Annex 1 / State regulations'),
+        ('Flight time and duty limitations, fatigue records', 'OM-A / State regulations'),
+        ('Flight planning, fuel policy and flight release / dispatch records', 'ICAO Annex 6'),
+        ('Compliance with approved MEL and operational approvals', 'OM / operator approvals'),
     ]),
     (('cabin',), [
-        ('Cabin Crew / Cabin Safety Manual', 'OM / Cabin manual'),
-        ('Cabin crew training and recurrent safety equipment and procedures (SEP)', 'Training programme'),
-        ('Emergency equipment checks and passenger briefing', 'OM / Cabin manual'),
-        ('Dangerous goods awareness and in-flight security procedures', 'ICAO Annex 18 / 17'),
-        ('Cabin crew duty time and rest', 'State regulations'),
+        ('Cabin Crew Manual / Cabin Operations procedures', 'OM / Cabin manual'),
+        ('Cabin crew training, qualification and recurrent checks', 'Training programme'),
+        ('Emergency and safety equipment checks and serviceability', 'OM / Cabin manual'),
+        ('Dangerous goods and security procedures on board', 'ICAO Annex 18 / 17'),
+        ('Cabin crew duty time and rest records', 'State regulations'),
     ]),
     (('mainten', 'engineer', 'mnt'), [
-        ('Maintenance Control / Organisation Manual', 'Company manual'),
-        ('Approved maintenance programme and task cards', 'Maintenance programme'),
-        ('Airworthiness: defect reporting, deferrals (MEL/CDL) and release to service', 'ICAO Annex 8 / Annex 6'),
+        ('Maintenance Organisation / Maintenance Control Manual', 'Company manual'),
+        ('Approved maintenance programme and task card compliance', 'Maintenance programme'),
+        ('Airworthiness directives, defect reporting, deferrals and release to service', 'ICAO Annex 8 / Annex 6'),
         ('Technical records, parts traceability and tool calibration', 'Company manual'),
         ('Certifying staff authorisations and competence', 'Company manual'),
-        ('Maintenance human factors and error reporting', 'ICAO Annex 19'),
+        ('Stores, supplier and subcontractor control', 'Quality Manual'),
     ]),
     (('ground', 'gnd', 'ramp'), [
-        ('Ground Handling / Ramp Safety Manual', 'Company manual'),
-        ('Aircraft loading, load control and weight and balance', 'Ground handling manual'),
-        ('Apron safety, FOD control and vehicle movement', 'ICAO Annex 14 / local rules'),
-        ('Dangerous goods acceptance and handling', 'ICAO Annex 18 / Doc 9284'),
-        ('Refuelling safety and ground equipment serviceability', 'Ground handling manual'),
+        ('Ground Handling Manual and procedures', 'Company manual'),
+        ('Load control, weight and balance documentation', 'Ground handling manual'),
+        ('Ramp and apron procedures, vehicle and equipment control', 'Local rules / manual'),
+        ('Dangerous goods acceptance and handling records', 'ICAO Annex 18 / Doc 9284'),
+        ('Ground equipment maintenance and calibration records', 'Ground handling manual'),
         ('Ground staff training and authorisations', 'Training records'),
     ]),
     (('secur', 'sec'), [
-        ('Aviation Security Programme', 'ICAO Annex 17'),
+        ('Aviation Security Programme', 'ICAO Annex 17 / State programme'),
         ('Access control, screening and airside permits', 'Security programme'),
-        ('Security incident reporting and response', 'Security programme'),
+        ('Security incident reporting and response records', 'Security programme'),
     ]),
     (('train',), [
         ('Training Manual and approved training programmes', 'Training manual'),
         ('Instructor qualifications and training records', 'Training records'),
         ('Competency assessment and recurrent training schedule', 'Training manual'),
-        ('Safety training and SMS awareness delivery', 'ICAO Annex 19'),
+        ('Training facilities, devices and course material control', 'Training manual'),
     ]),
-    (('quality', 'qa'), [
-        ('Quality Manual and compliance monitoring programme', 'Quality manual'),
-        ('Audit programme, independence of auditors and corrective action control', 'Quality manual'),
-        ('Document control and records management', 'Quality manual'),
+    (('quality', 'qa', 'compliance'), [
+        ('Quality Manual and compliance monitoring programme', 'Quality Manual'),
+        ('Audit programme: planning, independence of auditors and reporting', 'Quality Manual / ISO 19011'),
+        ('Corrective action control and effectiveness checks', 'Quality Manual'),
+        ('Regulatory change tracking and compliance register', 'Compliance register'),
     ]),
     (('safety', 'sms'), [
-        ('SMS Manual - safety policy, objectives and accountabilities', 'ICAO Annex 19 / Doc 9859'),
-        ('Hazard identification and risk management process', 'Doc 9859'),
-        ('Safety performance monitoring (SPIs / SPTs) and safety assurance', 'Doc 9859'),
-        ('Safety promotion, training and communication', 'Doc 9859'),
-        ('Emergency Response Plan', 'ICAO Annex 19'),
-        ('Management of change', 'Doc 9859'),
+        ('Compliance with SMS requirements (policy, risk management, assurance, promotion)', 'ICAO Annex 19 / SMS Manual'),
+        ('Safety reporting system and occurrence reporting to the authority', 'SMS Manual / State regulations'),
+        ('Emergency Response Plan: currency and exercises', 'ERP'),
+        ('Management of change records', 'SMS Manual'),
     ]),
     (('manage', 'mgt', 'executive'), [
-        ('Accountable Executive safety responsibilities', 'ICAO Annex 19'),
-        ('Management review of safety performance', 'SMS Manual'),
-        ('Resources, organisation and key post-holders', 'Company manual'),
+        ('Nominated post-holders: qualifications and responsibilities', 'Company manual / regulations'),
+        ('Management review of the compliance and quality system', 'Quality Manual'),
+        ('Resources, organisation and accountabilities', 'Company manual'),
     ]),
 ]
 
 
-def _seed_audit_criteria():
-    """Fill the criteria library once, so a new company starts with useful lists."""
+def _seed_audit_criteria(force=False):
+    """Fill the criteria library. With force=True only missing titles are added."""
     try:
-        if AuditCriterion.query.first():
-            return
+        if not force and AuditCriterion.query.first():
+            return 0
+        have = {(c.department_id, c.title) for c in AuditCriterion.query.all()}
+        added = 0
+        def _add(dep, title, ref):
+            nonlocal added
+            if (dep, title) not in have:
+                db.session.add(AuditCriterion(department_id=dep, title=title, reference=ref))
+                have.add((dep, title)); added += 1
         for title, ref in _CRITERIA_GENERAL:
-            db.session.add(AuditCriterion(department_id=None, title=title, reference=ref))
+            _add(None, title, ref)
         for d in Department.query.all():
             name = (d.name or '').lower()
             code = (d.code or '').lower()
             for keys, items in _CRITERIA_BY_KEYWORD:
                 if any(k in name or k == code for k in keys):
                     for title, ref in items:
-                        db.session.add(AuditCriterion(department_id=d.id, title=title, reference=ref))
+                        _add(d.id, title, ref)
                     break
         db.session.commit()
+        return added
     except Exception:
         db.session.rollback()
+        return 0
 
 
 def _criteria_map():
@@ -12597,7 +12617,7 @@ def new_audit_plan():
         _audit_plan_apply(p, request.form)
         db.session.add(p)
         db.session.commit()
-        flash(f'✓ Audit Plan {p.id} saved as Draft. It must be approved before it can be scheduled.', 'success')
+        flash(f'✓ Audit Plan {p.id} saved as Draft. Compliance & Quality must approve it before it can be scheduled.', 'success')
         for w in _audit_plan_warnings(p):
             flash('⚠ ' + w, 'warning')
         return redirect(url_for('audit_plans') + f'?year={p.year}')
@@ -12638,7 +12658,7 @@ def audit_criteria_lib():
     can_edit = session.get('admin_role') in _AUDIT_ADMIN_ROLES
     if request.method == 'POST':
         if not can_edit:
-            flash('Only Compliance & Quality, the Safety Manager or an administrator can change audit criteria.', 'error')
+            flash('Only Compliance & Quality or an administrator can change audit criteria.', 'error')
             return redirect(url_for('audit_criteria_lib'))
         f = request.form
         act = f.get('action')
@@ -12648,6 +12668,9 @@ def audit_criteria_lib():
                 department_id=int(dep) if dep else None,
                 title=f['title'].strip()[:150], reference=f.get('reference', '').strip()[:150]))
             flash('✓ Criterion added.', 'success')
+        elif act == 'load_starter':
+            n = _seed_audit_criteria(force=True)
+            flash(f'✓ {n} starter criteria added. Existing ones were left untouched.', 'success')
         elif act in ('delete', 'toggle', 'edit'):
             c = AuditCriterion.query.get_or_404(int(f['id']))
             if act == 'delete':
@@ -12676,7 +12699,7 @@ def audit_criteria_lib():
 @require_login
 def approve_audit_plan(pid):
     if session.get('admin_role') not in _AUDIT_ADMIN_ROLES:
-        flash('Only Compliance & Quality, the Safety Manager or an administrator can approve an audit plan.', 'error')
+        flash('Only Compliance & Quality or an administrator can approve an audit plan.', 'error')
         return redirect(url_for('audit_plans'))
     p = AuditPlan.query.get_or_404(pid)
     p.approval_status = 'Approved'
@@ -18175,6 +18198,7 @@ def seed():
     _hazard_acceptance_migrate()   # must precede any Hazard query
     _user_profile_migrate()        # must precede any User query
     _audit_plan_migrate()          # audit plan columns
+    audit_module.migrate(app)      # audit module columns (before any audit query)
     # Add permissions column before any User.query (migration function defined later in file)
     try:
         from sqlalchemy import inspect as _insp2, text as _t2
@@ -18199,6 +18223,7 @@ def seed():
         db.session.rollback()
     seed_admin()
     _seed_audit_criteria()
+    audit_module.number_existing_audits()
     _close_fully_actioned_hazards()
 
 with app.app_context():

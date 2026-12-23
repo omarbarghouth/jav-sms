@@ -832,6 +832,8 @@ class AuditPlan(db.Model):
     approved_by        = db.Column(db.String(100))
     approved_date      = db.Column(db.String(20))
     reschedule_reason  = db.Column(db.Text)
+    standard           = db.Column(db.String(60))     # San Marino CAA / ICAO Annexes / IS-BAO / IOSA / Company manuals
+    responsible_id     = db.Column(db.Integer)        # users.id of the responsible manager
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
     department         = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("audit_plan_set", lazy=True))
     schedules          = db.relationship('AuditSchedule', backref='plan', lazy=True,
@@ -848,6 +850,69 @@ class AuditCriterion(db.Model):
     created_at    = db.Column(db.DateTime, default=datetime.utcnow)
     department    = db.relationship('Department', foreign_keys=[department_id],
                                     backref=db.backref('audit_criterion_set', lazy=True))
+
+
+class AuditQuestion(db.Model):
+    """Checklist question library. Regulation text and references are only what the company enters."""
+    __tablename__ = 'audit_questions'
+    id            = db.Column(db.Integer, primary_key=True)
+    department_id = db.Column(db.Integer, db.ForeignKey('departments.id'), nullable=True)  # NULL = all areas
+    standard      = db.Column(db.String(60), nullable=False)
+    reference     = db.Column(db.String(200))
+    official_text = db.Column(db.Text)
+    question      = db.Column(db.Text, nullable=False)
+    is_active     = db.Column(db.Boolean, default=True)
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    department    = db.relationship('Department', foreign_keys=[department_id])
+
+
+class AuditHistory(db.Model):
+    """Every change in the audit module: who, when, old value, new value."""
+    __tablename__ = 'audit_history'
+    id         = db.Column(db.Integer, primary_key=True)
+    audit_id   = db.Column(db.String(30), index=True)
+    plan_id    = db.Column(db.String(30), index=True)
+    entity     = db.Column(db.String(40))
+    entity_id  = db.Column(db.String(40))
+    action     = db.Column(db.String(10))     # created / changed / deleted
+    field      = db.Column(db.String(60))
+    old_value  = db.Column(db.Text)
+    new_value  = db.Column(db.Text)
+    username   = db.Column(db.String(100))
+    at         = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class AuditSetting(db.Model):
+    __tablename__ = 'audit_settings'
+    key   = db.Column(db.String(50), primary_key=True)
+    value = db.Column(db.String(100))
+
+
+class AuditNotification(db.Model):
+    __tablename__ = 'audit_notifications'
+    id           = db.Column(db.Integer, primary_key=True)
+    user_id      = db.Column(db.Integer, index=True)
+    dedupe_key   = db.Column(db.String(150))
+    title        = db.Column(db.String(200))
+    body         = db.Column(db.Text)
+    link         = db.Column(db.String(200))
+    email_status = db.Column(db.String(200))
+    is_read      = db.Column(db.Boolean, default=False)
+    created_at   = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class AuditFile(db.Model):
+    """Evidence files are kept in the database (Render's disk is not permanent)."""
+    __tablename__ = 'audit_files'
+    id           = db.Column(db.Integer, primary_key=True)
+    audit_id     = db.Column(db.String(30), index=True)
+    entity       = db.Column(db.String(20))     # checklist / finding
+    entity_id    = db.Column(db.String(40))
+    filename     = db.Column(db.String(200))
+    content_type = db.Column(db.String(100))
+    data         = db.deferred(db.Column(db.LargeBinary))
+    uploaded_by  = db.Column(db.String(100))
+    uploaded_at  = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class AuditSchedule(db.Model):
@@ -874,6 +939,15 @@ class AuditSchedule(db.Model):
     audit_result       = db.Column(db.String(80))
     followup_required  = db.Column(db.String(10))
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
+    number             = db.Column(db.String(20))     # AUD-2027-001
+    standard           = db.Column(db.String(60))
+    lead_auditor_id    = db.Column(db.Integer)
+    auditor_ids        = db.Column(db.String(200))    # comma-separated users.id
+    responsible_id     = db.Column(db.Integer)
+    audit_time         = db.Column(db.String(10))
+    location           = db.Column(db.String(150))
+    report_issued_by   = db.Column(db.String(100))
+    report_issued_date = db.Column(db.String(20))
     department         = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("audit_schedule_set", lazy=True))
     checklist_items    = db.relationship('AuditChecklist', backref='schedule', lazy=True,
                                           cascade='all, delete-orphan')
@@ -928,6 +1002,11 @@ class AuditChecklist(db.Model):
     comment         = db.Column(db.Text)          # mandatory when No
     evidence        = db.Column(db.Text)          # evidence notes
     evidence_filename = db.Column(db.String(200)) # uploaded evidence file
+    reference       = db.Column(db.String(200))
+    official_text   = db.Column(db.Text)
+    standard        = db.Column(db.String(60))
+    result          = db.Column(db.String(20))    # Compliant / Non-compliant / Observation / Not Applicable
+    question_id     = db.Column(db.Integer)
     sequence        = db.Column(db.Integer, default=0)
     # Link to Finding generated from this checklist item
     linked_finding_id = db.Column(db.String(30), db.ForeignKey('audit_findings.id'), nullable=True)
@@ -995,6 +1074,16 @@ class AuditFinding(db.Model):
     # ── Links ─────────────────────────────────────────────────────────────
     hazard_id      = db.Column(db.String(30), db.ForeignKey('hazards.id'), nullable=True)
     linked_action_id = db.Column(db.String(30))   # Action module action
+    # ── Audit module workflow ─────────────────────────────────────────────
+    record_type       = db.Column(db.String(15))     # Finding / Observation
+    checklist_id      = db.Column(db.Integer)
+    question_ref      = db.Column(db.String(200))
+    question_text     = db.Column(db.Text)
+    official_text     = db.Column(db.Text)
+    auditor_comment   = db.Column(db.Text)
+    responsible_id    = db.Column(db.Integer)
+    corrective_action = db.Column(db.Text)
+    preventive_action = db.Column(db.Text)
     created_at     = db.Column(db.DateTime, default=datetime.utcnow)
     actions        = db.relationship('AuditAction', backref='finding', lazy=True,
                                       cascade='all, delete-orphan')
