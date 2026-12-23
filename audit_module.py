@@ -348,6 +348,7 @@ def send_findings(s):
         f.status = 'Assigned'
         notify([uid], f'assign:{f.id}:{uid}', 'New finding for your area',
                f'{f.finding_ref} ({f.severity}) from audit {s.number}, {area_name(s)}. '
+               f'{f.question_text or ""} — Auditor comment: {f.auditor_comment or "none"}. '
                f'Please send your corrective action by {f.cap_due_date}.', f'/audit/finding/{f.id}')
         sent += 1
     return sent
@@ -683,7 +684,7 @@ def next_step(s):
         left = sum(1 for i in checklist_items(s) if not item_result(i))
         if left:
             return (f'{left} question(s) still need a result.', 'Lead auditor', 'checklist', 'Open checklist')
-        return ('Issue the report. Findings then go to the responsible manager.', 'Lead auditor', 'report',
+        return ('All questions are answered. Issue the report.', 'Lead auditor', 'report',
                 'Issue report')
     if st == 'Report Issued':
         open_ = [f for f in s.findings if not is_obs(f) and f.status != 'Closed']
@@ -852,6 +853,19 @@ def checklists():
         if not can_manage():
             return deny('Only the Quality Manager can change the question library.')
         action = request.form.get('action')
+        if action == 'bulk':
+            dep = request.form.get('department_id', type=int)
+            if not dep or not Department.query.get(dep):
+                return deny('Choose the department first.')
+            have = {q.question for q in AuditQuestion.query.filter_by(department_id=dep)}
+            lines = [x.strip() for x in request.form.get('questions', '').splitlines() if x.strip()]
+            new = [x for x in dict.fromkeys(lines) if x not in have]
+            for line in new:
+                db.session.add(AuditQuestion(department_id=dep, standard='', reference='',
+                                             official_text='', question=line))
+            db.session.commit()
+            flash(f'✓ {len(new)} question(s) saved to the checklist.', 'success')
+            return redirect(url_for('audit.checklists', area=dep))
         if action == 'add':
             qn = AuditQuestion()
             _question_from_form(qn, request.form)
@@ -876,7 +890,10 @@ def checklists():
     if area.isdigit():
         q = q.filter(AuditQuestion.department_id == int(area))
     edit = AuditQuestion.query.get(request.args.get('edit', type=int) or 0)
-    return render_template('auditm/checklists.html', rows=q.order_by(AuditQuestion.department_id, AuditQuestion.id).all(),
+    counts = {}
+    for row in AuditQuestion.query.filter_by(is_active=True):
+        counts[row.department_id] = counts.get(row.department_id, 0) + 1
+    return render_template('auditm/checklists.html', counts=counts, rows=q.order_by(AuditQuestion.department_id, AuditQuestion.id).all(),
                            departments=Department.query.order_by(Department.name).all(),
                            area=area, edit=edit, can_manage=can_manage())
 
@@ -978,6 +995,9 @@ def locked(s):
 
 
 TAB_CONTEXT['checklist'] = lambda s: dict(
+    saved_count=AuditQuestion.query.filter(AuditQuestion.is_active.is_(True), db.or_(
+        AuditQuestion.department_id == s.department_id, AuditQuestion.department_id.is_(None))).count(),
+    can_keep=can_manage(),
     items=checklist_items(s), results=RESULTS, item_result=item_result,
     files=files_by_entity(s.id, 'checklist'),
     links={f.checklist_id: f for f in s.findings if f.checklist_id},
@@ -1023,7 +1043,16 @@ def add_adhoc_question(sid):
     text_ = request.form.get('question', '').strip()
     if text_:
         ref = request.form.get('reference', '').strip()[:200]
-        db.session.add(AuditChecklist(schedule_id=s.id, category=area_name(s)[:100],
+        qid = None
+        if request.form.get('keep') and can_manage():
+            saved = AuditQuestion.query.filter_by(department_id=s.department_id, question=text_).first()
+            if not saved:
+                saved = AuditQuestion(department_id=s.department_id, standard='', reference=ref,
+                                      official_text='', question=text_)
+                db.session.add(saved)
+                db.session.flush()
+            qid = saved.id
+        db.session.add(AuditChecklist(schedule_id=s.id, category=area_name(s)[:100], question_id=qid,
                                       question=text_, reference=ref, item_ref=ref[:30],
                                       sequence=len(checklist_items(s))))
         db.session.commit()
@@ -1043,7 +1072,8 @@ def save_checklist(sid):
     for item in checklist_items(s):
         if f'result_{item.id}' not in request.form:
             continue
-        result = request.form.get(f'result_{item.id}', '')
+        result, _, level = request.form.get(f'result_{item.id}', '').partition('|')
+        level = level or request.form.get(f'level_{item.id}', '')
         if result not in RESULTS:
             result = ''
         comment = request.form.get(f'comment_{item.id}', '').strip()
@@ -1052,13 +1082,20 @@ def save_checklist(sid):
         item.response = RESULT_TO_LEGACY[result]
         item.comment, item.evidence = comment, evidence
         save_files(s, 'checklist', item.id, request.files.getlist(f'file_{item.id}'))
-        sync_finding(s, item, result, request.form.get(f'level_{item.id}', ''))
+        sync_finding(s, item, result, level)
         answered = answered or bool(result)
     if answered and display_status(s) == 'Scheduled':
         s.status = 'In Progress'
         s.actual_date = date.today().isoformat()
+    db.session.flush()
+    db.session.expire(s, ['findings'])
+    sent = send_findings(s)
+    waiting = any(not is_obs(f) and not f.responsible_id for f in s.findings)
     db.session.commit()
-    flash('✓ Checklist saved.', 'success')
+    flash('✓ Checklist saved.' + (f' {sent} finding(s) sent to {user_name(responsible_for(s))}.' if sent else ''), 'success')
+    if waiting:
+        flash(f'⚠ Findings not sent: {area_name(s)} has no Responsible Manager user yet. '
+              'Add one in User Management, then save the checklist again.', 'warning')
     return back_to(sid, 'checklist')
 
 
@@ -1069,9 +1106,8 @@ def sync_finding(s, item, result, level=''):
     wanted = {'Non-compliant': 'Finding', 'Observation': 'Observation'}.get(result)
     if not wanted:
         if f:
-            if f.status == 'Open' and not f.responsible_id:
-                item.linked_finding_id = None
-                db.session.delete(f)
+            if f.status in ('Open', 'Assigned') and not (f.root_cause or f.corrective_action):
+                _remove_finding(f, True)
             else:
                 flash(f'⚠ {f.finding_ref} already has work on it and was kept. Review it under Findings.', 'warning')
         return
@@ -1095,7 +1131,10 @@ def sync_finding(s, item, result, level=''):
         f.finding_title = (item.question or '')[:200]
         f.description = item.comment or item.question
     if wanted == 'Finding' and level in ('Level 1', 'Level 2') and f.status in ('Open', 'Assigned', 'Returned'):
-        f.severity = level
+        if f.severity != level:
+            f.severity = level
+            if f.status != 'Open':
+                f.cap_due_date = due_default(level)
     elif wanted == 'Finding' and not f.severity:
         f.severity = 'Level 2'
     db.session.flush()
