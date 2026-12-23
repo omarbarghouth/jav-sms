@@ -4987,9 +4987,9 @@ _PERM_FALLBACK = {'library': 'documents', 'promotion': 'training'}
 # Employee job profiles → (label, role stored, default permissions)
 USER_JOB_PROFILES = [
     ('flight_crew',   'Pilot / Flight Crew',
-     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library']),
+     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library', 'documents']),
     ('employee',      'General Employee',
-     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library']),
+     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library', 'documents']),
     ('dept_manager',  'SAG Member', USER_PERM_KEYS),
     ('safety_officer', 'Safety Officer', USER_PERM_KEYS),
     ('auditor',       'Auditor',
@@ -5001,13 +5001,16 @@ USER_JOB_PROFILES = [
       'my_actions', 'dept_actions', 'library', 'documents', 'promotion']),
 ]
 USER_ACCOUNT_TYPES = [
-    ('full_admin', 'Full Admin', 'Everything, including user management'),
-    ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
-    ('dept_manager', 'SAG Member', 'Responsible Manager of their department — hazards, risks, actions, MOC and audit findings'),
-    ('accountable_executive', 'Accountable Manager', 'Approves the annual audit plan'),
-    ('compliance_quality', 'Quality Manager', 'Runs the audit programme: plan, schedule, checklists and closing findings'),
-    ('auditor', 'Auditor', 'Performs audits, sets finding levels and reviews corrective actions'),
-    ('employee', 'Employees', 'Pilots and staff — submit reports, read promotion and documents'),
+    ('full_admin', 'Admin', 'Safety and Quality — everything, including users and audits'),
+    ('dept_manager', 'Manager', 'Receives the tasks of their department: audit findings, actions, hazards'),
+    ('employee', 'Employee', 'Documents, safety promotion and submitting reports'),
+]
+# Older account types: shown only while editing a user who already has one.
+LEGACY_ACCOUNT_TYPES = [
+    ('admin', 'Admin (no user management)', 'Older account type'),
+    ('accountable_executive', 'Accountable Manager', 'Older account type'),
+    ('compliance_quality', 'Quality Manager', 'Older account type'),
+    ('auditor', 'Auditor', 'Older account type'),
 ]
 AUDIT_ACCOUNT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor')
 CQ_DEFAULT_PERMS = ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
@@ -5182,7 +5185,7 @@ def _user_form_ctx(**extra):
     return dict(users=User.query.order_by(User.created_at).all(),
                 all_departments=Department.query.order_by(Department.name).all(),
                 perm_groups=USER_PERM_GROUPS, perm_keys=USER_PERM_KEYS,
-                job_profiles=[p for p in USER_JOB_PROFILES if p[0] not in AUDIT_ACCOUNT_ROLES], account_types=USER_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
+                job_profiles=[p for p in USER_JOB_PROFILES if p[0] in ('flight_crew', 'employee')], account_types=USER_ACCOUNT_TYPES, legacy_types=LEGACY_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
                 **extra)
 
 
@@ -20137,6 +20140,16 @@ def _user_dept_id():
         return None
 
 
+def _my_action_filter(username, name):
+    """Actions that are this user's tasks. A Manager also gets every action of their department."""
+    mine = [Action.sag_member == name, Action.sag_member == username, Action.owner == name, Action.owner == username]
+    if session.get('admin_role') == 'dept_manager':
+        u = User.query.filter_by(username=username).first()
+        if u and u.department_id:
+            mine.append(Action.department_id == u.department_id)
+    return db.or_(*mine)
+
+
 @app.route('/user/dashboard')
 @require_login
 def user_dashboard():
@@ -20152,7 +20165,7 @@ def user_dashboard():
     # ── MY ACTIONS ──────────────────────────────────────────────────
     try:
         my_actions = Action.query.filter(
-            db.or_(Action.sag_member == name, Action.sag_member == username)
+            _my_action_filter(username, name)
         ).order_by(Action.due_date).all()
         my_open    = [a for a in my_actions if a.status not in ('Closed',)]
         my_overdue = [a for a in my_actions if a.status == 'Overdue']
@@ -20203,7 +20216,7 @@ def user_my_actions():
 
     try:
         q = Action.query.filter(
-            db.or_(Action.sag_member == name, Action.sag_member == username)
+            _my_action_filter(username, name)
         )
         if status_filter:
             q = q.filter(Action.status == status_filter)
@@ -20213,13 +20226,13 @@ def user_my_actions():
         actions_list = []
 
     open_cnt    = Action.query.filter(
-        db.or_(Action.sag_member == name, Action.sag_member == username),
+        _my_action_filter(username, name),
         Action.status.in_(['Open', 'In Progress'])).count()
     overdue_cnt = Action.query.filter(
-        db.or_(Action.sag_member == name, Action.sag_member == username),
+        _my_action_filter(username, name),
         Action.status == 'Overdue').count()
     closed_cnt  = Action.query.filter(
-        db.or_(Action.sag_member == name, Action.sag_member == username),
+        _my_action_filter(username, name),
         Action.status == 'Closed').count()
 
     return render_template('user/my_actions.html',

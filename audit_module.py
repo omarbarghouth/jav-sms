@@ -32,7 +32,7 @@ ROLE_QM = 'compliance_quality'        # Quality Manager
 ROLE_AUDITOR = 'auditor'
 ROLE_RM = 'dept_manager'            # the SAG Member is the department's Responsible Manager
 ROLE_LABELS = {ROLE_ADMIN: 'Admin', ROLE_AM: 'Accountable Manager', ROLE_QM: 'Quality Manager',
-               ROLE_AUDITOR: 'Auditor', ROLE_RM: 'SAG Member', 'safety_manager': 'Safety Manager'}
+               ROLE_AUDITOR: 'Auditor', ROLE_RM: 'Manager', 'safety_manager': 'Safety Manager'}
 
 AUDIT_TYPES = ['Internal', 'Compliance', 'External', 'Supplier / Contractor', 'Follow-up', 'Unannounced']
 STANDARDS = ['San Marino CAA', 'ICAO Annexes', 'IS-BAO', 'IOSA', 'Company manuals']
@@ -387,7 +387,11 @@ def notify(user_ids, key, title, body, link):
 
 
 def role_ids(*roles):
-    return [u.id for u in User.query.filter(User.role.in_(roles), User.is_active.is_(True)).all()]
+    ids = [u.id for u in User.query.filter(User.role.in_(roles), User.is_active.is_(True)).all()]
+    # without a separate Quality / Accountable Manager account, the Admin receives these
+    if not ids and set(roles) & {ROLE_QM, ROLE_AM}:
+        return role_ids(ROLE_ADMIN)
+    return ids
 
 
 def send_waiting():
@@ -521,7 +525,7 @@ def open_notification(nid):
 @login_required
 def settings():
     if not can_manage():
-        return deny('Only the Quality Manager or an Admin can change audit settings.')
+        return deny('Only an Admin can change audit settings.')
     if request.method == 'POST':
         if request.form.get('action') == 'run':
             run_reminders()
@@ -572,7 +576,7 @@ def plan():
     year = request.args.get('year', date.today().year, type=int)
     if request.method == 'POST':
         if not can_manage():
-            return deny('Only the Quality Manager or an Admin can add to the plan.')
+            return deny('Only an Admin can add to the plan.')
         f = request.form
         if not all(f.get(k) for k in ('year', 'month', 'department_id', 'audit_type')):
             return deny('Please fill in area, audit type and month.')
@@ -580,7 +584,7 @@ def plan():
         _plan_from_form(p, f)
         db.session.add(p)
         db.session.commit()
-        flash(f'✓ Added to the {p.year} plan. The Accountable Manager must approve it.', 'success')
+        flash(f'✓ Added to the {p.year} plan. Approve the plan to create the audit.', 'success')
         return redirect(url_for('audit.plan', year=p.year))
 
     plans = AuditPlan.query.filter(AuditPlan.year == year, AuditPlan.status != 'Cancelled').all()
@@ -608,7 +612,7 @@ def plan():
 def plan_edit(pid):
     p = AuditPlan.query.get_or_404(pid)
     if not can_manage():
-        return deny('Only the Quality Manager or an Admin can change the plan.')
+        return deny('Only an Admin can change the plan.')
     if p.approval_status == 'Approved':
         return deny('This entry is approved. Change the date on the audit itself.')
     _plan_from_form(p, request.form)
@@ -622,7 +626,7 @@ def plan_edit(pid):
 def plan_delete(pid):
     p = AuditPlan.query.get_or_404(pid)
     if not can_manage():
-        return deny('Only the Quality Manager or an Admin can delete plan entries.')
+        return deny('Only an Admin can delete plan entries.')
     if AuditSchedule.query.filter_by(plan_id=pid).first():
         return deny('This entry already has an audit. Delete the audit instead.')
     year = p.year
@@ -636,7 +640,7 @@ def plan_delete(pid):
 @login_required
 def plan_approve():
     if not can_approve_plan():
-        return deny('Only the Accountable Manager can approve the audit plan.')
+        return deny('Only an Admin can approve the audit plan.')
     year = int(request.form['year'])
     who = session.get('admin_name') or session.get('admin_user')
     created, skipped = 0, 0
@@ -680,26 +684,26 @@ def next_step(s):
     """One plain sentence: what has to happen now, who does it, and where."""
     st = display_status(s)
     if st in ('Planned', 'Notified'):
-        return ('Choose the auditors, date, time and place.', 'Quality Manager', 'team', 'Schedule audit')
+        return ('Choose the auditors, date, time and place.', 'Admin', 'team', 'Schedule audit')
     if st == 'Scheduled':
         if not checklist_items(s):
-            return ('Prepare the checklist.', 'Lead auditor', 'checklist', 'Open checklist')
-        return ('Do the audit and record a result for each question.', 'Lead auditor', 'checklist', 'Open checklist')
+            return ('Prepare the checklist.', 'Admin / lead auditor', 'checklist', 'Open checklist')
+        return ('Do the audit and record a result for each question.', 'Admin / lead auditor', 'checklist', 'Open checklist')
     if st == 'In Progress':
         left = sum(1 for i in checklist_items(s) if not item_result(i))
         if left:
-            return (f'{left} question(s) still need a result.', 'Lead auditor', 'checklist', 'Open checklist')
-        return ('All questions are answered. Issue the report.', 'Lead auditor', 'report',
+            return (f'{left} question(s) still need a result.', 'Admin / lead auditor', 'checklist', 'Open checklist')
+        return ('All questions are answered. Issue the report.', 'Admin / lead auditor', 'report',
                 'Issue report')
     if st == 'Report Issued':
         open_ = [f for f in s.findings if not is_obs(f) and f.status != 'Closed']
         if not open_:
-            return ('All findings are closed. Close the audit.', 'Quality Manager', 'report', 'Close audit')
+            return ('All findings are closed. Close the audit.', 'Admin', 'report', 'Close audit')
         if any(f.status in ('Open', 'Assigned', 'Returned') for f in open_):
-            return ('Waiting for root cause and corrective action.', 'Responsible Manager', 'findings', 'View findings')
+            return ('Waiting for root cause and corrective action.', 'Manager', 'findings', 'View findings')
         if any(f.status == 'Submitted' for f in open_):
-            return ('Review the corrective action: accept or return.', 'Auditor', 'findings', 'View findings')
-        return ('Close the accepted finding(s).', 'Quality Manager', 'findings', 'View findings')
+            return ('Review the corrective action: accept or return.', 'Admin / auditor', 'findings', 'View findings')
+        return ('Close the accepted finding(s).', 'Admin', 'findings', 'View findings')
     return None
 
 
@@ -729,7 +733,7 @@ TAB_CONTEXT['team'] = lambda s: dict(pool=auditor_pool(), users=active_users(),
 def save_team(sid):
     s = get_audit(sid)
     if not can_manage():
-        return deny('Only the Quality Manager can assign auditors and schedule audits.')
+        return deny('Only an Admin can assign auditors and schedule audits.')
     if display_status(s) in ('Report Issued', 'Closed'):
         return deny('The report has been issued. The schedule can no longer change.')
     f = request.form
@@ -856,7 +860,7 @@ def _question_from_form(qn, f):
 def checklists():
     if request.method == 'POST':
         if not can_manage():
-            return deny('Only the Quality Manager can change the question library.')
+            return deny('Only an Admin can change the question library.')
         action = request.form.get('action')
         if action == 'bulk':
             dep = request.form.get('department_id', type=int)
@@ -935,7 +939,7 @@ def import_template():
 @login_required
 def import_questions():
     if not can_manage():
-        return deny('Only the Quality Manager can import questions.')
+        return deny('Only an Admin can import questions.')
     fl = request.files.get('file')
     if not fl or not fl.filename.lower().endswith('.xlsx'):
         return deny('Choose an .xlsx file.')
@@ -1099,7 +1103,7 @@ def save_checklist(sid):
     db.session.commit()
     flash('✓ Checklist saved.' + (f' {sent} finding(s) sent to {user_name(responsible_for(s))}.' if sent else ''), 'success')
     if waiting:
-        flash(f'⚠ Findings not sent: {area_name(s)} has no SAG Member user yet. '
+        flash(f'⚠ Findings not sent: {area_name(s)} has no Manager user yet. '
               'Add one in User Management, then save the checklist again.', 'warning')
     return back_to(sid, 'checklist')
 
@@ -1193,7 +1197,7 @@ def rights(f, s):
         assign=is_lead(s) and not mine and f.status in ('Open', 'Assigned', 'Returned'),
         capa=mine and f.status in ('Assigned', 'Returned'),
         review=(is_team(s) or is_admin()) and not mine and f.status == 'Submitted',
-        close=role() == ROLE_QM and not mine and f.status != 'Closed' and (is_obs(f) or f.status == 'Accepted'),
+        close=can_manage() and not mine and f.status != 'Closed' and (is_obs(f) or f.status == 'Accepted'),
         mine=mine)
 
 
@@ -1367,7 +1371,7 @@ def finding_review(fid):
 def finding_close(fid):
     f, s = get_finding(fid)
     if not rights(f, s)['close']:
-        return deny('Only the Quality Manager can close, after the auditor accepts. '
+        return deny('Only an Admin can close, after the auditor accepts. '
                     'Nobody can close their own finding.')
     f.status, f.cap_status = 'Closed', 'Completed'
     f.closure_date = date.today().isoformat()
@@ -1393,7 +1397,7 @@ def report_blockers(s):
         out.append(f'{unanswered} checklist question(s) not answered.')
     if any(not is_obs(f) and not f.responsible_id for f in s.findings) and not responsible_for(s):
         out.append(f'No responsible manager for {area_name(s)}. Ask the Admin to add a user with the '
-                   f'"SAG Member" account type and department {area_name(s)}.')
+                   f'"Manager" account type and department {area_name(s)}.')
     return out
 
 
@@ -1417,15 +1421,15 @@ def summary(s):
 TAB_CONTEXT['report'] = lambda s: dict(
     counts=summary(s)[1], total=len(checklist_items(s)), rblock=report_blockers(s), cblock=close_blockers(s),
     rows=sorted(s.findings, key=lambda f: f.finding_ref or ''),
-    may_issue=(is_lead(s) or role() == ROLE_QM), may_close=can_manage())
+    may_issue=(is_lead(s) or can_manage()), may_close=can_manage())
 
 
 @audit.route('/a/<sid>/issue', methods=['POST'])
 @login_required
 def issue_report(sid):
     s = get_audit(sid)
-    if not (is_lead(s) or role() == ROLE_QM):
-        return deny('Only the lead auditor or the Quality Manager can issue the report.')
+    if not (is_lead(s) or can_manage()):
+        return deny('Only the lead auditor or an Admin can issue the report.')
     blockers = report_blockers(s)
     if blockers:
         flash('Cannot issue the report: ' + ' '.join(blockers[:5]), 'error')
@@ -1446,7 +1450,7 @@ def issue_report(sid):
 def close_audit(sid):
     s = get_audit(sid)
     if not can_manage():
-        return deny('Only the Quality Manager can close the audit.')
+        return deny('Only an Admin can close the audit.')
     blockers = close_blockers(s)
     if blockers:
         flash('Cannot close the audit: ' + ' '.join(blockers), 'error')
@@ -1491,7 +1495,7 @@ def build_pdf(s):
     story += [table([[B(k), P(v)] for k, v in [
         ('Area', area_name(s)), ('Audit type', s.audit_type),
         ('Planned month', month), ('Date and time', f'{s.scheduled_date or "-"} {s.audit_time or ""}'),
-        ('Location', s.location), ('Lead auditor', s.lead_auditor), ('Auditors', s.audit_team),
+        ('Location', s.location), ('Admin / lead auditor', s.lead_auditor), ('Auditors', s.audit_team),
         ('Responsible manager', user_name(s.responsible_id)), ('Status', display_status(s)),
         ('Report issued', f'{s.report_issued_date or "-"} {s.report_issued_by or ""}'),
         ('Scope', s.scope), ('Summary', s.summary)]], [45, 135], head=False),
