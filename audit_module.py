@@ -16,7 +16,7 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template,
                    request, send_file, session, url_for)
 from sqlalchemy import event, inspect as sa_inspect, text
 
-from models import (db, AuditChecklist, AuditFile, AuditFinding, AuditHistory,
+from models import (db, Action, ActionHistory, AuditChecklist, AuditFile, AuditFinding, AuditHistory,
                     AuditNotification, AuditPlan, AuditQuestion, AuditSchedule,
                     AuditSetting, Department, User)
 
@@ -617,12 +617,12 @@ def plan_delete(pid):
     p = AuditPlan.query.get_or_404(pid)
     if not can_manage():
         return deny('Only the Quality Manager or an Admin can delete plan entries.')
-    if p.approval_status == 'Approved' or AuditSchedule.query.filter_by(plan_id=pid).first():
-        return deny('An approved entry cannot be deleted.')
+    if AuditSchedule.query.filter_by(plan_id=pid).first():
+        return deny('This entry already has an audit. Delete the audit instead.')
     year = p.year
     db.session.delete(p)
     db.session.commit()
-    flash('✓ Draft entry removed.', 'success')
+    flash('✓ Plan entry removed.', 'success')
     return redirect(url_for('audit.plan', year=year))
 
 
@@ -1567,3 +1567,90 @@ def legacy_redirect():
                 return redirect(url_for('audit.dashboard'))
             return redirect(m.expand(target))
     return None
+
+
+# ═══ DELETE (Admin and Quality Manager; closed records: Admin only) ═════════
+def can_delete(record):
+    if not can_manage():
+        return False
+    if isinstance(record, AuditSchedule):
+        return is_admin() or display_status(record) != 'Closed'
+    if isinstance(record, AuditFinding):
+        return is_admin() or record.status != 'Closed'
+    return True
+
+
+@audit.app_template_global()
+def audit_can_delete(record):
+    return can_delete(record)
+
+
+def _unlink(table_name, record_id, skip):
+    """Clear references other modules hold to a record that is being deleted."""
+    for table in db.metadata.tables.values():
+        if table.name in skip:
+            continue
+        for col in table.columns:
+            if any(fk.target_fullname == f'{table_name}.id' for fk in col.foreign_keys):
+                db.session.execute(table.update().where(col == record_id).values({col.name: None}))
+
+
+def _remove_finding(f, audit_locked):
+    for item in AuditChecklist.query.filter_by(linked_finding_id=f.id).all():
+        item.linked_finding_id = None
+        if not audit_locked:          # otherwise the next save would create it again
+            item.result, item.response = None, None
+    db.session.flush()
+    _unlink('audit_findings', f.id, skip={'audit_checklists', 'audit_actions'})
+    for doc in AuditFile.query.filter_by(entity='finding', entity_id=f.id).all():
+        db.session.delete(doc)
+    AuditNotification.query.filter_by(link=f'/audit/finding/{f.id}').delete()
+    linked = Action.query.filter_by(linked_ref_id=f.id).all()
+    for act in linked:
+        ActionHistory.query.filter_by(action_id=act.id).delete()
+        db.session.delete(act)
+    db.session.delete(f)              # audit_actions go with it (cascade)
+    db.session.flush()
+
+
+def _after_delete(gone_id, fallback):
+    ref = request.referrer or ''
+    return redirect(ref if ref and gone_id not in ref else url_for(fallback))
+
+
+@audit.route('/finding/<fid>/delete', methods=['POST'])
+@login_required
+def finding_delete(fid):
+    f = AuditFinding.query.get_or_404(fid)
+    if not can_delete(f):
+        return deny('You cannot delete this finding.')
+    ref, was_locked = f.finding_ref, bool(f.schedule and locked(f.schedule))
+    _remove_finding(f, was_locked)
+    db.session.commit()
+    flash(f'✓ {ref} deleted.', 'success')
+    return _after_delete(fid, 'audit.findings')
+
+
+@audit.route('/a/<sid>/delete', methods=['POST'])
+@login_required
+def audit_delete(sid):
+    s = AuditSchedule.query.get_or_404(sid)
+    if not can_delete(s):
+        return deny('You cannot delete this audit.')
+    number, plan_entry = s.number or s.id, s.plan
+    for f in list(s.findings):
+        _remove_finding(f, True)
+    for doc in AuditFile.query.filter_by(audit_id=sid).all():
+        db.session.delete(doc)
+    AuditNotification.query.filter(AuditNotification.link.like(f'/audit/a/{sid}%')).delete(synchronize_session=False)
+    _unlink('audit_schedules', sid, skip={'audit_checklists', 'audit_findings'})
+    db.session.expire(s, ['findings'])
+    db.session.delete(s)              # checklist items go with it (cascade)
+    db.session.flush()
+    # remove the plan entry too, so approving the plan does not create it again
+    if plan_entry and not AuditSchedule.query.filter_by(plan_id=plan_entry.id).first():
+        db.session.expire(plan_entry, ['schedules'])
+        db.session.delete(plan_entry)
+    db.session.commit()
+    flash(f'✓ Audit {number} deleted.', 'success')
+    return _after_delete(sid, 'audit.schedule')
