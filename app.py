@@ -4975,8 +4975,6 @@ USER_PERM_GROUPS = [
         ('audit_findings', 'Audit Findings'), ('investigations', 'Investigations')]),
     ('Management of Change', [
         ('moc_view', 'View MOC'), ('moc_create', 'Create MOC')]),
-    ('SPI / SPT', [
-        ('spi', 'SPI / SPT Indicators')]),
     ('Documents & Promotion', [
         ('library', 'Document Library'), ('documents', 'Controlled Documents'),
         ('promotion', 'Safety Promotion'), ('training', 'My Training')]),
@@ -5042,6 +5040,7 @@ _PORTAL_PERM_RULES = [
     ('/safety-promotion', 'promotion'), ('/safety-policy', 'promotion'),
     ('/docs-lib', 'library'), ('/dms', 'documents'),
     ('/spi', 'spi'),
+    ('/risk-register', 'any:risk_view,hazard_log'), ('/risk', 'any:risk_view,hazard_log'),
 ]
 # Staff are sent to their department-scoped page instead of the all-departments list.
 _PORTAL_LIST_REDIRECTS = {
@@ -5101,26 +5100,104 @@ def enforce_portal_permissions():
     return _department_scope_check(path)
 
 
+# Manager and Employee accounts only reach their own department's records.
+_SCOPE_EXEMPT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor')
+_SCOPE_DETAIL_RE = re.compile(
+    r'^/(?:(hazard-log|actions|investigations|moc|risk-assessments|risk|hazard-reports)/([^/]+)(?:/.*)?'
+    r'|pdf/(hazard-report|asr|voluntary|investigation|risk-assessment|action|moc)/([^/]+)'
+    r'|governance/risk-acceptance/submit/([^/]+)'
+    r'|asr/([^/]+)/print)$')
+_SCOPE_NOT_IDS = ('new', 'dashboard', 'export-excel', 'list', 'hazard', 'milestone')
+# Company-wide pages, and where a Manager or Employee is sent instead.
+_SCOPE_REDIRECTS = {
+    '/risk-matrix': '/risk-register', '/srm-dashboard': '/risk-register',
+    '/actions': '/user/dept-actions', '/actions/dashboard': '/user/dept-actions',
+    '/hazard-reports': '/user/hazard-reports', '/asr/list': '/user/asr-reports',
+}
+# Company-wide areas. Only a risk acceptance for the Manager's own risk stays reachable.
+_SCOPE_BLOCKED_RE = re.compile(
+    r'^/([a-z-]+/export-excel|pdf/(confidential|audit|audit-finding|spi-summary)(/.*)?|spi(/.*)?'
+    r'|governance(?!/risk-acceptance/(submit/|\d+(/print)?$))(/.*)?)$')
+_SCOPE_ACCEPTANCE_RE = re.compile(r'^/governance/risk-acceptance/(\d+)(/print)?$')
+
+
+def _is_scoped():
+    role = session.get('admin_role')
+    return bool(role) and role not in _PRIVILEGED_ROLES and role not in _SCOPE_EXEMPT_ROLES
+
+
+def _scope_record(kind, rid):
+    model = {'hazard-log': Hazard, 'actions': Action, 'action': Action, 'investigations': Investigation,
+             'investigation': Investigation, 'moc': MOC, 'risk-assessments': RiskAssessment,
+             'risk-assessment': RiskAssessment, 'risk': Risk, 'hazard-reports': HazardReport,
+             'hazard-report': HazardReport, 'asr': ASRReport, 'voluntary': VoluntaryReport}[kind]
+    if model is VoluntaryReport and not rid.isdigit():
+        return None
+    return model.query.get(int(rid) if model is VoluntaryReport else rid)
+
+
+def _record_department(rec):
+    """ASR reports and risks belong to the department of their hazard."""
+    if isinstance(rec, (ASRReport, Risk)):
+        h = Hazard.query.get(rec.hazard_id) if rec.hazard_id else None
+        return h.department_id if h else None
+    return rec.department_id
+
+
+def _named_on(rec, names):
+    fields = ('owner', 'sag_member', 'investigator', 'lead_investigator', 'assigned_to',
+              'reporter_name', 'reporter', 'captain')
+    return any(getattr(rec, f, None) in names for f in fields)
+
+
 def _department_scope_check(path):
-    """Hazard and action detail pages are limited to the user's own department."""
-    m = re.match(r'^/(hazard-log|actions)/([^/]+)$', path)
-    if not m or m.group(2) in ('new', 'dashboard', 'export-excel'):
+    if not _is_scoped():
+        return None
+    if path in _SCOPE_REDIRECTS:
+        return redirect(_SCOPE_REDIRECTS[path])
+    if _SCOPE_BLOCKED_RE.match(path):
+        flash('⚠ This is limited to the Admin.', 'error')
+        return redirect(url_for('user_dashboard'))
+    acc = _SCOPE_ACCEPTANCE_RE.match(path)
+    if acc:
+        row = RiskAcceptance.query.get(int(acc.group(1)))
+        if row:
+            risk = Risk.query.get(row.risk_id) if row.risk_id else None
+            hz = Hazard.query.get(row.hazard_id) if row.hazard_id else None
+            dep = _record_department(risk) if risk else (hz.department_id if hz else None)
+            me = User.query.filter_by(username=session.get('admin_user')).first()
+            if not (me and me.department_id and dep == me.department_id):
+                flash('⚠ That record belongs to another department.', 'error')
+                return redirect(url_for('user_dashboard'))
+        return None
+    m = _SCOPE_DETAIL_RE.match(path)
+    if not m:
+        return None
+    g = m.groups()
+    kind, rid = ((g[0], g[1]) if g[0] else (g[2], g[3]) if g[2] else
+                 ('risk', g[4]) if g[4] else ('asr', g[5]))
+    if rid in _SCOPE_NOT_IDS:
+        return None
+    rec = _scope_record(kind, rid)
+    if rec is None:
         return None
     me = User.query.filter_by(username=session.get('admin_user')).first()
-    names = {session.get('admin_user'), session.get('admin_name')}
-    if m.group(1) == 'hazard-log':
-        h = Hazard.query.get(m.group(2))
-        if h and h.department_id and me and me.department_id and h.department_id != me.department_id \
-                and h.owner not in names:
-            flash('⚠ That hazard belongs to another department.', 'error')
-            return redirect(url_for('user_dashboard'))
-    else:
-        a = Action.query.get(m.group(2))
-        if a and me and me.department_id and a.department_id and a.department_id != me.department_id \
-                and not ({a.owner, a.sag_member} & names):
-            flash('⚠ That action belongs to another department.', 'error')
-            return redirect(url_for('user_dashboard'))
-    return None
+    names = {n for n in (session.get('admin_user'), session.get('admin_name')) if n}
+    if (me and me.department_id and _record_department(rec) == me.department_id) or _named_on(rec, names):
+        return None
+    flash('⚠ That record belongs to another department.', 'error')
+    return redirect(url_for('user_dashboard'))
+
+
+def _scoped_asr_reports():
+    """All ASRs for the Admin; own department's (or own) for Manager and Employee."""
+    rows = ASRReport.query.order_by(ASRReport.date.desc()).all()
+    if not _is_scoped():
+        return rows
+    me = User.query.filter_by(username=session.get('admin_user')).first()
+    names = {n for n in (session.get('admin_user'), session.get('admin_name')) if n}
+    return [r for r in rows if _named_on(r, names)
+            or (me and me.department_id and _record_department(r) == me.department_id)]
 
 
 def _generate_password(length=12):
@@ -14898,6 +14975,8 @@ def risk_register():
     tol_f   = request.args.get('tolerance','')
     stat_f  = request.args.get('status','')
     src_f   = request.args.get('source','')
+    if _is_scoped():
+        dept_f = str(_user_dept_id() or -1)
 
     q = Risk.query.join(Hazard, Risk.hazard_id == Hazard.id)
     if dept_f: q = q.filter(Hazard.department_id == int(dept_f))
@@ -20134,7 +20213,9 @@ def _user_dept_id():
     """Return the department_id for the current non-admin user, or None."""
     try:
         u = User.query.filter_by(username=session.get('admin_user', ''), is_active=True).first()
-        return u.department_id if u else None
+        if u and u.department_id:
+            return u.department_id
+        return -1 if _is_scoped() else None      # no department: show nothing, not everything
     except Exception:
         db.session.rollback()
         return None
@@ -20299,7 +20380,7 @@ def user_reports():
         db.session.rollback()
         haz_reports = []
     try:
-        asr_reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
+        asr_reports = _scoped_asr_reports()
     except Exception:
         db.session.rollback()
         asr_reports = []
@@ -20343,10 +20424,9 @@ def user_hazard_reports():
 def user_asr_reports():
     if session.get('admin_role') in ('admin', 'safety_manager'):
         return redirect(url_for('asr_list'))
-    username, name = _user_identity()
     db.session.rollback()
     try:
-        reports = ASRReport.query.order_by(ASRReport.date.desc()).all()
+        reports = _scoped_asr_reports()
     except Exception:
         db.session.rollback()
         reports = []
