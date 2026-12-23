@@ -1,0 +1,39 @@
+{% if editable %}
+<form method="POST" action="/audit/a/{{ a.id }}/generate" style="margin-bottom:10px">
+  <button class="btn btn-nav">⚙ Generate Checklist</button>
+  <span class="au-muted">From the question library: {{ area }} · {{ a.standard or 'any standard' }}</span>
+</form>
+{% if items and not fill %}<div class="au-muted" style="margin-bottom:8px">Results can be recorded after the audit is scheduled.</div>{% endif %}
+{% endif %}
+{% if items %}
+<form method="POST" action="/audit/a/{{ a.id }}/checklist" enctype="multipart/form-data">
+  {% for i in items %}
+  {% set res = item_result(i) %}
+  <div class="au-card"><div class="au-body">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <strong>{{ loop.index }}. {{ i.question }}</strong>
+      {% if links.get(i.id) %}<a class="au-st st-Open" href="/audit/finding/{{ links[i.id].id }}">{{ links[i.id].finding_ref }}</a>{% endif %}</div>
+    <div class="au-muted">Reference: {{ i.reference or i.item_ref or '—' }}{% if i.standard %} · {{ i.standard }}{% endif %}</div>
+    {% if i.official_text %}<div class="au-quote">{{ i.official_text }}</div>{% endif %}
+    {% if fill %}
+    <div style="display:grid;grid-template-columns:180px 1fr 1fr;gap:8px;margin-top:8px">
+      <div><span class="au-lbl">Result</span><select name="result_{{ i.id }}"><option value="">Not answered</option>{% for r in results %}<option {% if res==r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div><span class="au-lbl">Comment</span><textarea name="comment_{{ i.id }}" rows="2">{{ i.comment or '' }}</textarea></div>
+      <div><span class="au-lbl">Evidence</span><textarea name="evidence_{{ i.id }}" rows="2">{{ i.evidence or '' }}</textarea>
+        <input type="file" name="file_{{ i.id }}" multiple style="margin-top:4px"/></div>
+    </div>
+    {% else %}
+    <div style="margin-top:6px;font-size:12.5px"><strong>{{ res or 'Not answered' }}</strong>{% if i.comment %} · {{ i.comment }}{% endif %}{% if i.evidence %}<div class="au-muted">Evidence: {{ i.evidence }}</div>{% endif %}</div>
+    {% endif %}
+    {% for d in files.get(i.id|string, []) %}<a class="au-muted" style="margin-right:10px" href="/audit/file/{{ d.id }}">📎 {{ d.filename }}</a>{% endfor %}
+  </div></div>
+  {% endfor %}
+  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button>{% endif %}
+</form>
+{% else %}<div class="au-card"><div class="au-body au-muted">No checklist yet.</div></div>{% endif %}
+{% if editable %}
+<div class="au-card" style="margin-top:12px"><h3>Add a question to this audit only</h3><div class="au-body">
+  <form method="POST" action="/audit/a/{{ a.id }}/question" style="display:grid;grid-template-columns:200px 1fr auto;gap:8px">
+    <input type="text" name="reference" placeholder="Reference (optional)" maxlength="200"/><input type="text" name="question" placeholder="Question" required/>
+    <button class="btn btn-outline btn-sm">Add</button></form></div></div>
+{% endif %}

@@ -1,0 +1,18 @@
+<div class="au-kpis">{% for k,v in counts.items() %}<div class="au-kpi"><b>{{ v }}</b><span>{{ k }}</span></div>{% endfor %}</div>
+<div class="au-card"><h3>Audit report</h3><div class="au-body">
+  <a class="btn btn-outline" href="/audit/a/{{ a.id }}/report.pdf" target="_blank">📄 {{ 'PDF report' if a.report_issued_date else 'Preview draft PDF' }}</a>
+  {% if a.report_issued_date %}<span class="au-muted">Issued {{ a.report_issued_date }} by {{ a.report_issued_by }}</span>
+    {% if a.summary %}<div class="au-quote">{{ a.summary }}</div>{% endif %}
+  {% elif may_issue %}
+    {% if rblock %}<div class="au-muted" style="margin-top:8px">Before the report can be issued:<ul>{% for b in rblock %}<li>{{ b }}</li>{% endfor %}</ul></div>
+    {% else %}<form method="POST" action="/audit/a/{{ a.id }}/issue" style="margin-top:10px">
+      <span class="au-lbl">Summary / conclusion</span><textarea name="summary" rows="3"></textarea>
+      <button class="btn btn-nav" style="margin-top:8px">Issue report</button></form>{% endif %}
+  {% endif %}
+</div></div>
+<div class="au-card"><h3>Closure</h3><div class="au-body">
+  {% if status=='Closed' %}Closed on {{ a.closure_date }} by {{ a.closed_by }}.
+  {% elif cblock %}<div class="au-muted">The audit can be closed only when all its findings are closed.<ul>{% for b in cblock %}<li>{{ b }}</li>{% endfor %}</ul></div>
+  {% elif may_close %}<form method="POST" action="/audit/a/{{ a.id }}/close" onsubmit="return confirm('Close this audit?')"><button class="btn btn-nav">Close audit</button></form>
+  {% else %}<span class="au-muted">Ready for the Quality Manager to close.</span>{% endif %}
+</div></div>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit Dashboard{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head"><div><div class="page-title">Audit Dashboard</div><div class="page-sub">{{ month_name }} · programme year {{ year }}</div></div>
+  <div style="display:flex;gap:6px"><a class="btn btn-outline btn-sm" href="/audit/notifications">🔔 Notifications{% if audit_unread %} ({{ audit_unread }}){% endif %}</a>
+  {% if can_manage %}<a class="btn btn-outline btn-sm" href="/audit/settings">⚙ Settings</a>{% endif %}</div></div>
+<div class="au-kpis">
+  <a class="au-kpi" href="/audit/schedule"><b>{{ this_month|length }}</b><span>Audits this month</span></a>
+  <a class="au-kpi" href="/audit/plan?year={{ year }}"><b>{{ completed }} / {{ planned }}</b><span>Completed / planned {{ year }}</span></a>
+  <a class="au-kpi" href="/audit/findings?status=open"><b>{{ open_findings|length }}</b><span>Open findings</span></a>
+  <a class="au-kpi" href="/audit/actions?show=overdue"><b style="{{ 'color:#b91c1c' if overdue }}">{{ overdue|length }}</b><span>Overdue actions</span></a>
+</div>
+<div style="display:flex;gap:6px;margin-bottom:12px">{% for y in [year-1,year,year+1] %}<a class="btn btn-sm {{ 'btn-nav' if y==year else 'btn-outline' }}" href="/audit/dashboard?year={{ y }}">{{ y }}</a>{% endfor %}</div>
+{% if planned %}<div class="au-card"><h3>Planned vs completed</h3><div class="au-body">
+  <div style="background:#e5e7eb;border-radius:6px;height:14px;overflow:hidden"><div style="width:{{ (completed*100/planned)|round|int }}%;background:var(--green);height:14px"></div></div>
+  <div class="au-muted" style="margin-top:4px">{{ (completed*100/planned)|round|int }}% of {{ planned }} audits closed</div></div></div>{% endif %}
+<div class="au-card"><h3>Audits this month</h3><div class="au-scroll"><table><tbody>
+  {% for s in this_month %}<tr><td><a href="/audit/a/{{ s.id }}">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.scheduled_date or 'Date not set' }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td></tr>
+  {% else %}<tr><td class="au-muted">No audits this month.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="au-card"><h3>Findings by department and level</h3><div class="au-scroll"><table>
+  <thead><tr><th>Department</th>{% for l in levels %}<th style="text-align:right">{{ l }}</th>{% endfor %}<th style="text-align:right">Total</th></tr></thead><tbody>
+  {% for name,row in by_dept %}<tr><td><strong>{{ name }}</strong></td>{% for l in levels %}<td style="text-align:right">{{ row[l] }}</td>{% endfor %}<td style="text-align:right"><strong>{{ row.values()|sum }}</strong></td></tr>
+  {% else %}<tr><td colspan="6" class="au-muted">No findings yet.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

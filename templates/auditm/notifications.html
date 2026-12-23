@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Audit Notifications{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head"><div><div class="page-title">Audit Notifications</div><div class="page-sub">Your audit notices and reminders.</div></div>
+  <form method="POST"><button class="btn btn-outline btn-sm">Mark all as read</button></form></div>
+<div class="au-card"><div class="au-scroll"><table>
+  <thead><tr><th>When</th><th>Notice</th><th>Email</th></tr></thead>
+  <tbody>
+  {% for n in rows %}
+    <tr style="{{ 'font-weight:700' if not n.is_read }}">
+      <td style="white-space:nowrap">{{ n.created_at.strftime('%d %b %Y %H:%M') }}</td>
+      <td><a href="/audit/notifications/{{ n.id }}/open">{{ n.title }}</a><div class="au-muted" style="font-weight:400">{{ n.body }}</div></td>
+      <td class="au-muted">{{ 'Sent' if n.email_status=='Sent' else 'Not sent' }}{% if n.email_status!='Sent' %}<div title="{{ n.email_status }}">{{ (n.email_status or '')[:40] }}</div>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="3" class="au-muted">No notifications yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

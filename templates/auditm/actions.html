@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Corrective Actions{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head"><div><div class="page-title">Corrective Actions</div><div class="page-sub">Root cause, corrective and preventive action for each assigned finding.</div></div></div>
+<div class="au-tabs">{% for k,l in [('open','Open'),('mine','Assigned to me'),('overdue','Overdue'),('review','Waiting for auditor / closure'),('all','All')] %}<a class="{{ 'on' if show==k }}" href="/audit/actions?show={{ k }}">{{ l }}</a>{% endfor %}</div>
+<div class="au-card">{% include "auditm/_findings_table.html" %}</div>
+{% endblock %}

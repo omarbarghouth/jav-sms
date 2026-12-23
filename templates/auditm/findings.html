@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Findings & Observations{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head"><div><div class="page-title">Findings &amp; Observations</div><div class="page-sub">Created automatically from audit checklists.</div></div></div>
+<form method="GET" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+  <select name="area" onchange="this.form.submit()"><option value="">All areas</option>{% for d in departments %}<option value="{{ d.id }}" {% if area==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  <select name="level" onchange="this.form.submit()"><option value="">All levels</option>{% for l in levels %}<option {% if level==l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="status" onchange="this.form.submit()"><option value="">All statuses</option><option value="open" {% if status=='open' %}selected{% endif %}>Not closed</option>{% for st in ['Open','Assigned','Submitted','Returned','Accepted','Closed'] %}<option {% if status==st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select>
+</form>
+<div class="au-card">{% include "auditm/_findings_table.html" %}</div>
+{% endblock %}

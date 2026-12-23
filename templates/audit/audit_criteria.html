@@ -3,13 +3,18 @@
 {% block content %}
 <div style="margin-bottom:14px"><a href="/audit-plans" style="color:var(--muted);font-size:13px">← Annual Audit Plan</a></div>
 <div class="page-title">Audit Criteria Library</div>
-<div class="page-sub">What each department is audited against: your own manuals, procedures and regulations. These lists load automatically when you plan an audit.</div>
+<div class="page-sub">What each department is audited against by Compliance &amp; Quality: your own manuals, procedures and the regulations that apply. These lists load automatically when you plan an audit.</div>
 
 <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#1e40af">
   The lists below are <strong>starter suggestions</strong>. Replace them with your company's real documents (for example the exact manual names and section numbers).
-  {% if not can_edit %}<br>Only the Safety Manager or an administrator can change them.{% endif %}
+  {% if not can_edit %}<br>Only Compliance &amp; Quality or an administrator can change them.{% endif %}
 </div>
 
+{% if can_edit %}
+<form method="POST" style="margin:-6px 0 16px"><input type="hidden" name="action" value="load_starter"/>
+  <button class="btn btn-outline btn-sm" type="submit" onclick="return confirm('Add any missing starter criteria? Your existing criteria stay as they are.')">Load starter criteria (adds only what is missing)</button>
+</form>
+{% endif %}
 <style>
   .cr-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
   .cr-head{background:var(--navy);color:#fff;padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;display:flex;justify-content:space-between}

@@ -96,7 +96,7 @@
     <div class="fg">
       <label>Audit Type *</label>
       <select name="audit_type" required>
-        {% for t in ['Internal','Compliance','IOSA','RAMP','External','Management Review','Follow-up'] %}
+        {% for t in ['Internal','Compliance','Process Audit','Supplier / Contractor','Safety (SMS)','IOSA','RAMP','External','Management Review','Follow-up'] %}
         <option {% if edit and edit.audit_type==t %}selected{% endif %}>{{ t }}</option>
         {% endfor %}
       </select>
@@ -119,11 +119,11 @@
         {% if (edit and (edit.risk_priority or 'Medium')==pr) or (not edit and pr=='Medium') %}checked{% endif %}/>{{ pr }}</label>
       {% endfor %}
     </div>
-    <div class="hint">High-risk areas are audited more often. Base it on past findings, hazard counts, SPI alerts or time since the last audit.</div>
+    <div class="hint">High-risk areas are audited more often. Base it on past findings, regulatory exposure, recent changes or time since the last audit.</div>
   </div>
   <div class="fg">
     <label>Reason for priority</label>
-    <textarea name="priority_reason" rows="2" placeholder="e.g. 3 open major findings, rising FOD reports, new procedure introduced">{{ edit.priority_reason if edit and edit.priority_reason else '' }}</textarea>
+    <textarea name="priority_reason" rows="2" placeholder="e.g. 3 open major findings, new regulation, not audited for 2 years">{{ edit.priority_reason if edit and edit.priority_reason else '' }}</textarea>
   </div>
 
   <div class="fg">
@@ -137,7 +137,7 @@
   </div>
   <div class="fg">
     <label>Specific requirement references</label>
-    <input type="text" name="iosa_reference" value="{{ edit.iosa_reference if edit else '' }}" placeholder="e.g. OM-A 8.3 / Annex 19 §3.3 / CARC-OPS-008"/>
+    <input type="text" name="iosa_reference" value="{{ edit.iosa_reference if edit else '' }}" placeholder="e.g. OM-A 8.3 / regulation clause / manual section"/>
   </div>
 
   <div class="sec">3 · Who</div>
@@ -166,7 +166,7 @@
   <div class="sec">4 · Scope &amp; Objectives</div>
   <div class="fg">
     <label>Audit Scope *</label>
-    <textarea name="scope" required rows="3" placeholder="What will be audited? e.g. crew training records, safety reporting compliance, FOD prevention procedures…">{{ edit.scope if edit else '' }}</textarea>
+    <textarea name="scope" required rows="3" placeholder="What will be audited? e.g. training records, document control, compliance with procedure X…">{{ edit.scope if edit else '' }}</textarea>
   </div>
   <div class="fg">
     <label>Objectives</label>
@@ -211,7 +211,7 @@
   <hr style="border:0;border-top:1px solid var(--border);margin:14px 0"/>
   <h4>How a plan moves</h4>
   <div class="big">
-    <strong>Draft</strong> → approved by the Safety Manager → <strong>scheduled</strong> with date and checklist → audit performed → findings → corrective actions → plan <strong>Completed</strong>.
+    <strong>Draft</strong> → approved by Compliance &amp; Quality → <strong>scheduled</strong> with date and checklist → audit performed → findings → corrective actions → plan <strong>Completed</strong>.
   </div>
 </aside>
 </div>

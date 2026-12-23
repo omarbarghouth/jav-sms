@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ f.finding_ref }}{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div style="margin-bottom:8px"><a class="au-muted" href="/audit/a/{{ a.id }}?tab=findings">← {{ a.number }}</a></div>
+<div class="au-head"><div><div class="page-title">{{ f.finding_ref }} · {{ f.record_type or 'Finding' }}</div>
+  <div class="page-sub">{{ area }} · audit {{ a.number }} · {{ f.severity or 'Level not set' }}</div></div>
+  <div>{% if overdue %}<span class="au-st st-Overdue">Overdue</span> {% endif %}<span class="au-st st-{{ f.status|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ f.status }}</span></div></div>
+
+<div class="au-card"><h3>From the checklist</h3><div class="au-body">
+  <div class="au-muted">Reference: {{ f.question_ref or f.standard_ref or '—' }}</div>
+  {% if f.official_text %}<div class="au-quote">{{ f.official_text }}</div>{% endif %}
+  <p style="margin:6px 0"><strong>Question:</strong> {{ f.question_text or f.finding_title or '—' }}</p>
+  <p style="margin:6px 0;white-space:pre-wrap"><strong>Comment:</strong> {{ f.auditor_comment or f.description or '—' }}</p>
+  <p style="margin:6px 0;white-space:pre-wrap"><strong>Evidence:</strong> {{ f.evidence or '—' }}</p>
+  {% for d in files %}<a class="au-muted" style="margin-right:10px" href="/audit/file/{{ d.id }}">📎 {{ d.filename }} ({{ d.uploaded_by }})</a>{% endfor %}
+</div></div>
+
+<div class="au-card"><h3>Level, responsible manager and due date</h3><div class="au-body">
+{% if can.assign %}
+  <form method="POST" action="/audit/finding/{{ f.id }}/assign"><div class="au-grid">
+    <div><label>Level *</label><select name="level" id="lvl" required><option value="">Select…</option>{% for l in levels %}<option {% if f.severity==l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label>Responsible manager</label><select name="responsible_id"><option value="">Select…</option>{% for u in users %}<option value="{{ u.id }}" {% if (f.responsible_id or a.responsible_id)==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+    <div><label>Due date</label><input type="date" name="due_date" id="due" value="{{ f.cap_due_date or '' }}"/></div></div>
+    <button class="btn btn-nav" style="margin-top:10px">Save</button></form>
+  <script>var DEF={{ defaults|tojson }};document.getElementById('lvl').addEventListener('change',function(){var d=document.getElementById('due');if(DEF[this.value])d.value=DEF[this.value];});</script>
+{% else %}
+  <div>{{ f.severity or 'Level not set' }} · {{ audit_user_name(f.responsible_id) }} · due {{ f.cap_due_date or '—' }}</div>
+{% endif %}
+</div></div>
+
+<div class="au-card"><h3>Corrective action</h3><div class="au-body">
+{% if f.status=='Returned' and f.revision_reason %}<div class="au-quote" style="border-color:#b91c1c"><strong>Returned by {{ f.reviewed_by }}:</strong> {{ f.revision_reason }}</div>{% endif %}
+{% if can.capa %}
+  <form method="POST" action="/audit/finding/{{ f.id }}/capa" enctype="multipart/form-data">
+    <span class="au-lbl">Root cause *</span><textarea name="root_cause" rows="2">{{ f.root_cause or '' }}</textarea>
+    <span class="au-lbl" style="margin-top:8px">Corrective action *</span><textarea name="corrective_action" rows="2">{{ f.corrective_action or '' }}</textarea>
+    <span class="au-lbl" style="margin-top:8px">Preventive action *</span><textarea name="preventive_action" rows="2">{{ f.preventive_action or '' }}</textarea>
+    <span class="au-lbl" style="margin-top:8px">Evidence</span><textarea name="evidence_notes" rows="2">{{ f.investigation_notes or '' }}</textarea>
+    <input type="file" name="files" multiple style="margin-top:6px"/>
+    <button class="btn btn-nav" style="margin-top:10px">Submit to auditor</button></form>
+{% else %}
+  <p style="margin:4px 0;white-space:pre-wrap"><strong>Root cause:</strong> {{ f.root_cause or '—' }}</p>
+  <p style="margin:4px 0;white-space:pre-wrap"><strong>Corrective action:</strong> {{ f.corrective_action or '—' }}</p>
+  <p style="margin:4px 0;white-space:pre-wrap"><strong>Preventive action:</strong> {{ f.preventive_action or '—' }}</p>
+  <p style="margin:4px 0;white-space:pre-wrap"><strong>Evidence:</strong> {{ f.investigation_notes or '—' }}</p>
+  {% if f.reviewed_by %}<div class="au-muted">Reviewed by {{ f.reviewed_by }} on {{ f.review_date }}</div>{% endif %}
+{% endif %}
+</div></div>
+
+{% if can.review %}
+<div class="au-card"><h3>Auditor review</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/review">
+    <span class="au-lbl">Reason (required to reject)</span><textarea name="reason" rows="2"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-nav" name="decision" value="accept">✔ Accept</button>
+      <button class="btn btn-danger" name="decision" value="reject">↩ Reject and return</button></div></form></div></div>
+{% endif %}
+{% if can.close %}
+<div class="au-card"><h3>Closure (Quality Manager)</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/close" onsubmit="return confirm('Close {{ f.finding_ref }}?')">
+    <span class="au-lbl">Closure notes</span><textarea name="closure_notes" rows="2"></textarea>
+    <button class="btn btn-nav" style="margin-top:8px">Close {{ 'observation' if is_obs else 'finding' }}</button></form></div></div>
+{% elif f.status=='Closed' %}
+<div class="au-card"><div class="au-body">Closed on {{ f.closure_date }} by {{ f.closure_verified_by }}.{% if f.closure_notes %} {{ f.closure_notes }}{% endif %}</div></div>
+{% elif can.mine %}<div class="au-muted">You cannot close your own finding. The Quality Manager closes it after the auditor accepts.</div>{% endif %}
+{% endblock %}

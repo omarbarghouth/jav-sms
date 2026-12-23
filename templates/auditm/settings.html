@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Audit Settings{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head"><div><div class="page-title">Audit Settings</div><div class="page-sub">Due days and reminder days. These are company choices, change them to match your procedures.</div></div></div>
+<div class="au-card" style="max-width:640px"><div class="au-body">
+  <form method="POST">
+    {% for key,value,label in items %}
+    <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:8px">
+      <span style="font-size:12.5px">{{ label }}</span><input type="number" min="0" max="730" name="{{ key }}" value="{{ value }}"/></div>
+    {% endfor %}
+    <button class="btn btn-nav">Save settings</button>
+  </form>
+  <form method="POST" style="margin-top:10px"><input type="hidden" name="action" value="run"/>
+    <button class="btn btn-outline btn-sm">Run the reminder check now</button></form>
+</div></div>
+{% if history %}<div class="au-card" style="max-width:640px"><h3>Changes</h3><div class="au-scroll"><table>
+  {% for h in history %}<tr><td>{{ h.at.strftime('%d %b %Y %H:%M') }}</td><td>{{ h.username }}</td><td>{{ h.entity_id }}</td><td>{{ h.old_value or '—' }} → {{ h.new_value or h.action }}</td></tr>{% endfor %}
+</table></div></div>{% endif %}
+{% endblock %}

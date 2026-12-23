@@ -1,0 +1,20 @@
+{% set _au_open = request.path.startswith('/audit/') or request.path == '/audit/' %}
+<a href="#" class="nav-a {{ 'active' if _au_open }}" data-tip="Audit" style="margin-top:8px"
+   onclick="var m=document.getElementById('auditSub');var o=m.style.display==='none';m.style.display=o?'':'none';this.querySelector('.au-caret').textContent=o?'▾':'▸';return false;">
+  <span class="nav-icon">🏛</span><span class="nav-label">Audit</span>
+  {% if audit_unread %}<span class="nav-badge" title="Unread audit notifications" onclick="event.stopPropagation();location.href='/audit/notifications';return false;">{{ audit_unread }}</span>{% endif %}
+  <span class="au-caret" style="margin-left:auto">{{ '▾' if _au_open else '▸' }}</span>
+</a>
+<div id="auditSub" {% if not _au_open %}style="display:none"{% endif %}>
+  {% for href,icon,label,match in [
+      ('/audit/dashboard','▦','Audit Dashboard',['/audit/dashboard','/audit/settings','/audit/notifications']),
+      ('/audit/plan','📋','Annual Audit Plan',['/audit/plan']),
+      ('/audit/schedule','📅','Audit Schedule',['/audit/schedule','/audit/a/']),
+      ('/audit/checklists','☑','Audit Checklists',['/audit/checklists']),
+      ('/audit/findings','🔍','Findings & Observations',['/audit/finding']),
+      ('/audit/actions','🛠','Corrective Actions',['/audit/actions']),
+      ('/audit/reports','📄','Audit Reports',['/audit/reports'])] %}
+  {% set hit = namespace(on=false) %}{% for m in match %}{% if request.path.startswith(m) %}{% set hit.on = true %}{% endif %}{% endfor %}
+  <a href="{{ href }}" class="nav-a {{ 'active' if hit.on }}" data-tip="{{ label }}" style="padding-left:24px"><span class="nav-icon">{{ icon }}</span><span class="nav-label">{{ label }}</span></a>
+  {% endfor %}
+</div>

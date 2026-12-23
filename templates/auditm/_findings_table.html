@@ -1,0 +1,12 @@
+<div class="au-scroll"><table>
+  <thead><tr><th>Number</th><th>Audit / area</th><th>Level</th><th>Question / comment</th><th>Responsible</th><th>Due</th><th>Status</th></tr></thead><tbody>
+  {% for f in rows %}<tr>
+    <td style="white-space:nowrap"><a href="/audit/finding/{{ f.id }}"><strong>{{ f.finding_ref }}</strong></a><div class="au-muted">{{ f.record_type or 'Finding' }}</div></td>
+    <td><a href="/audit/a/{{ f.schedule_id }}">{{ f.schedule.number }}</a><div class="au-muted">{{ f.schedule.department.name if f.schedule.department else '' }}</div></td>
+    <td>{{ f.severity or 'Not set' }}</td>
+    <td style="max-width:320px">{{ (f.question_text or f.finding_title or '')[:110] }}<div class="au-muted">{{ (f.auditor_comment or '')[:110] }}</div></td>
+    <td>{{ audit_user_name(f.responsible_id) }}</td>
+    <td style="white-space:nowrap">{{ f.cap_due_date or '—' }}{% if audit_overdue(f) %} <span class="au-st st-Overdue">Overdue</span>{% endif %}</td>
+    <td><span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}">{{ f.status }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="au-muted">Nothing to show.</td></tr>{% endfor %}
+</tbody></table></div>

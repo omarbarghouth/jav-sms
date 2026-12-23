@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Annual Audit Plan {{ year }}{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div class="au-head">
+  <div><div class="page-title">Annual Audit Plan {{ year }}</div>
+    <div class="page-sub">Areas in rows, months in columns. The Accountable Manager approves the plan.</div></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    {% for y in years %}<a class="btn btn-sm {{ 'btn-nav' if y==year else 'btn-outline' }}" href="/audit/plan?year={{ y }}">{{ y }}</a>{% endfor %}
+  </div>
+</div>
+
+{% if drafts %}
+<div class="au-card"><div class="au-body" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+  <div><strong>{{ drafts|length }} entr{{ 'y' if drafts|length==1 else 'ies' }} waiting for approval.</strong>
+    <div class="au-muted">Approving creates one audit record for each planned audit.</div></div>
+  {% if can_approve %}
+  <form method="POST" action="/audit/plan/approve" onsubmit="return confirm('Approve the {{ year }} audit plan?')">
+    <input type="hidden" name="year" value="{{ year }}"/><button class="btn btn-nav">✔ Approve {{ year }} plan</button></form>
+  {% else %}<span class="au-muted">Awaiting the Accountable Manager.</span>{% endif %}
+</div></div>
+{% endif %}
+
+<div class="au-card"><div class="au-scroll">
+<table style="min-width:860px;table-layout:fixed">
+  <thead><tr><th style="width:130px">Area</th>{% for m in months %}<th style="text-align:center;width:7%">{{ m[:3] }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for d in departments %}
+    <tr><td><strong>{{ d.name }}</strong></td>
+    {% for m in range(1,13) %}<td style="padding:4px">
+      {% for p in matrix[d.id][m] %}
+        {% set a = p.schedules[0] if p.schedules else none %}
+        {% set st = audit_status(a) if a else ('Draft' if p.approval_status!='Approved' else 'Planned') %}
+        <a class="au-chip st-{{ st|replace(' ','-') }}" title="{{ a.number if a else 'Draft' }} · {{ p.audit_type }} · {{ p.standard or '' }} · {{ p.responsible_manager or '' }} · {{ st }}"
+           href="{% if a %}/audit/a/{{ a.id }}{% elif can_manage %}/audit/plan?year={{ year }}&edit={{ p.id }}#form{% else %}#{% endif %}">
+          {{ p.audit_type }}<br><span style="font-weight:500">{{ "#" ~ a.number.split("-")[-1] if a else "Draft" }}</span></a>
+      {% endfor %}
+    </td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+
+{% if can_manage %}
+<div class="au-card" id="form"><h3>{{ 'Edit draft entry' if edit else 'Add a planned audit' }}</h3>
+<div class="au-body">
+  <form method="POST" action="{{ '/audit/plan/' ~ edit.id ~ '/edit' if edit else '/audit/plan?year=' ~ year }}">
+    <div class="au-grid">
+      <div><label>Area *</label><select name="department_id" required><option value="">Select…</option>
+        {% for d in departments %}<option value="{{ d.id }}" {% if edit and edit.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+      <div><label>Audit type *</label><select name="audit_type" required>{% for t in types %}<option {% if edit and edit.audit_type==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label>Standard *</label><select name="standard" required>{% for t in standards %}<option {% if edit and edit.standard==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label>Year *</label><select name="year">{% for y in years %}<option {% if y==(edit.year if edit else year) %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+      <div><label>Planned month *</label><select name="month" required><option value="">Select…</option>
+        {% for m in months %}<option value="{{ loop.index }}" {% if edit and edit.month==loop.index %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+      <div><label>Responsible manager *</label><select name="responsible_id" required><option value="">Select…</option>
+        {% for u in users %}<option value="{{ u.id }}" {% if edit and edit.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+    </div>
+    <div style="margin-top:10px"><span class="au-lbl">Scope (optional)</span><textarea name="scope" rows="2">{{ edit.scope if edit and edit.scope else '' }}</textarea></div>
+    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-nav">{{ 'Save entry' if edit else 'Add to plan' }}</button>
+      {% if edit %}<a class="btn btn-outline" href="/audit/plan?year={{ year }}">Cancel</a>{% endif %}</div>
+  </form>
+  {% if edit and edit.approval_status!='Approved' %}
+  <form method="POST" action="/audit/plan/{{ edit.id }}/delete" style="margin-top:8px" onsubmit="return confirm('Remove this draft entry?')">
+    <button class="btn btn-danger btn-sm">🗑 Remove draft entry</button></form>
+  {% endif %}
+</div></div>
+{% endif %}
+{% endblock %}

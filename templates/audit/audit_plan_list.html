@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Annual Audit Plan{% endblock %}
+{% block title %}Annual Audit Programme{% endblock %}
 {% block content %}
-<div class="page-title">Annual Audit Plan</div>
-<div class="page-sub">Safety assurance programme · risk-based priority · approval · coverage by department (ICAO Annex 19, ISO 19011 principles)</div>
+<div class="page-title">Annual Audit Programme</div>
+<div class="page-sub">Compliance &amp; Quality audit programme · risk-based priority · approval · coverage of every department (ISO 19011 principles)</div>
 
 <!-- ═══ ALERT BANNERS ════════════════════════════════════════════════════════ -->
 {% if alerts_this_month %}
@@ -133,7 +133,7 @@
                  'July','August','September','October','November','December'] %}
 {% set TC = {'Internal':'b-blue','Compliance':'b-yellow','IOSA':'b-purple',
              'RAMP':'b-orange','External':'b-red','Management Review':'b-gray',
-             'Follow-up Audit':'b-gray','Internal Safety Audit':'b-blue'} %}
+             'Follow-up':'b-gray','Process Audit':'b-blue','Supplier / Contractor':'b-orange','Safety (SMS)':'b-blue'} %}
 
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:20px">
   <!-- Table header bar -->
@@ -141,7 +141,7 @@
     <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px">
       Annual Audit Programme — {{ year_f }}
     </span>
-    <span style="color:var(--gold2);font-size:11px">ICAO Annex 19 · AviaS/SMS/001</span>
+    <span style="color:var(--gold2);font-size:11px">Compliance &amp; Quality · AviaS</span>
   </div>
 
   <div style="overflow-x:auto">
@@ -395,7 +395,7 @@
   <span>🔔 = Audit due this month</span>
   <span>⚠ = Overdue (month has passed)</span>
   <span>▶ Schedule = convert plan into a live audit</span>
-  <span>✔ Approve = Safety Manager signs off the plan; only approved plans can be scheduled</span>
+  <span>✔ Approve = Compliance &amp; Quality signs off the plan; only approved plans can be scheduled</span>
 </div>
 
 {% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ a.number }}{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div style="margin-bottom:8px"><a href="/audit/plan{% if a.plan %}?year={{ a.plan.year }}{% endif %}" class="au-muted">← Annual Audit Plan</a></div>
+<div class="au-head">
+  <div><div class="page-title">{{ a.number }} · {{ area }}</div>
+    <div class="page-sub">{{ a.audit_type }} audit · {{ a.standard or 'No standard set' }}</div></div>
+  <span class="au-st st-{{ status|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ status }}</span>
+</div>
+<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px">
+  {% set at = flow.index(status) if status in flow else 0 %}
+  {% for st in flow %}<div style="flex:1;min-width:90px;text-align:center;font-size:10px;font-weight:800;padding:5px;border-radius:4px;{{ 'background:var(--navy);color:#fff' if loop.index0<=at else 'background:#e5e7eb;color:#64748b' }}">{{ st }}</div>{% endfor %}
+</div>
+<div class="au-tabs">{% for key,label in tabs %}<a class="{{ 'on' if key==tab }}" href="/audit/a/{{ a.id }}?tab={{ key }}">{{ label }}</a>{% endfor %}</div>
+{% include "auditm/tab_" ~ tab ~ ".html" ignore missing %}
+{% endblock %}

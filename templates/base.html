@@ -324,14 +324,7 @@
     <a href="/actions?status=Open" class="nav-a {% if request.path=='/actions' and request.args.get('status')=='Open' %}active{% endif %}" data-tip="Open"><span class="nav-icon">◆</span><span class="nav-label">Open Actions</span></a>
     <a href="/actions?status=Overdue" class="nav-a {% if request.args.get('status')=='Overdue' %}active{% endif %}" data-tip="Overdue"><span class="nav-icon">⏱</span><span class="nav-label">Overdue</span>{% if nav_overdue > 0 %}<span class="nav-badge">{{ nav_overdue }}</span>{% endif %}</a>
 
-    <div class="sb-section">Audit &amp; Compliance</div>
-    <a href="/audit-dashboard" class="nav-a {% if request.path=='/audit-dashboard' %}active{% endif %}" data-tip="Audit Dashboard"><span class="nav-icon">🏛</span><span class="nav-label">Audit Dashboard</span></a>
-    <a href="/audit-plans" class="nav-a {% if '/audit-plan' in request.path %}active{% endif %}" data-tip="Audit Plans"><span class="nav-icon">📋</span><span class="nav-label">Audit Plans</span></a>
-    <a href="/audit-schedule-calendar" class="nav-a {% if 'schedule-calendar' in request.path %}active{% endif %}" data-tip="Calendar"><span class="nav-icon">📅</span><span class="nav-label">Audit Calendar</span></a>
-    <a href="/audit-schedule" class="nav-a {% if '/audit-schedule' in request.path and 'calendar' not in request.path and '/audit-plan' not in request.path %}active{% endif %}" data-tip="Schedule"><span class="nav-icon">🗓</span><span class="nav-label">Audit Schedule</span></a>
-    <a href="/audit-checklists" class="nav-a {% if 'checklists' in request.path %}active{% endif %}" data-tip="Checklists"><span class="nav-icon">☑</span><span class="nav-label">Checklist Manager</span></a>
-    <a href="/audit-findings-report" class="nav-a {% if 'findings-report' in request.path %}active{% endif %}" data-tip="Findings"><span class="nav-icon">🔍</span><span class="nav-label">Findings Report</span></a>
-    <a href="/audit-assurance" class="nav-a {% if '/audit-assurance' in request.path %}active{% endif %}" data-tip="Assurance Engine"><span class="nav-icon">⊕</span><span class="nav-label">Assurance Engine</span>{% if nav_avi_open and nav_avi_open > 0 %}<span class="nav-badge">{{ nav_avi_open }}</span>{% endif %}</a>
+    {% include "auditm/_sidebar.html" %}
 
     <div class="sb-section">Investigation</div>
     <a href="/investigations" class="nav-a {% if '/investigations' in request.path %}active{% endif %}" data-tip="Investigations"><span class="nav-icon">🔎</span><span class="nav-label">Investigations</span></a>
@@ -399,10 +392,7 @@
     {% if has_perm('dept_actions') %}<a href="/user/dept-actions" class="nav-a {% if request.path=='/user/dept-actions' %}active{% endif %}" data-tip="Dept Actions"><span class="nav-icon">◈</span><span class="nav-label">Department Actions</span></a>{% endif %}
     {% endif %}
 
-    {% if has_perm('audit_findings') %}
-    <div class="sb-section">Audit &amp; Compliance</div>
-    <a href="/user/audit-findings" class="nav-a {% if request.path=='/user/audit-findings' %}active{% endif %}" data-tip="Audit Findings"><span class="nav-icon">🔍</span><span class="nav-label">Audit Findings</span></a>
-    {% endif %}
+    {% if audit_menu_visible or has_perm('audit_findings') %}{% include "auditm/_sidebar.html" %}{% endif %}
 
     {% if has_perm('investigations') %}
     <div class="sb-section">Investigation</div>

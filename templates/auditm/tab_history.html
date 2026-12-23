@@ -1,0 +1,8 @@
+<div class="au-card"><h3>History</h3><div class="au-scroll"><table>
+  <thead><tr><th>When (UTC)</th><th>User</th><th>Record</th><th>Change</th><th>Old value</th><th>New value</th></tr></thead><tbody>
+  {% for h in history %}<tr><td style="white-space:nowrap">{{ h.at.strftime('%d %b %Y %H:%M') }}</td><td>{{ h.username }}</td>
+    <td>{{ {'Schedule':'Audit','Plan':'Plan','Checklist':'Checklist item','Finding':'Finding','File':'Evidence file'}.get(h.entity, h.entity) }} {{ labels.get(h.entity_id,'') }}</td>
+    <td>{{ h.field|replace('_',' ') if h.field else h.action }}</td>
+    <td style="max-width:220px">{{ (h.old_value or '—')[:120] }}</td><td style="max-width:220px">{{ (h.new_value or '—')[:120] }}</td></tr>
+  {% else %}<tr><td colspan="6" class="au-muted">No changes recorded.</td></tr>{% endfor %}
+</tbody></table></div></div>
