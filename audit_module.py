@@ -307,6 +307,52 @@ def area_name(s):
     return s.department.name if s.department else '—'
 
 
+# ── Who answers for an area ─────────────────────────────────────────────────
+def area_manager_id(department_id):
+    """The Responsible Manager of a department, else its department manager."""
+    if not department_id:
+        return None
+    for r in (ROLE_RM, 'dept_manager'):
+        u = User.query.filter_by(role=r, department_id=department_id, is_active=True).order_by(User.id).first()
+        if u:
+            return u.id
+    return None
+
+
+def responsible_for(s):
+    """Who receives this audit's findings."""
+    chosen = User.query.get(s.responsible_id) if s.responsible_id else None
+    if chosen and chosen.is_active and (chosen.role == ROLE_RM or chosen.department_id == s.department_id):
+        return chosen.id
+    return area_manager_id(s.department_id) or (chosen.id if chosen and chosen.is_active else None)
+
+
+def send_findings(s):
+    """Give every open finding to its responsible manager and tell them."""
+    default = responsible_for(s)
+    sent = 0
+    for f in s.findings:
+        if is_obs(f) or f.status not in ('Open',):
+            continue
+        uid = f.responsible_id or default
+        if not uid:
+            continue
+        if not f.severity:
+            f.severity = 'Level 2'
+        f.record_type = 'Finding'
+        f.responsible_id = uid
+        f.assigned_to = f.cap_responsible = user_name(uid)
+        f.assigned_dept = area_name(s)[:100]
+        f.assigned_date = date.today().isoformat()
+        f.cap_due_date = f.cap_due_date or due_default(f.severity)
+        f.status = 'Assigned'
+        notify([uid], f'assign:{f.id}:{uid}', 'New finding for your area',
+               f'{f.finding_ref} ({f.severity}) from audit {s.number}, {area_name(s)}. '
+               f'Please send your corrective action by {f.cap_due_date}.', f'/audit/finding/{f.id}')
+        sent += 1
+    return sent
+
+
 # ── Notifications (in the system + email) ────────────────────────────────────
 def notify(user_ids, key, title, body, link):
     """Create one notification per user. `key` stops the same notice being sent twice."""
@@ -338,6 +384,13 @@ def role_ids(*roles):
     return [u.id for u in User.query.filter(User.role.in_(roles), User.is_active.is_(True)).all()]
 
 
+def send_waiting():
+    """Issued reports whose findings are still without a manager."""
+    for s in AuditSchedule.query.filter(AuditSchedule.status == 'Report Issued').all():
+        send_findings(s)
+    db.session.flush()
+
+
 def run_reminders(today=None):
     """30-day notice, 7-day reminder, finding due reminders and overdue alerts."""
     today = today or date.today()
@@ -363,6 +416,7 @@ def run_reminders(today=None):
                    'Audit reminder',
                    f'Reminder: audit {s.number} ({area_name(s)}) is due on {target.isoformat()}.', link)
 
+    send_waiting()
     remind = setting_int('finding_reminder_days')
     for f in AuditFinding.query.filter(AuditFinding.record_type == 'Finding',
                                        AuditFinding.status.in_(['Assigned', 'Returned'])).all():
@@ -412,7 +466,15 @@ def audit_context():
                         or AuditSchedule.query.filter_by(responsible_id=u.id).first() is not None
         except Exception:
             db.session.rollback()
-    return dict(audit_unread=unread, audit_menu_visible=visible)
+    pending = []
+    if session.get('admin_logged_in') and request.path == '/user/dashboard':
+        try:
+            if me():
+                pending = AuditFinding.query.filter(AuditFinding.responsible_id == me().id,
+                                                    AuditFinding.status.in_(['Assigned', 'Returned'])).all()
+        except Exception:
+            db.session.rollback()
+    return dict(audit_unread=unread, audit_menu_visible=visible, audit_pending=pending)
 
 
 @audit.app_template_global()
@@ -481,9 +543,8 @@ def _plan_from_form(p, f):
     p.month = int(f['month'])
     p.department_id = int(f['department_id'])
     p.audit_type = f['audit_type'] if f['audit_type'] in AUDIT_TYPES else AUDIT_TYPES[0]
-    p.standard = f['standard'] if f['standard'] in STANDARDS else STANDARDS[-1]
-    p.responsible_id = int(f['responsible_id'])
-    p.responsible_manager = user_name(p.responsible_id)
+    p.responsible_id = f.get('responsible_id', type=int) or area_manager_id(p.department_id)
+    p.responsible_manager = user_name(p.responsible_id) if p.responsible_id else ''
     p.scope = f.get('scope', '').strip()
 
 
@@ -507,8 +568,8 @@ def plan():
         if not can_manage():
             return deny('Only the Quality Manager or an Admin can add to the plan.')
         f = request.form
-        if not all(f.get(k) for k in ('year', 'month', 'department_id', 'audit_type', 'standard', 'responsible_id')):
-            return deny('Please fill in area, type, standard, month and responsible manager.')
+        if not all(f.get(k) for k in ('year', 'month', 'department_id', 'audit_type')):
+            return deny('Please fill in area, audit type and month.')
         p = AuditPlan(id=_new_id('PLAN'), status='Planned', approval_status='Draft')
         _plan_from_form(p, f)
         db.session.add(p)
@@ -609,6 +670,33 @@ def auditor_pool():
                              User.role.in_([ROLE_AUDITOR, ROLE_QM, ROLE_ADMIN])).order_by(User.full_name).all()
 
 
+def next_step(s):
+    """One plain sentence: what has to happen now, who does it, and where."""
+    st = display_status(s)
+    if st in ('Planned', 'Notified'):
+        return ('Choose the auditors, date, time and place.', 'Quality Manager', 'team', 'Schedule audit')
+    if st == 'Scheduled':
+        if not checklist_items(s):
+            return ('Prepare the checklist.', 'Lead auditor', 'checklist', 'Open checklist')
+        return ('Do the audit and record a result for each question.', 'Lead auditor', 'checklist', 'Open checklist')
+    if st == 'In Progress':
+        left = sum(1 for i in checklist_items(s) if not item_result(i))
+        if left:
+            return (f'{left} question(s) still need a result.', 'Lead auditor', 'checklist', 'Open checklist')
+        return ('Issue the report. Findings then go to the responsible manager.', 'Lead auditor', 'report',
+                'Issue report')
+    if st == 'Report Issued':
+        open_ = [f for f in s.findings if not is_obs(f) and f.status != 'Closed']
+        if not open_:
+            return ('All findings are closed. Close the audit.', 'Quality Manager', 'report', 'Close audit')
+        if any(f.status in ('Open', 'Assigned', 'Returned') for f in open_):
+            return ('Waiting for root cause and corrective action.', 'Responsible Manager', 'findings', 'View findings')
+        if any(f.status == 'Submitted' for f in open_):
+            return ('Review the corrective action: accept or return.', 'Auditor', 'findings', 'View findings')
+        return ('Close the accepted finding(s).', 'Quality Manager', 'findings', 'View findings')
+    return None
+
+
 @audit.route('/a/<sid>')
 @login_required
 def audit_page(sid):
@@ -619,6 +707,8 @@ def audit_page(sid):
     ctx = dict(a=s, tab=tab, tabs=TABS, status=display_status(s), flow=STATUS_FLOW, area=area_name(s),
                months=MONTHS, team=[User.query.get(i) for i in team_ids(s)],
                can_manage=can_manage(), can_audit=can_audit(s), is_lead=is_lead(s), uid=my_id())
+    ctx['next_step'] = next_step(s)
+    ctx['manager_id'] = responsible_for(s)
     if tab in TAB_CONTEXT:
         ctx.update(TAB_CONTEXT[tab](s))
     return render_template('auditm/audit.html', **ctx)
@@ -749,7 +839,7 @@ def download_file(fid):
 def _question_from_form(qn, f):
     dep = f.get('department_id', type=int)
     qn.department_id = dep or None
-    qn.standard = f.get('standard') if f.get('standard') in STANDARDS else STANDARDS[-1]
+    qn.standard = ''
     qn.reference = f.get('reference', '').strip()[:200]
     qn.official_text = f.get('official_text', '').strip()
     qn.question = f.get('question', '').strip()
@@ -780,22 +870,18 @@ def checklists():
                 _question_from_form(qn, request.form)
                 flash('✓ Question updated.', 'success')
         db.session.commit()
-        return redirect(url_for('audit.checklists', area=request.args.get('area', ''),
-                                standard=request.args.get('standard', '')))
+        return redirect(url_for('audit.checklists', area=request.args.get('area', '')))
     area = request.args.get('area', '')
-    std = request.args.get('standard', '')
     q = AuditQuestion.query
     if area.isdigit():
         q = q.filter(AuditQuestion.department_id == int(area))
-    if std:
-        q = q.filter(AuditQuestion.standard == std)
     edit = AuditQuestion.query.get(request.args.get('edit', type=int) or 0)
-    return render_template('auditm/checklists.html', rows=q.order_by(AuditQuestion.standard, AuditQuestion.id).all(),
-                           departments=Department.query.order_by(Department.name).all(), standards=STANDARDS,
-                           area=area, std=std, edit=edit, can_manage=can_manage())
+    return render_template('auditm/checklists.html', rows=q.order_by(AuditQuestion.department_id, AuditQuestion.id).all(),
+                           departments=Department.query.order_by(Department.name).all(),
+                           area=area, edit=edit, can_manage=can_manage())
 
 
-IMPORT_COLUMNS = ['Area', 'Standard', 'Reference', 'Official text', 'Question']
+IMPORT_COLUMNS = ['Area', 'Reference', 'Official text', 'Question']
 
 
 @audit.route('/checklists/template.xlsx')
@@ -809,11 +895,10 @@ def import_template():
     ws.append(IMPORT_COLUMNS)
     for cell in ws[1]:
         cell.font = Font(bold=True)
-    for col, width in zip('ABCDE', (26, 20, 22, 60, 60)):
+    for col, width in zip('ABCD', (26, 22, 60, 60)):
         ws.column_dimensions[col].width = width
     info = wb.create_sheet('Instructions')
     info.append(['Area: department name or code. Leave empty for a question that applies to every area.'])
-    info.append(['Standard: one of ' + ', '.join(STANDARDS)])
     info.append(['Reference and Official text: copy from the source. Leave empty if you do not have them.'])
     info.append(['Question: required.'])
     info.column_dimensions['A'].width = 110
@@ -840,37 +925,33 @@ def import_questions():
         return deny('That file could not be read as an Excel workbook.')
     cell = lambda v: '' if v is None else str(v).strip()
     header = [cell(v).lower() for v in (rows[0] if rows else [])]
-    if 'question' not in header or 'standard' not in header:
+    if 'question' not in header:
         return deny('The first row must have the column names. Download the template.')
     col = {name.lower(): header.index(name.lower()) for name in IMPORT_COLUMNS if name.lower() in header}
     areas = {}
     for d in Department.query.all():
         areas[d.name.lower()] = d.id
         areas[d.code.lower()] = d.id
-    standards = {t.lower(): t for t in STANDARDS}
-    have = {(q.department_id, q.standard, q.reference or '', q.question) for q in AuditQuestion.query.all()}
+    have = {(q.department_id, q.reference or '', q.question) for q in AuditQuestion.query.all()}
     added, skipped, errors = 0, 0, []
     for n, row in enumerate(rows[1:], start=2):
         get = lambda k: cell(row[col[k]]) if k in col and col[k] < len(row) else ''
         if not any(cell(v) for v in row):
             continue
-        area, std = get('area').lower(), get('standard').lower()
+        area = get('area').lower()
         if area and area != 'all' and area not in areas:
             errors.append(f'row {n}: unknown area "{get("area")}"')
-            continue
-        if std not in standards:
-            errors.append(f'row {n}: unknown standard "{get("standard")}"')
             continue
         if not get('question'):
             errors.append(f'row {n}: no question')
             continue
-        key = (areas.get(area), standards[std], get('reference')[:200], get('question'))
+        key = (areas.get(area), get('reference')[:200], get('question'))
         if key in have:
             skipped += 1
             continue
         have.add(key)
-        db.session.add(AuditQuestion(department_id=key[0], standard=key[1], reference=key[2],
-                                     official_text=get('official text'), question=key[3]))
+        db.session.add(AuditQuestion(department_id=key[0], standard='', reference=key[1],
+                                     official_text=get('official text'), question=key[2]))
         added += 1
     db.session.commit()
     flash(f'✓ {added} question(s) imported. {skipped} duplicate(s) skipped.', 'success')
@@ -913,8 +994,6 @@ def generate_checklist(sid):
     q = AuditQuestion.query.filter(AuditQuestion.is_active.is_(True),
                                    db.or_(AuditQuestion.department_id == s.department_id,
                                           AuditQuestion.department_id.is_(None)))
-    if s.standard:
-        q = q.filter(AuditQuestion.standard == s.standard)
     have = {i.question_id for i in checklist_items(s)}
     seq = len(have)
     added = 0
@@ -922,7 +1001,7 @@ def generate_checklist(sid):
         if qn.id in have:
             continue
         db.session.add(AuditChecklist(
-            schedule_id=s.id, category=qn.standard, standard=qn.standard, question_id=qn.id,
+            schedule_id=s.id, category=area_name(s)[:100], question_id=qn.id,
             reference=qn.reference, item_ref=(qn.reference or '')[:30], official_text=qn.official_text,
             question=qn.question, sequence=seq + added))
         added += 1
@@ -930,8 +1009,8 @@ def generate_checklist(sid):
     if added:
         flash(f'✓ {added} question(s) added to the checklist.', 'success')
     else:
-        flash(f'No new questions for {area_name(s)} and {s.standard or "any standard"}. '
-              'Add or import them under Audit Checklists.', 'warning')
+        flash(f'No new questions for {area_name(s)}. Type them below, or add them under Audit Checklists.',
+              'warning')
     return back_to(sid, 'checklist')
 
 
@@ -944,7 +1023,7 @@ def add_adhoc_question(sid):
     text_ = request.form.get('question', '').strip()
     if text_:
         ref = request.form.get('reference', '').strip()[:200]
-        db.session.add(AuditChecklist(schedule_id=s.id, category=s.standard, standard=s.standard,
+        db.session.add(AuditChecklist(schedule_id=s.id, category=area_name(s)[:100],
                                       question=text_, reference=ref, item_ref=ref[:30],
                                       sequence=len(checklist_items(s))))
         db.session.commit()
@@ -973,7 +1052,7 @@ def save_checklist(sid):
         item.response = RESULT_TO_LEGACY[result]
         item.comment, item.evidence = comment, evidence
         save_files(s, 'checklist', item.id, request.files.getlist(f'file_{item.id}'))
-        sync_finding(s, item, result)
+        sync_finding(s, item, result, request.form.get(f'level_{item.id}', ''))
         answered = answered or bool(result)
     if answered and display_status(s) == 'Scheduled':
         s.status = 'In Progress'
@@ -984,7 +1063,7 @@ def save_checklist(sid):
 
 
 # ═══ STEP 5 · FINDINGS AND OBSERVATIONS (created from the checklist) ════════
-def sync_finding(s, item, result):
+def sync_finding(s, item, result, level=''):
     """Non-compliant creates a finding, Observation creates an observation."""
     f = AuditFinding.query.filter_by(checklist_id=item.id).first()
     wanted = {'Non-compliant': 'Finding', 'Observation': 'Observation'}.get(result)
@@ -1012,9 +1091,13 @@ def sync_finding(s, item, result):
         f.auditor_comment = item.comment
         f.evidence = item.evidence
         f.standard_ref = (f.question_ref or '')[:100]
-        f.category = (item.standard or s.standard or '')[:50]
+        f.category = area_name(s)[:50]
         f.finding_title = (item.question or '')[:200]
         f.description = item.comment or item.question
+    if wanted == 'Finding' and level in ('Level 1', 'Level 2') and f.status in ('Open', 'Assigned', 'Returned'):
+        f.severity = level
+    elif wanted == 'Finding' and not f.severity:
+        f.severity = 'Level 2'
     db.session.flush()
     item.linked_finding_id = f.id
     for doc in AuditFile.query.filter_by(audit_id=s.id, entity='checklist', entity_id=str(item.id)).all():
@@ -1062,9 +1145,8 @@ def rights(f, s):
     """What the signed-in user may do with this finding right now."""
     uid = my_id()
     mine = f.responsible_id is not None and f.responsible_id == uid
-    open_audit = display_status(s) != 'Closed'
     return dict(
-        assign=open_audit and is_lead(s) and not mine and f.status in ('Open', 'Assigned', 'Returned'),
+        assign=is_lead(s) and not mine and f.status in ('Open', 'Assigned', 'Returned'),
         capa=mine and f.status in ('Assigned', 'Returned'),
         review=(is_team(s) or is_admin()) and not mine and f.status == 'Submitted',
         close=role() == ROLE_QM and not mine and f.status != 'Closed' and (is_obs(f) or f.status == 'Accepted'),
@@ -1095,6 +1177,8 @@ TAB_CONTEXT['actions'] = lambda s: dict(rows=sorted(s.findings, key=lambda f: f.
 @audit.route('/findings')
 @login_required
 def findings():
+    send_waiting()
+    db.session.commit()
     rows = visible_findings()
     level, status, area = (request.args.get(k, '') for k in ('level', 'status', 'area'))
     if level:
@@ -1263,11 +1347,9 @@ def report_blockers(s):
     unanswered = sum(1 for i in items if not item_result(i))
     if unanswered:
         out.append(f'{unanswered} checklist question(s) not answered.')
-    for f in s.findings:
-        if not f.severity:
-            out.append(f'{f.finding_ref}: the lead auditor has not set the level.')
-        elif not is_obs(f) and not (f.responsible_id and f.cap_due_date):
-            out.append(f'{f.finding_ref}: responsible manager and due date are missing.')
+    if any(not is_obs(f) and not f.responsible_id for f in s.findings) and not responsible_for(s):
+        out.append(f'No responsible manager for {area_name(s)}. Ask the Admin to add a user with the '
+                   f'"Responsible Manager" account type and department {area_name(s)}.')
     return out
 
 
@@ -1307,10 +1389,11 @@ def issue_report(sid):
     s.status = 'Report Issued'
     s.summary = request.form.get('summary', '').strip()
     s.report_issued_by, s.report_issued_date = _actor(), date.today().isoformat()
+    sent = send_findings(s)
     notify([s.responsible_id] + role_ids(ROLE_QM, ROLE_AM), f'report:{s.id}', 'Audit report issued',
            f'The report for audit {s.number} ({area_name(s)}) has been issued.', f'/audit/a/{s.id}?tab=report')
     db.session.commit()
-    flash('✓ Report issued.', 'success')
+    flash(f'✓ Report issued. {sent} finding(s) sent to the responsible manager.', 'success')
     return back_to(sid, 'report')
 
 
@@ -1362,7 +1445,7 @@ def build_pdf(s):
     if not s.report_issued_date:
         story.append(Paragraph('<font color="#b91c1c"><b>DRAFT - not yet issued</b></font>', st['BodyText']))
     story += [table([[B(k), P(v)] for k, v in [
-        ('Area', area_name(s)), ('Audit type', s.audit_type), ('Standard', s.standard),
+        ('Area', area_name(s)), ('Audit type', s.audit_type),
         ('Planned month', month), ('Date and time', f'{s.scheduled_date or "-"} {s.audit_time or ""}'),
         ('Location', s.location), ('Lead auditor', s.lead_auditor), ('Auditors', s.audit_team),
         ('Responsible manager', user_name(s.responsible_id)), ('Status', display_status(s)),
