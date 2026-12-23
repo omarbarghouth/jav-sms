@@ -4,7 +4,7 @@
     <tr><td class="au-muted">Area</td><td>{{ area }}</td></tr>
     <tr><td class="au-muted">Audit type</td><td>{{ a.audit_type }}</td></tr>
     <tr><td class="au-muted">Planned month</td><td>{% if a.plan and a.plan.month %}{{ months[a.plan.month-1] }} {{ a.plan.year }}{% else %}—{% endif %}</td></tr>
-    <tr><td class="au-muted">Responsible manager</td><td>{{ audit_user_name(a.responsible_id) }}</td></tr>
+    <tr><td class="au-muted">Manager</td><td>{{ audit_user_name(a.responsible_id) }}</td></tr>
     <tr><td class="au-muted">Scope</td><td style="white-space:pre-wrap">{{ a.scope or '—' }}</td></tr>
     <tr><td class="au-muted">Plan approved by</td><td>{% if a.plan and a.plan.approved_by %}{{ a.plan.approved_by }} on {{ a.plan.approved_date }}{% else %}—{% endif %}</td></tr>
   </table>

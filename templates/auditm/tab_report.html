@@ -14,5 +14,5 @@
   {% if status=='Closed' %}Closed on {{ a.closure_date }} by {{ a.closed_by }}.
   {% elif cblock %}<div class="au-muted">The audit can be closed only when all its findings are closed.<ul>{% for b in cblock %}<li>{{ b }}</li>{% endfor %}</ul></div>
   {% elif may_close %}<form method="POST" action="/audit/a/{{ a.id }}/close" onsubmit="return confirm('Close this audit?')"><button class="btn btn-nav">Close audit</button></form>
-  {% else %}<span class="au-muted">Ready for the Quality Manager to close.</span>{% endif %}
+  {% else %}<span class="au-muted">Ready for the Admin to close.</span>{% endif %}
 </div></div>

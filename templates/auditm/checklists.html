@@ -3,15 +3,27 @@
 {% block content %}
 {% include "auditm/_style.html" %}
 <div class="au-head"><div><div class="page-title">Audit Checklists</div>
-  <div class="page-sub">Your saved questions for each area. Audit checklists are filled from these.</div></div></div>
+  <div class="page-sub">One checklist per department. Save the questions once, then press Generate Checklist inside an audit.</div></div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+  {% for d in departments %}<a href="/audit/checklists?area={{ d.id }}" class="btn btn-sm {{ 'btn-nav' if area==d.id|string else 'btn-outline' }}">{{ d.name }} ({{ counts.get(d.id, 0) }})</a>{% endfor %}
+  {% if area %}<a href="/audit/checklists" class="btn btn-sm btn-outline">Show all</a>{% endif %}
+</div>
+{% if can_manage and area and not edit %}{% for d in departments if area==d.id|string %}
+<div class="au-card"><h3>Add questions to the {{ d.name }} checklist</h3><div class="au-body">
+  <form method="POST" action="/audit/checklists">
+    <input type="hidden" name="action" value="bulk"/><input type="hidden" name="department_id" value="{{ d.id }}"/>
+    <span class="au-lbl">One question per line</span><textarea name="questions" rows="6" required></textarea>
+    <button class="btn btn-nav btn-sm" style="margin-top:8px">Save to checklist</button>
+  </form></div></div>
+{% endfor %}{% elif can_manage and not area %}<div class="au-muted" style="margin-bottom:10px">Choose a department above to add its questions.</div>{% endif %}
 {% if can_manage %}
-<div class="au-card"><h3>Import from Excel</h3><div class="au-body">
+<div class="au-card"><h3>Or import from Excel</h3><div class="au-body">
   <form method="POST" action="/audit/checklists/import" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <input type="file" name="file" accept=".xlsx" required style="max-width:340px"/><button class="btn btn-nav btn-sm">Import</button>
     <a class="btn btn-outline btn-sm" href="/audit/checklists/template.xlsx">⬇ Excel template</a></form>
   <div class="au-muted" style="margin-top:6px">Only what is in your file is imported. Reference and official text stay empty if you do not provide them.</div>
 </div></div>
-<div class="au-card" id="form"><h3>{{ 'Edit question' if edit else 'Add a question' }}</h3><div class="au-body">
+{% if edit %}<div class="au-card" id="form"><h3>{{ 'Edit question' if edit else 'Add a question' }}</h3><div class="au-body">
   <form method="POST" action="/audit/checklists">
     <input type="hidden" name="action" value="{{ 'edit' if edit else 'add' }}"/>{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}"/>{% endif %}
     <div class="au-grid">
@@ -23,9 +35,7 @@
     <button class="btn btn-nav btn-sm" style="margin-top:8px">{{ 'Save' if edit else 'Add question' }}</button>
   </form></div></div>
 {% endif %}
-<form method="GET" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-  <select name="area" onchange="this.form.submit()"><option value="">All areas</option>{% for d in departments %}<option value="{{ d.id }}" {% if area==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
-</form>
+{% endif %}
 <div class="au-card"><h3>{{ rows|length }} question(s)</h3><div class="au-scroll"><table>
   <thead><tr><th>Area</th><th>Reference</th><th>Question / official text</th>{% if can_manage %}<th></th>{% endif %}</tr></thead><tbody>
   {% for r in rows %}<tr style="{{ 'opacity:.5' if not r.is_active }}">

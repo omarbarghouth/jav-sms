@@ -5,7 +5,7 @@
 {% import "auditm/_delete.html" as del with context %}
 <div class="au-head">
   <div><div class="page-title">Annual Audit Plan {{ year }}</div>
-    <div class="page-sub">Areas in rows, months in columns. The Accountable Manager approves the plan.</div></div>
+    <div class="page-sub">Areas in rows, months in columns. Approve the plan to create the audits.</div></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap">
     {% for y in years %}<a class="btn btn-sm {{ 'btn-nav' if y==year else 'btn-outline' }}" href="/audit/plan?year={{ y }}">{{ y }}</a>{% endfor %}
   </div>
@@ -18,7 +18,7 @@
   {% if can_approve %}
   <form method="POST" action="/audit/plan/approve" onsubmit="return confirm('Approve the {{ year }} audit plan?')">
     <input type="hidden" name="year" value="{{ year }}"/><button class="btn btn-nav">✔ Approve {{ year }} plan</button></form>
-  {% else %}<span class="au-muted">Awaiting the Accountable Manager.</span>{% endif %}
+  {% else %}<span class="au-muted">Awaiting approval.</span>{% endif %}
 </div></div>
 {% endif %}
 
@@ -56,8 +56,8 @@
       <div><label>Year *</label><select name="year">{% for y in years %}<option {% if y==(edit.year if edit else year) %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
       <div><label>Planned month *</label><select name="month" required><option value="">Select…</option>
         {% for m in months %}<option value="{{ loop.index }}" {% if edit and edit.month==loop.index %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
-      <div><label>Responsible manager</label><select name="responsible_id"><option value="">Automatic (manager of the area)</option>
-        {% for u in users %}<option value="{{ u.id }}" {% if edit and edit.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+      <div><label>Manager</label><select name="responsible_id"><option value="">Automatic (manager of the area)</option>
+        {% for u in audit_managers(edit.responsible_id if edit else None) %}<option value="{{ u.id }}" {% if edit and edit.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
     </div>
     <div style="margin-top:10px"><span class="au-lbl">Scope (optional)</span><textarea name="scope" rows="2">{{ edit.scope if edit and edit.scope else '' }}</textarea></div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-nav">{{ 'Save entry' if edit else 'Add to plan' }}</button>

@@ -59,7 +59,7 @@
 
   <div class="um-sec">Account type</div>
   <div class="um-types">
-    {% for key,label,desc in account_types %}
+    {% for key,label,desc in account_types + (legacy_types | selectattr(0,'equalto',cur_type) | list) %}
     <label class="um-type {% if cur_type == key %}on{% endif %}">
       <input type="radio" name="account_type" value="{{ key }}" {% if cur_type == key %}checked{% endif %}/>
       <b>{{ label }}</b><span>{{ desc }}</span>
@@ -173,7 +173,7 @@ Subject: {{ mail_subject }}
     <input type="search" id="umSearch" placeholder="Search name, email, username…" style="min-width:240px" oninput="umFilter()"/>
     <select id="umType" onchange="umFilter()">
       <option value="">All account types</option>
-      <option value="full_admin">Full Admin</option><option value="admin">Admin</option><option value="dept_manager">SAG Member</option><option value="accountable_executive">Accountable Manager</option><option value="compliance_quality">Quality Manager</option><option value="auditor">Auditor</option><option value="employee">Employees</option>
+      <option value="full_admin">Admin</option><option value="dept_manager">Manager</option><option value="employee">Employee</option>
     </select>
     <select id="umStatus" onchange="umFilter()">
       <option value="">All statuses</option><option value="active">Active</option><option value="disabled">Disabled</option>
@@ -204,10 +204,10 @@ Subject: {{ mail_subject }}
         </td>
         <td style="padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--navy);font-weight:700">{{ u.username }}</td>
         <td style="padding:10px 12px">
-          {% if atype=='full_admin' %}<span class="um-badge" style="background:var(--red-bg);color:var(--red);border-color:var(--red-border)">Full Admin</span>
+          {% if atype=='full_admin' %}<span class="um-badge" style="background:var(--red-bg);color:var(--red);border-color:var(--red-border)">Admin</span>
           {% elif atype=='admin' %}<span class="um-badge" style="background:rgba(15,28,63,.08);color:var(--navy);border-color:rgba(15,28,63,.25)">Admin</span>
           {% elif atype in ['accountable_executive','compliance_quality','auditor'] %}<span class="um-badge" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe">{{ {'accountable_executive':'Accountable Manager','compliance_quality':'Quality Manager','auditor':'Auditor'}[atype] }}</span>
-          {% elif atype=='dept_manager' %}<span class="um-badge" style="background:#fffbeb;color:var(--amber);border-color:var(--amber)">SAG Member</span>
+          {% elif atype=='dept_manager' %}<span class="um-badge" style="background:#fffbeb;color:var(--amber);border-color:var(--amber)">Manager</span>
           {% else %}<span class="um-badge" style="background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border)">{{ u.role.replace('_',' ') if u.role else 'employee' }}</span>{% endif %}
         </td>
         <td style="padding:10px 12px;font-size:11.5px">{{ u.department.name if u.department else '—' }}</td>

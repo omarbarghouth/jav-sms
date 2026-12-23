@@ -5,8 +5,8 @@
     <div class="au-grid">
       <div><label>Lead auditor *</label><select name="lead_auditor_id" required><option value="">Select…</option>
         {% for u in pool %}<option value="{{ u.id }}" {% if a.lead_auditor_id==u.id %}selected{% endif %} {% if u.department_id==a.department_id %}disabled{% endif %}>{{ u.full_name or u.username }}{% if u.department_id==a.department_id %} (own department){% endif %}</option>{% endfor %}</select></div>
-      <div><label>Responsible manager (auditee) *</label><select name="responsible_id" required><option value="">Select…</option>
-        {% for u in users %}<option value="{{ u.id }}" {% if (a.responsible_id or manager_id)==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+      <div><label>Manager (auditee) *</label><select name="responsible_id" required><option value="">Select…</option>
+        {% for u in audit_managers(a.responsible_id or manager_id) %}<option value="{{ u.id }}" {% if (a.responsible_id or manager_id)==u.id %}selected{% endif %}>{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
       <div><label>Date *</label><input type="date" name="scheduled_date" required value="{{ a.scheduled_date or '' }}"/></div>
       <div><label>Time *</label><input type="time" name="audit_time" required value="{{ a.audit_time or '' }}"/></div>
       <div><label>Location *</label><input type="text" name="location" required maxlength="150" value="{{ a.location or '' }}"/></div>
@@ -15,14 +15,14 @@
       <div style="display:flex;gap:14px;flex-wrap:wrap">
       {% for u in pool %}<label style="font-size:12.5px;{{ 'opacity:.45' if u.department_id==a.department_id }}"><input type="checkbox" name="auditor_ids" value="{{ u.id }}" {% if u.id in selected and u.id!=a.lead_auditor_id %}checked{% endif %} {% if u.department_id==a.department_id %}disabled{% endif %}/> {{ u.full_name or u.username }}</label>{% endfor %}
       </div>
-      <div class="au-muted">Auditors cannot audit their own department. Users with the Auditor or Quality Manager role are listed.</div></div>
+      <div class="au-muted">Auditors cannot audit their own department. Users with the Admin role are listed.</div></div>
     <button class="btn btn-nav" style="margin-top:10px">Save schedule</button>
   </form>
 {% else %}
   <table>
     <tr><td style="width:220px" class="au-muted">Lead auditor</td><td>{{ a.lead_auditor or '—' }}</td></tr>
     <tr><td class="au-muted">Auditors</td><td>{{ a.audit_team or '—' }}</td></tr>
-    <tr><td class="au-muted">Responsible manager</td><td>{{ audit_user_name(a.responsible_id) }}</td></tr>
+    <tr><td class="au-muted">Manager</td><td>{{ audit_user_name(a.responsible_id) }}</td></tr>
     <tr><td class="au-muted">Date and time</td><td>{{ a.scheduled_date or '—' }} {{ a.audit_time or '' }}</td></tr>
     <tr><td class="au-muted">Location</td><td>{{ a.location or '—' }}</td></tr>
   </table>
