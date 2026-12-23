@@ -383,6 +383,7 @@
     {% if has_perm('hazard_log') or has_perm('risk_view') %}
     <div class="sb-section">Risk Management</div>
     {% if has_perm('hazard_log') %}<a href="/user/hazard-log" class="nav-a {% if request.path=='/user/hazard-log' %}active{% endif %}" data-tip="Hazard Log"><span class="nav-icon">🗂</span><span class="nav-label">Hazard &amp; Risk Log</span></a>{% endif %}
+    {% if has_perm('risk_view') or has_perm('hazard_log') %}<a href="/risk-register" class="nav-a {% if request.path=='/risk-register' %}active{% endif %}" data-tip="Risk Register"><span class="nav-icon">📊</span><span class="nav-label">Risk Register</span></a>{% endif %}
     {% if has_perm('risk_view') %}<a href="/user/risk-assessments" class="nav-a {% if request.path=='/user/risk-assessments' %}active{% endif %}" data-tip="Risk Assessments"><span class="nav-icon">🛡</span><span class="nav-label">Risk Assessments</span></a>{% endif %}
     {% endif %}
 
@@ -404,7 +405,7 @@
     <a href="/user/moc" class="nav-a {% if request.path=='/user/moc' %}active{% endif %}" data-tip="MOC"><span class="nav-icon">🔄</span><span class="nav-label">MOC Register</span></a>
     {% endif %}
 
-    {% if has_perm('spi') %}
+    {% if has_perm('spi') and session.admin_role in ('accountable_executive','compliance_quality','auditor') %}
     <div class="sb-section">SPI / SPT</div>
     <a href="/spi" class="nav-a {% if request.path.startswith('/spi') %}active{% endif %}" data-tip="SPI / SPT"><span class="nav-icon">📈</span><span class="nav-label">SPI / SPT Indicators</span></a>
     {% endif %}
