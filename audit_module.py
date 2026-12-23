@@ -30,9 +30,9 @@ ROLE_ADMIN = 'admin'
 ROLE_AM = 'accountable_executive'     # Accountable Manager
 ROLE_QM = 'compliance_quality'        # Quality Manager
 ROLE_AUDITOR = 'auditor'
-ROLE_RM = 'responsible_manager'
+ROLE_RM = 'dept_manager'            # the SAG Member is the department's Responsible Manager
 ROLE_LABELS = {ROLE_ADMIN: 'Admin', ROLE_AM: 'Accountable Manager', ROLE_QM: 'Quality Manager',
-               ROLE_AUDITOR: 'Auditor', ROLE_RM: 'Responsible Manager', 'safety_manager': 'Safety Manager'}
+               ROLE_AUDITOR: 'Auditor', ROLE_RM: 'SAG Member', 'safety_manager': 'Safety Manager'}
 
 AUDIT_TYPES = ['Internal', 'Compliance', 'External', 'Supplier / Contractor', 'Follow-up', 'Unannounced']
 STANDARDS = ['San Marino CAA', 'ICAO Annexes', 'IS-BAO', 'IOSA', 'Company manuals']
@@ -86,6 +86,14 @@ def migrate(app):
                         conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {col} {typedef}'))
                 except Exception as e:
                     app.logger.warning(f'audit migrate {table}.{col}: {e}')
+
+    # the separate "Responsible Manager" account type was merged into SAG Member
+    try:
+        for u in User.query.filter_by(role='responsible_manager').all():
+            u.role = 'dept_manager'
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
 
 
 def number_existing_audits():
@@ -309,20 +317,17 @@ def area_name(s):
 
 # ── Who answers for an area ─────────────────────────────────────────────────
 def area_manager_id(department_id):
-    """The Responsible Manager of a department, else its department manager."""
+    """The SAG Member of a department is its Responsible Manager."""
     if not department_id:
         return None
-    for r in (ROLE_RM, 'dept_manager'):
-        u = User.query.filter_by(role=r, department_id=department_id, is_active=True).order_by(User.id).first()
-        if u:
-            return u.id
-    return None
+    u = User.query.filter_by(role=ROLE_RM, department_id=department_id, is_active=True).order_by(User.id).first()
+    return u.id if u else None
 
 
 def responsible_for(s):
     """Who receives this audit's findings."""
     chosen = User.query.get(s.responsible_id) if s.responsible_id else None
-    if chosen and chosen.is_active and (chosen.role == ROLE_RM or chosen.department_id == s.department_id):
+    if chosen and chosen.is_active and chosen.role == ROLE_RM:
         return chosen.id
     return area_manager_id(s.department_id) or (chosen.id if chosen and chosen.is_active else None)
 
@@ -1094,7 +1099,7 @@ def save_checklist(sid):
     db.session.commit()
     flash('✓ Checklist saved.' + (f' {sent} finding(s) sent to {user_name(responsible_for(s))}.' if sent else ''), 'success')
     if waiting:
-        flash(f'⚠ Findings not sent: {area_name(s)} has no Responsible Manager user yet. '
+        flash(f'⚠ Findings not sent: {area_name(s)} has no SAG Member user yet. '
               'Add one in User Management, then save the checklist again.', 'warning')
     return back_to(sid, 'checklist')
 
@@ -1388,7 +1393,7 @@ def report_blockers(s):
         out.append(f'{unanswered} checklist question(s) not answered.')
     if any(not is_obs(f) and not f.responsible_id for f in s.findings) and not responsible_for(s):
         out.append(f'No responsible manager for {area_name(s)}. Ask the Admin to add a user with the '
-                   f'"Responsible Manager" account type and department {area_name(s)}.')
+                   f'"SAG Member" account type and department {area_name(s)}.')
     return out
 
 
@@ -1617,6 +1622,14 @@ def can_delete(record):
     if isinstance(record, AuditFinding):
         return is_admin() or record.status != 'Closed'
     return True
+
+
+@audit.app_template_global()
+def audit_managers(current=None):
+    """SAG Members (and the currently chosen person), for Responsible Manager lists."""
+    rows = User.query.filter(User.is_active.is_(True),
+                             db.or_(User.role == ROLE_RM, User.id == (current or 0))).all()
+    return sorted(rows, key=lambda u: ((u.department.name if u.department else ''), u.full_name or u.username))
 
 
 @audit.app_template_global()

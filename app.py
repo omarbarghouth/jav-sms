@@ -5003,14 +5003,13 @@ USER_JOB_PROFILES = [
 USER_ACCOUNT_TYPES = [
     ('full_admin', 'Full Admin', 'Everything, including user management'),
     ('admin', 'Admin (Safety Manager)', 'Everything except user management'),
-    ('dept_manager', 'SAG Member', 'Safety Action Group — works hazards, risks, actions and MOC for their department'),
+    ('dept_manager', 'SAG Member', 'Responsible Manager of their department — hazards, risks, actions, MOC and audit findings'),
     ('accountable_executive', 'Accountable Manager', 'Approves the annual audit plan'),
     ('compliance_quality', 'Quality Manager', 'Runs the audit programme: plan, schedule, checklists and closing findings'),
     ('auditor', 'Auditor', 'Performs audits, sets finding levels and reviews corrective actions'),
-    ('responsible_manager', 'Responsible Manager', 'Answers findings for their area: root cause and corrective actions'),
     ('employee', 'Employees', 'Pilots and staff — submit reports, read promotion and documents'),
 ]
-AUDIT_ACCOUNT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor', 'responsible_manager')
+AUDIT_ACCOUNT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor')
 CQ_DEFAULT_PERMS = ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
                     'my_actions', 'dept_actions', 'audit_findings', 'investigations',
                     'library', 'documents', 'promotion', 'training']
