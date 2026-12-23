@@ -2,12 +2,13 @@
 {% block title %}Audit Reports{% endblock %}
 {% block content %}
 {% include "auditm/_style.html" %}
+{% import "auditm/_delete.html" as del with context %}
 <div class="au-head"><div><div class="page-title">Audit Reports</div><div class="page-sub">Issued and closed audits.</div></div></div>
 <div class="au-card"><div class="au-scroll"><table>
-  <thead><tr><th>Audit</th><th>Area</th><th>Standard</th><th>Issued</th><th>Findings</th><th>Observations</th><th>Status</th><th></th></tr></thead><tbody>
-  {% for s in rows %}<tr><td><a href="/audit/a/{{ s.id }}?tab=report">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.standard or '—' }}</td><td>{{ s.report_issued_date or s.closure_date or '—' }}</td>
+  <thead><tr><th>Audit</th><th>Area</th><th>Issued</th><th>Findings</th><th>Observations</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for s in rows %}<tr><td><a href="/audit/a/{{ s.id }}?tab=report">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.report_issued_date or s.closure_date or '—' }}</td>
     <td>{{ (s.findings|length) - (s.findings|selectattr('severity','equalto','Observation')|list|length) }}</td><td>{{ s.findings|selectattr('severity','equalto','Observation')|list|length }}</td>
-    <td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td><td><a class="btn btn-outline btn-sm" href="/audit/a/{{ s.id }}/report.pdf" target="_blank">📄 PDF</a></td></tr>
-  {% else %}<tr><td colspan="8" class="au-muted">No reports have been issued yet.</td></tr>{% endfor %}
+    <td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td><td><a class="btn btn-outline btn-sm" href="/audit/a/{{ s.id }}/report.pdf" target="_blank">📄 PDF</a> {{ del.audit(s) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="au-muted">No reports have been issued yet.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}

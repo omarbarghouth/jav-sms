@@ -2,6 +2,7 @@
 {% block title %}Audit Schedule{% endblock %}
 {% block content %}
 {% include "auditm/_style.html" %}
+{% import "auditm/_delete.html" as del with context %}
 <div class="au-head"><div><div class="page-title">Audit Schedule</div><div class="page-sub">{{ month_name }} {{ year }}</div></div>
   <div style="display:flex;gap:6px">
     <a class="btn btn-outline btn-sm" href="/audit/schedule?year={{ prev[0] }}&month={{ prev[1] }}">← Previous</a>
@@ -17,11 +18,11 @@
       {% endif %}</td>{% endfor %}</tr>{% endfor %}
   </tbody></table></div></div>
 <div class="au-card"><h3>Audits in {{ month_name }}</h3><div class="au-scroll"><table>
-  <thead><tr><th>Audit</th><th>Area</th><th>Date</th><th>Lead auditor</th><th>Location</th><th>Status</th></tr></thead><tbody>
-  {% for s in month_list %}<tr><td><a href="/audit/a/{{ s.id }}">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.scheduled_date }} {{ s.audit_time or '' }}</td><td>{{ s.lead_auditor or '—' }}</td><td>{{ s.location or '—' }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td></tr>
-  {% else %}<tr><td colspan="6" class="au-muted">No audits scheduled this month.</td></tr>{% endfor %}
+  <thead><tr><th>Audit</th><th>Area</th><th>Date</th><th>Lead auditor</th><th>Location</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for s in month_list %}<tr><td><a href="/audit/a/{{ s.id }}">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.scheduled_date }} {{ s.audit_time or '' }}</td><td>{{ s.lead_auditor or '—' }}</td><td>{{ s.location or '—' }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td><td>{{ del.audit(s) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="au-muted">No audits scheduled this month.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% if unscheduled %}<div class="au-card"><h3>Approved, not yet scheduled</h3><div class="au-scroll"><table><tbody>
-  {% for s in unscheduled %}<tr><td><a href="/audit/a/{{ s.id }}?tab=team">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ months[s.plan.month-1] if s.plan.month else '—' }} {{ s.plan.year }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td></tr>{% endfor %}
+  {% for s in unscheduled %}<tr><td><a href="/audit/a/{{ s.id }}?tab=team">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ months[s.plan.month-1] if s.plan.month else '—' }} {{ s.plan.year }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td><td>{{ del.audit(s) }}</td></tr>{% endfor %}
 </tbody></table></div></div>{% endif %}
 {% endblock %}

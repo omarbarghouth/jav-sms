@@ -5,7 +5,7 @@
 <div style="margin-bottom:8px"><a class="au-muted" href="/audit/a/{{ a.id }}?tab=findings">← {{ a.number }}</a></div>
 <div class="au-head"><div><div class="page-title">{{ f.finding_ref }} · {{ f.record_type or 'Finding' }}</div>
   <div class="page-sub">{{ area }} · audit {{ a.number }} · {{ f.severity or 'Level not set' }}</div></div>
-  <div>{% if overdue %}<span class="au-st st-Overdue">Overdue</span> {% endif %}<span class="au-st st-{{ f.status|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ f.status }}</span></div></div>
+  <div>{% if overdue %}<span class="au-st st-Overdue">Overdue</span> {% endif %}<span class="au-st st-{{ f.status|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ f.status }}</span> {% import "auditm/_delete.html" as del with context %}{{ del.finding(f) }}</div></div>
 
 <div class="au-card"><h3>From the checklist</h3><div class="au-body">
   <div class="au-muted">Reference: {{ f.question_ref or f.standard_ref or '—' }}</div>

@@ -1,7 +1,7 @@
 {% if editable %}
 <form method="POST" action="/audit/a/{{ a.id }}/generate" style="margin-bottom:10px">
   <button class="btn btn-nav">⚙ Generate Checklist</button>
-  <span class="au-muted">From the question library: {{ area }} · {{ a.standard or 'any standard' }}</span>
+  <span class="au-muted">Loads the saved questions for {{ area }}. You can also type questions at the bottom.</span>
 </form>
 {% if items and not fill %}<div class="au-muted" style="margin-bottom:8px">Results can be recorded after the audit is scheduled.</div>{% endif %}
 {% endif %}
@@ -13,11 +13,14 @@
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <strong>{{ loop.index }}. {{ i.question }}</strong>
       {% if links.get(i.id) %}<a class="au-st st-Open" href="/audit/finding/{{ links[i.id].id }}">{{ links[i.id].finding_ref }}</a>{% endif %}</div>
-    <div class="au-muted">Reference: {{ i.reference or i.item_ref or '—' }}{% if i.standard %} · {{ i.standard }}{% endif %}</div>
+    <div class="au-muted">Reference: {{ i.reference or i.item_ref or '—' }}</div>
     {% if i.official_text %}<div class="au-quote">{{ i.official_text }}</div>{% endif %}
     {% if fill %}
     <div style="display:grid;grid-template-columns:180px 1fr 1fr;gap:8px;margin-top:8px">
-      <div><span class="au-lbl">Result</span><select name="result_{{ i.id }}"><option value="">Not answered</option>{% for r in results %}<option {% if res==r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div><span class="au-lbl">Result</span><select name="result_{{ i.id }}" onchange="var b=document.getElementById('lv{{ i.id }}');b.style.display=this.value==='Non-compliant'?'':'none'"><option value="">Not answered</option>{% for r in results %}<option {% if res==r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+        <div id="lv{{ i.id }}" style="margin-top:6px;{{ 'display:none' if res!='Non-compliant' }}"><span class="au-lbl">Finding level</span><select name="level_{{ i.id }}">
+          {% set cur = links[i.id].severity if links.get(i.id) else 'Level 2' %}
+          <option value="Level 1" {% if cur=='Level 1' %}selected{% endif %}>Level 1 (serious)</option><option value="Level 2" {% if cur!='Level 1' %}selected{% endif %}>Level 2</option></select></div></div>
       <div><span class="au-lbl">Comment</span><textarea name="comment_{{ i.id }}" rows="2">{{ i.comment or '' }}</textarea></div>
       <div><span class="au-lbl">Evidence</span><textarea name="evidence_{{ i.id }}" rows="2">{{ i.evidence or '' }}</textarea>
         <input type="file" name="file_{{ i.id }}" multiple style="margin-top:4px"/></div>
@@ -28,11 +31,11 @@
     {% for d in files.get(i.id|string, []) %}<a class="au-muted" style="margin-right:10px" href="/audit/file/{{ d.id }}">📎 {{ d.filename }}</a>{% endfor %}
   </div></div>
   {% endfor %}
-  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button>{% endif %}
+  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button> <span class="au-muted">Non-compliant creates a finding automatically.</span>{% endif %}
 </form>
 {% else %}<div class="au-card"><div class="au-body au-muted">No checklist yet.</div></div>{% endif %}
 {% if editable %}
-<div class="au-card" style="margin-top:12px"><h3>Add a question to this audit only</h3><div class="au-body">
+<div class="au-card" style="margin-top:12px"><h3>Type a question for this audit</h3><div class="au-body">
   <form method="POST" action="/audit/a/{{ a.id }}/question" style="display:grid;grid-template-columns:200px 1fr auto;gap:8px">
     <input type="text" name="reference" placeholder="Reference (optional)" maxlength="200"/><input type="text" name="question" placeholder="Question" required/>
     <button class="btn btn-outline btn-sm">Add</button></form></div></div>

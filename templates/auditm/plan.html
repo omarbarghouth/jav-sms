@@ -2,6 +2,7 @@
 {% block title %}Annual Audit Plan {{ year }}{% endblock %}
 {% block content %}
 {% include "auditm/_style.html" %}
+{% import "auditm/_delete.html" as del with context %}
 <div class="au-head">
   <div><div class="page-title">Annual Audit Plan {{ year }}</div>
     <div class="page-sub">Areas in rows, months in columns. The Accountable Manager approves the plan.</div></div>
@@ -31,9 +32,11 @@
       {% for p in matrix[d.id][m] %}
         {% set a = p.schedules[0] if p.schedules else none %}
         {% set st = audit_status(a) if a else ('Draft' if p.approval_status!='Approved' else 'Planned') %}
-        <a class="au-chip st-{{ st|replace(' ','-') }}" title="{{ a.number if a else 'Draft' }} · {{ p.audit_type }} · {{ p.standard or '' }} · {{ p.responsible_manager or '' }} · {{ st }}"
+        <a class="au-chip st-{{ st|replace(' ','-') }}" title="{{ a.number if a else 'Draft' }} · {{ p.audit_type }} · {{ p.responsible_manager or '' }} · {{ st }}"
            href="{% if a %}/audit/a/{{ a.id }}{% elif can_manage %}/audit/plan?year={{ year }}&edit={{ p.id }}#form{% else %}#{% endif %}">
           {{ p.audit_type }}<br><span style="font-weight:500">{{ "#" ~ a.number.split("-")[-1] if a else "Draft" }}</span></a>
+        {% if a %}<div style="text-align:right;margin:-2px 0 6px">{{ del.audit(a) }}</div>
+        {% elif can_manage %}<form method="POST" action="/audit/plan/{{ p.id }}/delete" style="text-align:right;margin:-2px 0 6px" onsubmit="return confirm('Remove this plan entry?')"><button class="au-del" title="Delete" aria-label="Delete">🗑</button></form>{% endif %}
       {% endfor %}
     </td>{% endfor %}
     </tr>
@@ -50,11 +53,10 @@
       <div><label>Area *</label><select name="department_id" required><option value="">Select…</option>
         {% for d in departments %}<option value="{{ d.id }}" {% if edit and edit.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
       <div><label>Audit type *</label><select name="audit_type" required>{% for t in types %}<option {% if edit and edit.audit_type==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
-      <div><label>Standard *</label><select name="standard" required>{% for t in standards %}<option {% if edit and edit.standard==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
       <div><label>Year *</label><select name="year">{% for y in years %}<option {% if y==(edit.year if edit else year) %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
       <div><label>Planned month *</label><select name="month" required><option value="">Select…</option>
         {% for m in months %}<option value="{{ loop.index }}" {% if edit and edit.month==loop.index %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
-      <div><label>Responsible manager *</label><select name="responsible_id" required><option value="">Select…</option>
+      <div><label>Responsible manager</label><select name="responsible_id"><option value="">Automatic (manager of the area)</option>
         {% for u in users %}<option value="{{ u.id }}" {% if edit and edit.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
     </div>
     <div style="margin-top:10px"><span class="au-lbl">Scope (optional)</span><textarea name="scope" rows="2">{{ edit.scope if edit and edit.scope else '' }}</textarea></div>

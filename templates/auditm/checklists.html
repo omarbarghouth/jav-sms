@@ -3,7 +3,7 @@
 {% block content %}
 {% include "auditm/_style.html" %}
 <div class="au-head"><div><div class="page-title">Audit Checklists</div>
-  <div class="page-sub">Question library by area and standard. Audit checklists are generated from these questions.</div></div></div>
+  <div class="page-sub">Your saved questions for each area. Audit checklists are filled from these.</div></div></div>
 {% if can_manage %}
 <div class="au-card"><h3>Import from Excel</h3><div class="au-body">
   <form method="POST" action="/audit/checklists/import" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -16,7 +16,6 @@
     <input type="hidden" name="action" value="{{ 'edit' if edit else 'add' }}"/>{% if edit %}<input type="hidden" name="id" value="{{ edit.id }}"/>{% endif %}
     <div class="au-grid">
       <div><label>Area</label><select name="department_id"><option value="">All areas</option>{% for d in departments %}<option value="{{ d.id }}" {% if edit and edit.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
-      <div><label>Standard *</label><select name="standard">{% for t in standards %}<option {% if edit and edit.standard==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
       <div><label>Reference</label><input type="text" name="reference" maxlength="200" value="{{ edit.reference if edit and edit.reference else '' }}"/></div>
     </div>
     <div style="margin-top:8px"><span class="au-lbl">Official text</span><textarea name="official_text" rows="2">{{ edit.official_text if edit and edit.official_text else '' }}</textarea></div>
@@ -26,18 +25,17 @@
 {% endif %}
 <form method="GET" style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
   <select name="area" onchange="this.form.submit()"><option value="">All areas</option>{% for d in departments %}<option value="{{ d.id }}" {% if area==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
-  <select name="standard" onchange="this.form.submit()"><option value="">All standards</option>{% for t in standards %}<option {% if std==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
 </form>
 <div class="au-card"><h3>{{ rows|length }} question(s)</h3><div class="au-scroll"><table>
-  <thead><tr><th>Area</th><th>Standard</th><th>Reference</th><th>Question / official text</th>{% if can_manage %}<th></th>{% endif %}</tr></thead><tbody>
+  <thead><tr><th>Area</th><th>Reference</th><th>Question / official text</th>{% if can_manage %}<th></th>{% endif %}</tr></thead><tbody>
   {% for r in rows %}<tr style="{{ 'opacity:.5' if not r.is_active }}">
-    <td>{{ r.department.name if r.department else 'All areas' }}</td><td>{{ r.standard }}</td><td>{{ r.reference or '—' }}</td>
+    <td>{{ r.department.name if r.department else 'All areas' }}</td><td>{{ r.reference or '—' }}</td>
     <td>{{ r.question }}{% if r.official_text %}<div class="au-quote">{{ r.official_text }}</div>{% endif %}</td>
     {% if can_manage %}<td style="white-space:nowrap">
       <a class="btn btn-outline btn-sm" href="/audit/checklists?edit={{ r.id }}#form">Edit</a>
       <form method="POST" style="display:inline"><input type="hidden" name="action" value="toggle"/><input type="hidden" name="id" value="{{ r.id }}"/><button class="btn btn-outline btn-sm">{{ 'Hide' if r.is_active else 'Show' }}</button></form>
       <form method="POST" style="display:inline" onsubmit="return confirm('Delete this question?')"><input type="hidden" name="action" value="delete"/><input type="hidden" name="id" value="{{ r.id }}"/><button class="btn btn-danger btn-sm">🗑</button></form>
     </td>{% endif %}</tr>
-  {% else %}<tr><td colspan="5" class="au-muted">The library is empty. Import your questions from Excel or add them above.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="4" class="au-muted">The library is empty. Import your questions from Excel or add them above.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}
