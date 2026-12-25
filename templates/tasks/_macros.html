@@ -1,0 +1,2 @@
+{% macro due(t, days_left, is_overdue) %}{% set d = days_left(t) %}{% if d is not none %}<span style="font-size:11px;font-weight:700;color:{{ '#b91c1c' if d < 0 else ('#b45309' if d <= 3 else 'var(--muted)') }}">{{ (-d)|string + ' days overdue' if d < 0 else ('due today' if d == 0 else d|string + ' days left') }}</span>{% else %}—{% endif %}{% endmacro %}
+{% macro badge(s) %}<span class="au-st st-{{ {'Pending Review':'Submitted','Completed':'Closed'}.get(s, s)|replace(' ','-') }}">{{ s }}</span>{% endmacro %}

@@ -305,6 +305,7 @@
   <nav>
     <div class="sb-section">Overview</div>
     <a href="/dashboard" class="nav-a {% if request.path=='/dashboard' %}active{% endif %}" data-tip="Dashboard"><span class="nav-icon">▦</span><span class="nav-label">Dashboard</span></a>
+    {% include "tasks/_navlink.html" %}
     <a href="/admin/reports" class="nav-a {% if request.path=='/admin/reports' %}active{% endif %}" data-tip="Reports Inbox"><span class="nav-icon">📬</span><span class="nav-label">Reports Inbox</span></a>
     <a href="/portal" target="_blank" class="nav-a" data-tip="Public Portal"><span class="nav-icon">🌐</span><span class="nav-label">Public Portal</span><span class="nav-tag-blue">OPEN</span></a>
 
@@ -363,6 +364,7 @@
   <nav>
     <div class="sb-section">Overview</div>
     <a href="/user/dashboard" class="nav-a {% if request.path=='/user/dashboard' %}active{% endif %}" data-tip="My Dashboard"><span class="nav-icon">▦</span><span class="nav-label">My Dashboard</span></a>
+    {% include "tasks/_navlink.html" %}
 
     {% if has_perm('hazard_reports') or has_perm('asr') or has_perm('voluntary') %}
     <div class="sb-section">Safety Reporting</div>
@@ -447,7 +449,10 @@
     {% endwith %}
   </div>
 
-  <div class="content">{% if audit_pending %}{% import "auditm/_due.html" as due with context %}{% include "auditm/_style.html" %}
+  <div class="content">{% if task_user_names %}<datalist id="task-user-names">{% for n in task_user_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>{% endif %}
+{% if task_record_url %}<div style="text-align:right;margin-bottom:8px"><a class="btn btn-sm" href="{{ task_record_url }}">📌 Assignments</a></div>{% endif %}
+{% if request.path in ('/dashboard','/user/dashboard') and (task_open or task_unread) %}<a href="/tasks" style="display:block;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:var(--r);padding:11px 16px;margin-bottom:12px;text-decoration:none;color:inherit;font-size:13px"><strong>My Tasks:</strong> {{ task_open }} open{% if task_overdue %}, <span style="color:#b91c1c;font-weight:800">{{ task_overdue }} overdue</span>{% endif %} →</a>{% endif %}
+{% if audit_pending %}{% import "auditm/_due.html" as due with context %}{% include "auditm/_style.html" %}
 <div class="au-card" style="border-left:4px solid #dc2626"><h3>My audit findings ({{ audit_pending|length }})</h3><div class="au-scroll"><table style="font-size:12.5px">
   <thead><tr><th>Finding</th><th>Audit / department</th><th>Description and checklist question</th><th>Assigned</th><th>Due</th><th>Status</th></tr></thead><tbody>
   {% for f in audit_pending %}<tr><td><a href="/audit/finding/{{ f.id }}"><strong>{{ f.finding_ref }}</strong></a></td>
@@ -476,6 +481,12 @@
 })();
 </script>
 {% block scripts %}{% endblock %}
+<script>
+/* suggest real accounts where a responsible person is typed, so the task reaches them */
+document.querySelectorAll('input[type=text]').forEach(function(i){
+  if(document.getElementById('task-user-names') && /^(owner|responsible_person|responsible_party|responsible_manager|investigator|addressee_name|review_owner|employee_name)$/.test(i.name)) i.setAttribute('list','task-user-names');
+});
+</script>
 <script>
 /* ── Auto-inject CSRF token into every POST form ── */
 (function(){

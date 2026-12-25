@@ -1,0 +1,1 @@
+<a href="/tasks" class="nav-a {% if request.path.startswith('/tasks') %}active{% endif %}" data-tip="My Tasks"><span class="nav-icon">📌</span><span class="nav-label">My Tasks</span>{% if task_unread %}<span class="nav-badge" title="Unread">{{ task_unread }}</span>{% elif task_open %}<span class="nav-tag-blue">{{ task_open }}</span>{% endif %}</a>

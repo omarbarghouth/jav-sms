@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "tasks/_macros.html" as m %}
+{% block title %}{{ 'Department Assignments' if scope=='team' else 'My Tasks' }}{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<div class="au-head">
+  <div><h2 style="margin:0">{{ 'Assignments overview' if scope=='team' else 'My Assigned Tasks' }}</h2>
+    <div class="au-muted">{{ 'Responsibilities assigned to people' if scope=='team' else 'Everything assigned to you, from all modules' }}</div></div>
+  {% if session.get('admin_role') in ('admin','safety_manager','dept_manager') %}
+  <a class="btn btn-sm" href="{{ '/tasks' if scope=='team' else '/tasks/team' }}">{{ 'My Tasks' if scope=='team' else 'Assignments overview' }}</a>{% endif %}
+</div>
+<div class="au-kpis">
+  {% for key,label in [('all','Total Assigned'),('open','Open'),('progress','In Progress'),('pending','Pending Review'),('overdue','Overdue'),('completed','Completed')] %}
+  <a class="au-kpi" href="?f={{ key }}" {% if current==key %}style="border-top-color:var(--gold)"{% endif %}><b>{{ counts[key] }}</b><span>{{ label }}</span></a>{% endfor %}
+</div>
+{% if notices and scope=='mine' %}
+<div class="au-card"><h3>New notifications ({{ notices|length }})</h3><div class="au-body">
+  {% for n in notices %}<div style="font-size:12.5px;margin-bottom:5px"><a href="{{ n.link }}"><strong>{{ n.title }}</strong></a> <span class="au-muted">{{ n.body }}</span></div>{% endfor %}
+  <form method="POST" action="/tasks/read"><button class="btn btn-sm" type="submit">Mark all as read</button></form>
+</div></div>{% endif %}
+<div class="au-tabs">{% for key,label,_ in filters %}<a href="?f={{ key }}" class="{{ 'on' if current==key }}">{{ label }} ({{ counts[key] }})</a>{% endfor %}</div>
+<div class="au-card"><div class="au-scroll"><table style="font-size:12.5px">
+  <thead><tr><th>Reference / module</th><th style="width:40%">Task</th><th>{{ 'Assigned to / by' if scope=='team' else 'Assigned by' }}</th><th>Due</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for t in rows %}<tr>
+    <td style="white-space:nowrap"><a href="/tasks/{{ t.id }}"><strong>{{ t.ref }}</strong></a><div class="au-muted">{{ t.module }}</div></td>
+    <td style="min-width:220px">{{ t.title|truncate(110) }}<div class="au-muted">{{ depts.get(t.department_id, '') }}{% if t.priority %} · {{ t.priority }} priority{% endif %}</div></td>
+    <td>{% if scope=='team' %}{% set u = users.get(t.assigned_to) %}<strong>{{ (u.full_name or u.username) if u else '—' }}</strong><br/>{% endif %}{{ t.assigned_by or '—' }}<div class="au-muted" style="white-space:nowrap">{{ t.assigned_date or '' }}</div></td>
+    <td style="white-space:nowrap">{{ t.due_date or '—' }}<div>{{ m.due(t, days_left, is_overdue) }}</div></td>
+    <td>{{ m.badge(t.status) }}</td><td><a class="btn btn-sm" href="/tasks/{{ t.id }}">Open</a></td></tr>
+  {% else %}<tr><td colspan="6" class="au-muted" style="padding:22px;text-align:center">No tasks in this list.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

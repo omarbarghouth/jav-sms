@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "tasks/_macros.html" as m %}
+{% block title %}{{ t.ref }}{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<a href="/tasks" class="au-muted">← My Tasks</a>
+<div class="au-head" style="margin-top:6px">
+  <div><h2 style="margin:0">{{ t.ref }} · {{ t.module }}</h2><div class="au-muted">{{ t.title }}</div></div>
+  <div>{% if days is not none %}<span class="au-muted" style="{{ 'color:#b91c1c;font-weight:800' if overdue }}">{{ (-days)|string + ' days overdue' if days < 0 else days|string + ' days left' }}</span> {% endif %}{{ m.badge(t.status) }}</div>
+</div>
+{% if t.status == 'Returned' and t.review_comments %}<div class="au-card" style="border-left:4px solid #dc2626"><h3>Returned for amendment</h3><div class="au-body"><div class="au-quote">{{ t.review_comments }}</div><div class="au-muted">{{ t.reviewed_by }}</div></div></div>{% endif %}
+
+<div class="au-card"><h3>Task details</h3><div class="au-body">
+  {% for k,v in context %}<div style="font-size:12.5px;margin-bottom:6px"><strong>{{ k }}:</strong> <span style="white-space:pre-wrap">{{ v }}</span></div>{% endfor %}
+  {% if t.source_type == 'manual' %}<div style="font-size:12.5px;margin-bottom:6px"><strong>Your task:</strong> {{ t.title }}<div style="white-space:pre-wrap">{{ t.description }}</div></div>{% endif %}
+  {% if t.requirements %}<div class="au-quote"><strong>To complete:</strong> {{ t.requirements }}{% if t.evidence_required %} Evidence file required.{% endif %}</div>{% endif %}
+  <table style="font-size:12.5px;margin-top:8px"><tbody>
+    <tr><td class="au-muted">Assigned to</td><td>{{ (assignee.full_name or assignee.username) if assignee else '—' }}</td></tr>
+    <tr><td class="au-muted">Assigned by</td><td>{{ t.assigned_by or '—' }}</td></tr>
+    <tr><td class="au-muted">Department</td><td>{{ dept.name if dept else '—' }}</td></tr>
+    <tr><td class="au-muted">Assigned on</td><td>{{ t.assigned_date or '—' }}</td></tr>
+    <tr><td class="au-muted">Due date</td><td>{{ t.due_date or '—' }}</td></tr>
+    <tr><td class="au-muted">Priority</td><td>{{ t.priority or '—' }}</td></tr>
+    <tr><td class="au-muted">Review</td><td>{{ 'Needs approval after submission' if t.review_required else 'Completed directly by the assignee' }}</td></tr>
+  </tbody></table>
+</div></div>
+
+{% if working %}
+<form method="POST" action="/tasks/{{ t.id }}/work" enctype="multipart/form-data">
+<div class="au-card"><h3>Your work</h3><div class="au-body">
+  {% if src and src.root_cause %}<label class="au-lbl">Root cause</label><textarea name="root_cause" rows="3">{{ root_cause }}</textarea>{% endif %}
+  <label class="au-lbl" style="margin-top:8px">{{ src.text_label if src else 'Work done / comments' }} *</label><textarea name="work_text" rows="5">{{ t.work_text or '' }}</textarea>
+  <label class="au-lbl" style="margin-top:8px">Evidence (PDF, Word, Excel, images){{ ' *' if t.evidence_required }}</label><input type="file" name="evidence" multiple/>
+  <div style="margin-top:12px;display:flex;gap:8px">
+    <button class="btn btn-sm" type="submit" name="do" value="save">Save progress</button>
+    <button class="btn btn-primary btn-sm" type="submit" name="do" value="submit">{{ 'Submit for review' if t.review_required else 'Mark as completed' }}</button>
+  </div>
+</div></div></form>
+{% elif t.work_text %}
+<div class="au-card"><h3>Submission</h3><div class="au-body"><div class="au-quote">{{ t.work_text }}</div>
+  <div class="au-muted">{{ t.submitted_by or '' }} {{ t.submitted_at.strftime('%Y-%m-%d %H:%M') if t.submitted_at else '' }}</div></div></div>
+{% endif %}
+
+<div class="au-card"><h3>Evidence ({{ files|length }})</h3><div class="au-body">
+  {% for f in files %}<div style="font-size:12.5px;margin-bottom:4px"><a href="/tasks/file/{{ f.id }}">{{ f.filename }}</a>
+    {% if f.content_type in ('application/pdf','image/png','image/jpeg','image/gif') %} · <a href="/tasks/file/{{ f.id }}?view=1" target="_blank">preview</a>{% endif %}
+    <span class="au-muted">— {{ f.uploaded_by }}, {{ f.uploaded_at.strftime('%Y-%m-%d %H:%M') if f.uploaded_at else '' }}</span></div>
+  {% else %}<div class="au-muted">No files yet.</div>{% endfor %}
+</div></div>
+
+{% if reviewing %}
+<form method="POST" action="/tasks/{{ t.id }}/review">
+<div class="au-card" style="border-left:4px solid var(--gold)"><h3>Review</h3><div class="au-body">
+  <label class="au-lbl">Comments (required to return)</label><textarea name="comments" rows="3"></textarea>
+  <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="submit" name="do" value="accept">Accept</button>
+    <button class="btn btn-sm" type="submit" name="do" value="return">Return for amendment</button></div>
+  {% if t.source_type == 'action' %}<div class="au-muted" style="margin-top:8px">Accepting sends the action to effectiveness verification. It is closed on the action page, as before.</div>{% endif %}
+</div></div></form>
+{% endif %}
+
+{% if overseer and t.status not in ('Completed','Cancelled') %}
+<form method="POST" action="/tasks/{{ t.id }}/reassign">
+<div class="au-card"><h3>Reassign</h3><div class="au-body"><div class="au-grid">
+  <div><label>Person</label><select name="user_id" required><option value="">Select…</option>{% for u in users %}<option value="{{ u.id }}" {% if u.id==t.assigned_to %}selected{% endif %}>{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
+  {% if t.source_type in ('action','manual') %}<div><label>Due date</label><input type="date" name="due_date" value="{{ t.due_date or '' }}"/></div>{% endif %}
+</div><button class="btn btn-sm" type="submit" style="margin-top:10px">Reassign</button></div></div></form>
+{% endif %}
+
+<div class="au-card"><h3>History</h3><div class="au-scroll"><table style="font-size:12px"><tbody>
+  {% for e in history %}<tr><td style="white-space:nowrap" class="au-muted">{{ e.at.strftime('%Y-%m-%d %H:%M') if e.at else '' }}</td><td>{{ e.by }}</td><td><strong>{{ e.event }}</strong></td><td>{{ (e.detail or '')|truncate(200) }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}
