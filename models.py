@@ -2984,3 +2984,52 @@ class DocLibFile(db.Model):
     uploaded_by     = db.Column(db.String(100))
     uploaded_at     = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at      = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class TaskAssignment(db.Model):
+    """One person's task. Follows its source record; 'manual' tasks have none."""
+    __tablename__ = 'task_assignments'
+    id                = db.Column(db.Integer, primary_key=True)
+    ref               = db.Column(db.String(20), index=True)
+    source_type       = db.Column(db.String(20), nullable=False)
+    source_id         = db.Column(db.String(40))
+    module            = db.Column(db.String(60))
+    record_type       = db.Column(db.String(20), index=True)
+    record_id         = db.Column(db.String(40))
+    parent_type       = db.Column(db.String(20))
+    parent_id         = db.Column(db.String(40))
+    title             = db.Column(db.String(250))
+    description       = db.Column(db.Text)
+    requirements      = db.Column(db.Text)
+    assigned_to       = db.Column(db.Integer, nullable=False, index=True)
+    assigned_by       = db.Column(db.String(100))
+    assigned_by_id    = db.Column(db.Integer)
+    department_id     = db.Column(db.Integer)
+    assigned_date     = db.Column(db.String(20))
+    due_date          = db.Column(db.String(20))
+    priority          = db.Column(db.String(10))
+    status            = db.Column(db.String(20), default='Assigned')
+    review_required   = db.Column(db.Boolean, default=True)
+    evidence_required = db.Column(db.Boolean, default=False)
+    work_text         = db.Column(db.Text)
+    review_comments   = db.Column(db.Text)
+    submitted_by      = db.Column(db.String(100))
+    submitted_at      = db.Column(db.DateTime)
+    reviewed_by       = db.Column(db.String(100))
+    reviewed_at       = db.Column(db.DateTime)
+    completed_by      = db.Column(db.String(100))
+    completed_at      = db.Column(db.DateTime)
+    updated_at        = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('source_type', 'source_id', name='uq_task_source'),)
+
+
+class TaskEvent(db.Model):
+    """History of a task: assignment, reassignment, updates, decisions."""
+    __tablename__ = 'task_events'
+    id      = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, index=True)
+    at      = db.Column(db.DateTime, default=datetime.utcnow)
+    by      = db.Column(db.String(100))
+    event   = db.Column(db.String(60))
+    detail  = db.Column(db.Text)
+

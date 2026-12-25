@@ -501,7 +501,8 @@ def audit_context():
             u = me()
             visible = role() in (ROLE_ADMIN, ROLE_QM, ROLE_AM, ROLE_AUDITOR, ROLE_RM, 'safety_manager')
             if u:
-                unread = AuditNotification.query.filter_by(user_id=u.id, is_read=False).count()
+                unread = AuditNotification.query.filter_by(user_id=u.id, is_read=False).filter(
+                    db.or_(AuditNotification.link.is_(None), ~AuditNotification.link.like('/tasks/%'))).count()
                 if not visible:
                     visible = AuditFinding.query.filter_by(responsible_id=u.id).first() is not None \
                         or AuditSchedule.query.filter_by(responsible_id=u.id).first() is not None

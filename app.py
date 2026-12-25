@@ -296,6 +296,8 @@ def new_id(prefix):
     return f'{prefix}-SMS-{short}'
 
 audit_module.configure(send_email, new_id)
+import tasks as task_module
+task_module.init_app(app, send_email)
 
 _overdue_last_run: float = 0.0          # module-level timestamp; 0 = never run
 _OVERDUE_COOLDOWN: int  = 300           # seconds between DB sweeps (5 minutes)
@@ -6882,10 +6884,11 @@ def update_action(aid):
             fn = f"{a.id}_{secure_filename(ef.filename)}"
             ef.save(os.path.join(app.config['UPLOAD_FOLDER'], fn))
             a.evidence_filename = fn
-    a.owner        = f.get('owner', a.owner)
-    a.due_date     = f.get('due_date', a.due_date)
-    a.priority     = f.get('priority', a.priority)
-    a.description  = f.get('description', a.description)
+    if session.get('admin_role') in _PRIVILEGED_ROLES:
+        a.owner        = f.get('owner', a.owner)
+        a.due_date     = f.get('due_date', a.due_date)
+        a.priority     = f.get('priority', a.priority)
+        a.description  = f.get('description', a.description)
 
     if new_status == 'Closed':
         a.effectiveness        = effectiveness
@@ -8220,6 +8223,12 @@ def moc_add_milestone(mid):
 def moc_update_milestone(msid):
     ms = MOCMilestone.query.get_or_404(msid)
     mid = ms.moc_id
+    if _is_scoped():
+        moc_rec = MOC.query.get(mid)
+        if not (session.get('admin_role') == 'dept_manager' and moc_rec
+                and moc_rec.department_id == _user_dept_id()):
+            flash('⚠ Update your milestone from My Tasks.', 'error')
+            return redirect(url_for('tasks.mine'))
     ms.status             = request.form.get('status', ms.status)
     ms.description        = request.form.get('description', ms.description or '')
     ms.responsible_person = request.form.get('responsible_person', ms.responsible_person or '')
@@ -15089,7 +15098,7 @@ def update_risk_action(aid):
     if ra.status == 'Closed':
         ra.closed_date = date.today().isoformat()
     db.session.commit()
-    sync_report_status(a.hazard_id)
+    sync_report_status(ra.hazard_id)
     db.session.commit()
     flash('✓ Action updated.', 'success')
     return redirect(url_for('risk_detail', rid=ra.risk_id))
@@ -18305,6 +18314,7 @@ def seed():
     seed_admin()
     _seed_audit_criteria()
     audit_module.number_existing_audits()
+    task_module.backfill(app)
     _close_fully_actioned_hazards()
 
 with app.app_context():
