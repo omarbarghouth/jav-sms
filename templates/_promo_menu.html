@@ -1,0 +1,24 @@
+{# Safety Promotion as one sidebar item. promo_full=True shows every page (Admin). #}
+{% set _sp_open = request.path.startswith('/safety-promotion') %}
+<a href="#" class="nav-a {{ 'active' if _sp_open }}" data-tip="Safety Promotion" style="margin-top:8px"
+   onclick="var m=document.getElementById('promoSub');var o=m.style.display==='none';m.style.display=o?'':'none';this.querySelector('.sp-caret').textContent=o?'▾':'▸';return false;">
+  <span class="nav-icon">📣</span><span class="nav-label">Safety Promotion</span>
+  <span class="sp-caret" style="margin-left:auto">{{ '▾' if _sp_open else '▸' }}</span>
+</a>
+<div id="promoSub" {% if not _sp_open %}style="display:none"{% endif %}>
+  {% if promo_full %}
+    {% set items = [('/safety-promotion','🏠','SP Dashboard'),('/safety-promotion/bulletins','🔔','Safety Bulletins'),
+      ('/safety-promotion/newsletters','📰','Newsletters'),('/safety-promotion/campaigns','📣','Campaigns'),
+      ('/safety-promotion/lessons','📚','Lessons Learned'),('/safety-promotion/surveys','📋','Safety Surveys'),
+      ('/safety-promotion/training','◈','Training Records'),('/safety-promotion/training?status=Expired','⚠','Expiry Tracking'),
+      ('/safety-promotion/training/export/xlsx','⬇','Export Excel')] %}
+  {% else %}
+    {% set items = [('/safety-promotion/bulletins','🔔','Safety Bulletins'),('/safety-policy','📜','Safety Policy')] %}
+  {% endif %}
+  {% for href,icon,label in items %}
+  {% if href == '/safety-promotion/training?status=Expired' %}{% set on = request.path == '/safety-promotion/training' and request.args.get('status') == 'Expired' %}
+  {% elif href == '/safety-promotion/training' %}{% set on = request.path == href and not request.args.get('status') %}
+  {% else %}{% set on = request.path == href %}{% endif %}
+  <a href="{{ href }}" class="nav-a {{ 'active' if on }}" data-tip="{{ label }}" style="padding-left:24px"><span class="nav-icon">{{ icon }}</span><span class="nav-label">{{ label }}</span></a>
+  {% endfor %}
+</div>
