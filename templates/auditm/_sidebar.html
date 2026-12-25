@@ -1,3 +1,6 @@
+{% if not audit_staff %}
+<a href="/audit/actions" class="nav-a {{ 'active' if request.path.startswith('/audit/') }}" data-tip="My Audit Findings" style="margin-top:8px"><span class="nav-icon">🏛</span><span class="nav-label">My Audit Findings</span>{% if audit_unread %}<span class="nav-badge" title="Unread audit notifications">{{ audit_unread }}</span>{% endif %}</a>
+{% else %}
 {% set _au_open = request.path.startswith('/audit/') or request.path == '/audit/' %}
 <a href="#" class="nav-a {{ 'active' if _au_open }}" data-tip="Audit" style="margin-top:8px"
    onclick="var m=document.getElementById('auditSub');var o=m.style.display==='none';m.style.display=o?'':'none';this.querySelector('.au-caret').textContent=o?'▾':'▸';return false;">
@@ -18,3 +21,4 @@
   <a href="{{ href }}" class="nav-a {{ 'active' if hit.on }}" data-tip="{{ label }}" style="padding-left:24px"><span class="nav-icon">{{ icon }}</span><span class="nav-label">{{ label }}</span></a>
   {% endfor %}
 </div>
+{% endif %}

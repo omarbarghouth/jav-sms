@@ -339,18 +339,7 @@
     <a href="/spi/actions" class="nav-a {% if request.path=='/spi/actions' %}active{% endif %}" data-tip="Alerts"><span class="nav-icon">🔔</span><span class="nav-label">Alerts &amp; Actions</span></a>
     <a href="/spi/intelligence" class="nav-a {% if '/spi/intelligence' in request.path %}active{% endif %}" data-tip="Intelligence Hub"><span class="nav-icon">🧠</span><span class="nav-label">Intelligence Hub</span></a>
 
-    <div class="sb-section">Safety Promotion</div>
-    <div class="sb-sub">Communications</div>
-    <a href="/safety-promotion" class="nav-a {% if request.path=='/safety-promotion' %}active{% endif %}" data-tip="SP Dashboard"><span class="nav-icon">🏠</span><span class="nav-label">SP Dashboard</span></a>
-    <a href="/safety-promotion/bulletins" class="nav-a {% if '/bulletins' in request.path %}active{% endif %}" data-tip="Bulletins"><span class="nav-icon">🔔</span><span class="nav-label">Safety Bulletins</span></a>
-    <a href="/safety-promotion/newsletters" class="nav-a {% if '/newsletters' in request.path %}active{% endif %}" data-tip="Newsletters"><span class="nav-icon">📰</span><span class="nav-label">Newsletters</span></a>
-    <a href="/safety-promotion/campaigns" class="nav-a {% if '/campaigns' in request.path %}active{% endif %}" data-tip="Campaigns"><span class="nav-icon">📣</span><span class="nav-label">Campaigns</span></a>
-    <a href="/safety-promotion/lessons" class="nav-a {% if '/lessons' in request.path %}active{% endif %}" data-tip="Lessons"><span class="nav-icon">📚</span><span class="nav-label">Lessons Learned</span></a>
-    <a href="/safety-promotion/surveys" class="nav-a {% if '/surveys' in request.path %}active{% endif %}" data-tip="Surveys"><span class="nav-icon">📋</span><span class="nav-label">Safety Surveys</span></a>
-    <div class="sb-sub">Training</div>
-    <a href="/safety-promotion/training" class="nav-a {% if '/training' in request.path and 'promotion' in request.path and not request.args.get('status') %}active{% endif %}" data-tip="Training"><span class="nav-icon">◈</span><span class="nav-label">Training Records</span></a>
-    <a href="/safety-promotion/training?status=Expired" class="nav-a {% if request.args.get('status')=='Expired' and '/training' in request.path %}active{% endif %}" data-tip="Expiry"><span class="nav-icon">⚠</span><span class="nav-label">Expiry Tracking</span></a>
-    <a href="/safety-promotion/training/export/xlsx" class="nav-a" data-tip="Export Excel"><span class="nav-icon">⬇</span><span class="nav-label">Export Excel</span><span class="nav-tag-blue">XLS</span></a>
+    {% with promo_full=True %}{% include "_promo_menu.html" %}{% endwith %}
 
     <div class="sb-section">Documents</div>
     <a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span><span class="nav-tag">AI</span></a>
@@ -419,10 +408,7 @@
     {% if has_perm('promotion') or has_perm('training') %}
     <div class="sb-section">Training &amp; Safety</div>
     {% if has_perm('training') %}<a href="/user/my-training" class="nav-a {% if request.path=='/user/my-training' %}active{% endif %}" data-tip="My Training"><span class="nav-icon">◈</span><span class="nav-label">My Training</span></a>{% endif %}
-    {% if has_perm('promotion') %}
-    <a href="/safety-promotion/bulletins" class="nav-a {% if '/bulletins' in request.path %}active{% endif %}" data-tip="Bulletins"><span class="nav-icon">🔔</span><span class="nav-label">Safety Bulletins</span></a>
-    <a href="/safety-policy" class="nav-a {% if request.path=='/safety-policy' %}active{% endif %}" data-tip="Policy"><span class="nav-icon">📜</span><span class="nav-label">Safety Policy</span></a>
-    {% endif %}
+    {% if has_perm('promotion') %}{% with promo_full=False %}{% include "_promo_menu.html" %}{% endwith %}{% endif %}
     {% endif %}
   </nav>
 {% endif %}
@@ -461,10 +447,15 @@
     {% endwith %}
   </div>
 
-  <div class="content">{% if audit_pending %}<div style="background:#fef2f2;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:6px;padding:12px 16px;margin-bottom:14px">
-  <strong>You have {{ audit_pending|length }} audit finding(s) to answer:</strong>
-  {% for f in audit_pending %}<a href="/audit/finding/{{ f.id }}" style="margin-left:10px;font-weight:700">{{ f.finding_ref }} (due {{ f.cap_due_date }})</a>{% if f.auditor_comment %}<span> – {{ f.auditor_comment|truncate(80) }}</span>{% endif %}{% endfor %}
-</div>{% endif %}
+  <div class="content">{% if audit_pending %}{% import "auditm/_due.html" as due with context %}{% include "auditm/_style.html" %}
+<div class="au-card" style="border-left:4px solid #dc2626"><h3>My audit findings ({{ audit_pending|length }})</h3><div class="au-scroll"><table style="font-size:12.5px">
+  <thead><tr><th>Finding</th><th>Audit / department</th><th>Description and checklist question</th><th>Assigned</th><th>Due</th><th>Status</th></tr></thead><tbody>
+  {% for f in audit_pending %}<tr><td><a href="/audit/finding/{{ f.id }}"><strong>{{ f.finding_ref }}</strong></a></td>
+    <td>{{ f.schedule.number if f.schedule else '' }}<div class="au-muted">{{ f.assigned_dept or '' }}</div></td>
+    <td>{{ (f.auditor_comment or f.description or '')|truncate(90) }}<div class="au-muted">{{ (f.question_text or '')|truncate(90) }}</div></td>
+    <td>{{ f.assigned_date or '—' }}</td><td>{{ f.cap_due_date or '—' }}<div>{{ due.left(f) }}</div></td>
+    <td><span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}">{{ audit_status_label(f) }}</span></td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
 {% block content %}{% endblock %}</div>
 </div>
 

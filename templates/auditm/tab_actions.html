@@ -1,6 +1,6 @@
 <div class="au-card"><h3>Corrective actions</h3><div class="au-scroll"><table>
   <thead><tr><th>Number</th><th>Root cause</th><th>Corrective action</th><th>Preventive action</th><th>Due</th><th>Status</th></tr></thead><tbody>
   {% for f in rows if f.responsible_id %}<tr><td><a href="/audit/finding/{{ f.id }}">{{ f.finding_ref }}</a></td><td>{{ f.root_cause or '—' }}</td><td>{{ f.corrective_action or '—' }}</td><td>{{ f.preventive_action or '—' }}</td>
-    <td>{{ f.cap_due_date or '—' }}{% if audit_overdue(f) %} <span class="au-st st-Overdue">Overdue</span>{% endif %}</td><td><span class="au-st st-{{ f.status|replace(' ','-') }}">{{ f.status }}</span></td></tr>
+    <td>{{ f.cap_due_date or '—' }}{% if audit_overdue(f) %} <span class="au-st st-Overdue">Overdue</span>{% endif %}</td><td><span class="au-st st-{{ f.status|replace(' ','-') }}">{{ audit_status_label(f) }}</span></td></tr>
   {% else %}<tr><td colspan="6" class="au-muted">No findings have been assigned yet.</td></tr>{% endfor %}
 </tbody></table></div></div>

@@ -15,6 +15,14 @@
 {% if planned %}<div class="au-card"><h3>Planned vs completed</h3><div class="au-body">
   <div style="background:#e5e7eb;border-radius:6px;height:14px;overflow:hidden"><div style="width:{{ (completed*100/planned)|round|int }}%;background:var(--green);height:14px"></div></div>
   <div class="au-muted" style="margin-top:4px">{{ (completed*100/planned)|round|int }}% of {{ planned }} audits closed</div></div></div>{% endif %}
+<div class="au-kpis">
+  <a class="au-kpi" href="/audit/findings?status=open"><b style="{{ 'color:#b45309' if unassigned }}">{{ unassigned|length }}</b><span>Not yet assigned</span></a>
+  <a class="au-kpi" href="/audit/actions?show=review"><b>{{ pending_review|length }}</b><span>Pending review</span></a>
+</div>
+{% if performance %}<div class="au-card"><h3>Closure time performance</h3><div class="au-scroll"><table>
+  <thead><tr><th>Department</th><th style="text-align:right">Closed</th><th style="text-align:right">Average days to close</th><th style="text-align:right">Submitted on time</th></tr></thead><tbody>
+  {% for name,n,avg,ontime in performance %}<tr><td><strong>{{ name }}</strong></td><td style="text-align:right">{{ n }}</td><td style="text-align:right">{{ avg if avg is not none else '—' }}</td><td style="text-align:right">{{ (ontime ~ '%') if ontime is not none else '—' }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
 <div class="au-card"><h3>Audits this month</h3><div class="au-scroll"><table><tbody>
   {% for s in this_month %}<tr><td><a href="/audit/a/{{ s.id }}">{{ s.number }}</a></td><td>{{ s.department.name if s.department else '—' }}</td><td>{{ s.scheduled_date or 'Date not set' }}</td><td><span class="au-st st-{{ audit_status(s)|replace(' ','-') }}">{{ audit_status(s) }}</span></td></tr>
   {% else %}<tr><td class="au-muted">No audits this month.</td></tr>{% endfor %}</tbody></table></div></div>

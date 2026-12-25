@@ -40,7 +40,7 @@
     {% for d in files.get(i.id|string, []) %}<a class="au-muted" style="margin-right:10px" href="/audit/file/{{ d.id }}">📎 {{ d.filename }}</a>{% endfor %}
   </div></div>
   {% endfor %}
-  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button> <span class="au-muted">A Finding and your comment go to the responsible manager when you save.</span>{% endif %}
+  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button> <span class="au-muted">Each Finding is then assigned on the Findings tab (manager and due date).</span>{% endif %}
 </form>
 {% else %}<div class="au-card"><div class="au-body au-muted">No checklist yet.</div></div>{% endif %}
 {% if editable %}

@@ -1,0 +1,34 @@
+{# Assignment of ONE finding. next_='audit' returns to the audit's Findings tab. #}
+{% macro form(f, a, next_) %}
+{% set o = audit_assign_options() %}
+{% set dep = f.responsible_dept_id or a.department_id %}
+<form method="POST" action="/audit/finding/{{ f.id }}/assign" class="au-assign">
+  <input type="hidden" name="next" value="{{ next_ }}"/>
+  <div class="au-grid">
+    <div><label>Classification *</label><select name="level" required>{% for l in o.levels %}<option {% if (f.severity or 'Level 2')==l %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label>Priority *</label><select name="priority"><option value="">Select…</option>{% for p in o.priorities %}<option {% if f.priority==p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+    <div><label>Responsible department *</label><select name="department_id" class="au-dep">{% for d in o.departments %}<option value="{{ d.id }}" {% if d.id==dep %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div><label>Responsible manager *</label><select name="responsible_id" class="au-mgr"><option value="">Select…</option>{% for u in o.managers %}<option value="{{ u.id }}" data-dep="{{ u.department_id or '' }}" {% if f.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
+    <div><label>Target timeframe</label><select name="timeframe" class="au-tf"><option value="">Choose date below</option>{% for d in o.timeframes %}<option value="{{ d }}" {% if f.timeframe_days==d %}selected{% endif %}>{{ d }} days</option>{% endfor %}</select></div>
+    <div><label>Due date *</label><input type="date" name="due_date" class="au-due" value="{{ f.cap_due_date or '' }}"/></div>
+  </div>
+  <details style="margin-top:8px"><summary class="au-muted" style="cursor:pointer">Share with other managers (view only)</summary>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px">{% set cur = (f.shared_with or '').split(',') %}
+      {% for u in o.managers %}<label style="font-weight:400"><input type="checkbox" name="shared_with" value="{{ u.id }}" {% if u.id|string in cur %}checked{% endif %}/> {{ u.full_name or u.username }}</label>{% endfor %}</div></details>
+  {% if not o.managers %}<div style="color:#b91c1c;margin-top:6px;font-size:12px">There is no Manager account yet. Ask the Admin to add one in User Management.</div>{% endif %}
+  <button class="btn btn-nav btn-sm" style="margin-top:8px">{{ 'Save changes' if f.responsible_id else 'Assign finding' }}</button>
+</form>
+{% endmacro %}
+{% macro script() %}
+<script>
+document.querySelectorAll('form.au-assign').forEach(function(form){
+  var dep=form.querySelector('.au-dep'), mgr=form.querySelector('.au-mgr'), tf=form.querySelector('.au-tf'), due=form.querySelector('.au-due');
+  var all=Array.prototype.slice.call(mgr.options);
+  function filter(){ var keep=mgr.value; mgr.innerHTML=''; all.forEach(function(o){ if(!o.value||o.dataset.dep===dep.value) mgr.appendChild(o); }); mgr.value=keep; if(mgr.selectedIndex<0) mgr.value=''; }
+  dep.addEventListener('change',filter); filter();
+  tf.addEventListener('change',function(){ if(!tf.value) return; var d=new Date(); d.setDate(d.getDate()+parseInt(tf.value,10));
+    due.value=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); });
+  due.addEventListener('input',function(){ tf.value=''; });
+});
+</script>
+{% endmacro %}

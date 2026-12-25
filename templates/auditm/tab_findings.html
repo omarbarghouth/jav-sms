@@ -1,1 +1,17 @@
-<div class="au-card"><h3>Findings and observations</h3>{% include "auditm/_findings_table.html" %}</div>
+{% import "auditm/_assign.html" as asg with context %}
+{% import "auditm/_due.html" as due with context %}
+{% import "auditm/_delete.html" as del with context %}
+{% for f in rows %}
+<div class="au-card"><div class="au-body">
+  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+    <div><a href="/audit/finding/{{ f.id }}"><strong>{{ f.finding_ref }}</strong></a> · {{ f.severity or 'Not classified' }}{% if f.priority %} · {{ f.priority }} priority{% endif %}</div>
+    <div>{{ due.left(f) }} <span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}">{{ audit_status_label(f) }}</span> {{ del.finding(f) }}</div></div>
+  <div style="margin:6px 0;font-size:12.5px">{{ f.question_text or f.finding_title or '' }}{% if f.auditor_comment %}<div class="au-muted">{{ f.auditor_comment }}</div>{% endif %}</div>
+  {% if f.responsible_id %}<div class="au-muted">Assigned to <strong>{{ audit_user_name(f.responsible_id) }}</strong> ({{ f.assigned_dept }}) · due {{ f.cap_due_date or '—' }}</div>{% endif %}
+  {% if f.status in ['Open','Assigned','Returned'] %}
+    {% if f.responsible_id %}<details style="margin-top:8px"><summary class="au-muted" style="cursor:pointer">Reassign or change the due date</summary><div style="margin-top:8px">{{ asg.form(f, a, 'audit') }}</div></details>
+    {% else %}<div style="margin-top:10px">{{ asg.form(f, a, 'audit') }}</div>{% endif %}
+  {% endif %}
+</div></div>
+{% else %}<div class="au-card"><div class="au-body au-muted">No findings yet. They are created from the checklist.</div></div>{% endfor %}
+{{ asg.script() }}
