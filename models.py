@@ -1084,6 +1084,21 @@ class AuditFinding(db.Model):
     responsible_id    = db.Column(db.Integer)
     corrective_action = db.Column(db.Text)
     preventive_action = db.Column(db.Text)
+    # ── Finding-based assignment and closure ─────────────────────────────
+    responsible_dept_id  = db.Column(db.Integer)
+    priority             = db.Column(db.String(10))     # High / Medium / Low
+    timeframe_days       = db.Column(db.Integer)
+    shared_with          = db.Column(db.String(200))    # comma separated user ids (view only)
+    whys                 = db.Column(db.Text)           # JSON list, Why 1 to Why 5
+    rca_comments         = db.Column(db.Text)
+    action_description   = db.Column(db.Text)
+    action_owner         = db.Column(db.String(100))
+    action_target_date   = db.Column(db.String(20))
+    impl_status          = db.Column(db.String(20))
+    effectiveness_result = db.Column(db.String(20))     # Effective / Not effective
+    effectiveness_notes  = db.Column(db.Text)
+    effectiveness_by     = db.Column(db.String(100))
+    effectiveness_date   = db.Column(db.String(20))
     created_at     = db.Column(db.DateTime, default=datetime.utcnow)
     actions        = db.relationship('AuditAction', backref='finding', lazy=True,
                                       cascade='all, delete-orphan')

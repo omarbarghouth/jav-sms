@@ -7,6 +7,7 @@ corrective actions -> report -> closure.
 Uses the existing app database, users, login and design. URL prefix: /audit
 """
 import calendar
+import json
 import functools
 import io
 import re
@@ -39,9 +40,16 @@ STANDARDS = ['San Marino CAA', 'ICAO Annexes', 'IS-BAO', 'IOSA', 'Company manual
 STATUS_FLOW = ['Planned', 'Notified', 'Scheduled', 'In Progress', 'Report Issued', 'Closed']
 RESULTS = ['Compliant', 'Non-compliant', 'Observation', 'Not Applicable']
 LEVELS = ['Level 1', 'Level 2', 'Observation']
+PRIORITIES = ['High', 'Medium', 'Low']
+TIMEFRAMES = [7, 14, 30, 60, 90]
+IMPL_STATUSES = ['Not started', 'In progress', 'Implemented']
+PREVIEW_TYPES = {'pdf': 'application/pdf', 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg',
+                 'gif': 'image/gif', 'webp': 'image/webp'}
+EVIDENCE_TYPES = set(PREVIEW_TYPES) | {'doc', 'docx', 'xls', 'xlsx', 'csv'}
 MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
           'August', 'September', 'October', 'November', 'December']
 SETTING_DEFAULTS = {
+    'escalate_after_days': ('7', 'Escalate to Admin when a finding is this many days overdue'),
     'notify_days_before': ('30', 'Notify this many days before the planned month starts'),
     'reminder_days_before': ('7', 'Send a reminder this many days before the audit'),
     'due_days_level1': ('14', 'Default due days for a Level 1 finding'),
@@ -71,7 +79,12 @@ def migrate(app):
         'audit_findings': [
             ('record_type', 'VARCHAR(15)'), ('checklist_id', 'INTEGER'), ('question_ref', 'VARCHAR(200)'),
             ('question_text', 'TEXT'), ('official_text', 'TEXT'), ('auditor_comment', 'TEXT'),
-            ('responsible_id', 'INTEGER'), ('corrective_action', 'TEXT'), ('preventive_action', 'TEXT')],
+            ('responsible_id', 'INTEGER'), ('corrective_action', 'TEXT'), ('preventive_action', 'TEXT'),
+            ('responsible_dept_id', 'INTEGER'), ('priority', 'VARCHAR(10)'), ('timeframe_days', 'INTEGER'),
+            ('shared_with', 'VARCHAR(200)'), ('whys', 'TEXT'), ('rca_comments', 'TEXT'),
+            ('action_description', 'TEXT'), ('action_owner', 'VARCHAR(100)'), ('action_target_date', 'VARCHAR(20)'),
+            ('impl_status', 'VARCHAR(20)'), ('effectiveness_result', 'VARCHAR(20)'), ('effectiveness_notes', 'TEXT'),
+            ('effectiveness_by', 'VARCHAR(100)'), ('effectiveness_date', 'VARCHAR(20)')],
     }
     for table, cols in wanted.items():
         try:
@@ -238,9 +251,30 @@ def is_lead(s):
 
 
 def can_view(s):
-    if view_all() or is_team(s) or (s.responsible_id and s.responsible_id == my_id()):
-        return True
-    return any(f.responsible_id == my_id() for f in s.findings)
+    """A whole audit is for Safety / Quality and its own audit team.
+    A Manager never opens it, only the findings assigned or shared to them."""
+    return view_all() or is_team(s)
+
+
+AUDIT_STAFF = (ROLE_ADMIN, ROLE_QM, ROLE_AM, ROLE_AUDITOR, 'safety_manager')
+
+
+def is_staff():
+    return role() in AUDIT_STAFF
+
+
+def is_reviewer(s):
+    """May assign, review, verify effectiveness and close findings of this audit."""
+    return role() in (ROLE_ADMIN, ROLE_QM, 'safety_manager') or is_team(s)
+
+
+def shared_ids(f):
+    return [int(x) for x in (f.shared_with or '').split(',') if x.strip().isdigit()]
+
+
+def can_view_finding(f, s):
+    uid = my_id()
+    return view_all() or is_team(s) or (uid is not None and (f.responsible_id == uid or uid in shared_ids(f)))
 
 
 def visible_audits():
@@ -332,33 +366,6 @@ def responsible_for(s):
     return area_manager_id(s.department_id) or (chosen.id if chosen and chosen.is_active else None)
 
 
-def send_findings(s):
-    """Give every open finding to its responsible manager and tell them."""
-    default = responsible_for(s)
-    sent = 0
-    for f in s.findings:
-        if is_obs(f) or f.status not in ('Open',):
-            continue
-        uid = f.responsible_id or default
-        if not uid:
-            continue
-        if not f.severity:
-            f.severity = 'Level 2'
-        f.record_type = 'Finding'
-        f.responsible_id = uid
-        f.assigned_to = f.cap_responsible = user_name(uid)
-        f.assigned_dept = area_name(s)[:100]
-        f.assigned_date = date.today().isoformat()
-        f.cap_due_date = f.cap_due_date or due_default(f.severity)
-        f.status = 'Assigned'
-        notify([uid], f'assign:{f.id}:{uid}', 'New finding for your area',
-               f'{f.finding_ref} ({f.severity}) from audit {s.number}, {area_name(s)}. '
-               f'{f.question_text or ""} — Auditor comment: {f.auditor_comment or "none"}. '
-               f'Please send your corrective action by {f.cap_due_date}.', f'/audit/finding/{f.id}')
-        sent += 1
-    return sent
-
-
 # ── Notifications (in the system + email) ────────────────────────────────────
 def notify(user_ids, key, title, body, link):
     """Create one notification per user. `key` stops the same notice being sent twice."""
@@ -368,6 +375,10 @@ def notify(user_ids, key, title, body, link):
             continue
         if key and AuditNotification.query.filter_by(user_id=uid, dedupe_key=key).first():
             continue
+        # Managers cannot open a whole audit, so their link goes to the notice itself
+        target = link
+        if target.startswith('/audit/a/') and u.role in (ROLE_RM, 'employee'):
+            target = '/audit/notifications'
         status = 'No email address on file'
         if u.email and _send_email:
             try:
@@ -375,14 +386,14 @@ def notify(user_ids, key, title, body, link):
             except RuntimeError:
                 base = ''
             html = (f'<p>Hello {u.first_name or u.full_name or u.username},</p><p>{body}</p>'
-                    f'<p><a href="{base}{link}">Open in AviaS</a></p>')
+                    f'<p><a href="{base}{target}">Open in AviaS</a></p>')
             try:
                 sent, err = _send_email([u.email], f'AviaS Audit: {title}', html)
                 status = 'Sent' if sent else str(err)[:200]
             except Exception as e:
                 status = str(e)[:200]
         db.session.add(AuditNotification(user_id=uid, dedupe_key=key, title=title[:200],
-                                         body=body, link=link, email_status=status))
+                                         body=body, link=target, email_status=status))
         db.session.flush()
 
 
@@ -392,13 +403,6 @@ def role_ids(*roles):
     if not ids and set(roles) & {ROLE_QM, ROLE_AM}:
         return role_ids(ROLE_ADMIN)
     return ids
-
-
-def send_waiting():
-    """Issued reports whose findings are still without a manager."""
-    for s in AuditSchedule.query.filter(AuditSchedule.status == 'Report Issued').all():
-        send_findings(s)
-    db.session.flush()
 
 
 def run_reminders(today=None):
@@ -426,11 +430,10 @@ def run_reminders(today=None):
                    'Audit reminder',
                    f'Reminder: audit {s.number} ({area_name(s)}) is due on {target.isoformat()}.', link)
 
-    send_waiting()
     remind = setting_int('finding_reminder_days')
-    for f in AuditFinding.query.filter(AuditFinding.record_type == 'Finding',
-                                       AuditFinding.status.in_(['Assigned', 'Returned'])).all():
-        if not f.cap_due_date:
+    escalate = setting_int('escalate_after_days')
+    for f in AuditFinding.query.filter(AuditFinding.status.in_(['Assigned', 'Returned'])).all():
+        if not f.cap_due_date or is_obs(f):
             continue
         link = f'/audit/finding/{f.id}'
         try:
@@ -440,6 +443,12 @@ def run_reminders(today=None):
         if today > due:
             notify([f.responsible_id] + quality, f'overdue:{f.id}:{f.cap_due_date}',
                    'Corrective action overdue', f'{f.finding_ref} was due on {f.cap_due_date} and is overdue.', link)
+            late = (today - due).days
+            if late >= escalate:
+                notify(role_ids(ROLE_ADMIN, 'safety_manager') + quality + role_ids(ROLE_AM),
+                       f'escalate:{f.id}:{f.cap_due_date}', 'Escalation: finding overdue',
+                       f'{f.finding_ref} ({user_name(f.responsible_id)}) is {late} days overdue. '
+                       f'It was due on {f.cap_due_date}.', link)
         elif due - timedelta(days=remind) <= today:
             notify([f.responsible_id], f'due:{f.id}:{f.cap_due_date}',
                    'Corrective action due soon', f'{f.finding_ref} is due on {f.cap_due_date}.', link)
@@ -447,6 +456,28 @@ def run_reminders(today=None):
 
 
 _last_run = {'day': None}
+
+
+# Pages of this module a Manager / Employee may use. Everything else is for audit staff.
+_OWN_ENDPOINTS = {'audit.findings', 'audit.actions', 'audit.finding', 'audit.finding_capa', 'audit.finding_assign',
+                  'audit.finding_review', 'audit.finding_verify', 'audit.finding_close', 'audit.finding_delete',
+                  'audit.download_file', 'audit.notifications', 'audit.open_notification'}
+
+
+@audit.before_app_request
+def restrict_to_own_findings():
+    if not session.get('admin_logged_in') or is_staff():
+        return None
+    if request.blueprint == audit.name:
+        if request.endpoint in _OWN_ENDPOINTS:
+            return None                       # each of these checks the finding itself
+    elif not re.match(r'^/(audits|audit-[a-z-]+|traceability)(/.*)?$', request.path):
+        return None
+    if me() and any(is_team(s) for s in AuditSchedule.query.all()):
+        return None
+    if request.method == 'GET' and request.path.rstrip('/') in ('/audit', '/audit/dashboard'):
+        return redirect(url_for('audit.actions'))
+    abort(403)
 
 
 @audit.before_app_request
@@ -481,10 +512,12 @@ def audit_context():
         try:
             if me():
                 pending = AuditFinding.query.filter(AuditFinding.responsible_id == me().id,
-                                                    AuditFinding.status.in_(['Assigned', 'Returned'])).all()
+                                                    AuditFinding.status.in_(['Assigned', 'Returned', 'Submitted', 'Accepted'])
+                                                    ).order_by(AuditFinding.cap_due_date).all()
         except Exception:
             db.session.rollback()
-    return dict(audit_unread=unread, audit_menu_visible=visible, audit_pending=pending)
+    return dict(audit_unread=unread, audit_menu_visible=visible, audit_pending=pending,
+                audit_staff=bool(session.get('admin_logged_in')) and is_staff())
 
 
 @audit.app_template_global()
@@ -683,6 +716,10 @@ def auditor_pool():
 def next_step(s):
     """One plain sentence: what has to happen now, who does it, and where."""
     st = display_status(s)
+    unassigned = sum(1 for f in s.findings if not is_obs(f) and not f.responsible_id and f.status != 'Closed')
+    if unassigned and st in ('In Progress', 'Report Issued'):
+        return (f'{unassigned} finding(s) still need a manager and a due date.', 'Admin / auditor', 'findings',
+                'Assign findings')
     if st in ('Planned', 'Notified'):
         return ('Choose the auditors, date, time and place.', 'Admin', 'team', 'Schedule audit')
     if st == 'Scheduled':
@@ -702,8 +739,8 @@ def next_step(s):
         if any(f.status in ('Open', 'Assigned', 'Returned') for f in open_):
             return ('Waiting for root cause and corrective action.', 'Manager', 'findings', 'View findings')
         if any(f.status == 'Submitted' for f in open_):
-            return ('Review the corrective action: accept or return.', 'Admin / auditor', 'findings', 'View findings')
-        return ('Close the accepted finding(s).', 'Admin', 'findings', 'View findings')
+            return ('Review the submission: accept or return.', 'Admin / auditor', 'findings', 'View findings')
+        return ('Verify effectiveness, then close the finding(s).', 'Admin / auditor', 'findings', 'View findings')
     return None
 
 
@@ -841,9 +878,16 @@ def files_by_entity(audit_id, entity):
 @login_required
 def download_file(fid):
     f = AuditFile.query.get_or_404(fid)
-    get_audit(f.audit_id)                                   # access check
-    return send_file(io.BytesIO(f.data), mimetype='application/octet-stream',
-                     as_attachment=True, download_name=f.filename)
+    if f.entity == 'finding':
+        get_finding(f.entity_id)                            # access check
+    else:
+        get_audit(f.audit_id)
+    ext = f.filename.rsplit('.', 1)[-1].lower()
+    inline = request.args.get('view') == '1' and ext in PREVIEW_TYPES
+    resp = send_file(io.BytesIO(f.data), mimetype=PREVIEW_TYPES[ext] if inline else 'application/octet-stream',
+                     as_attachment=not inline, download_name=f.filename)
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    return resp
 
 
 def _question_from_form(qn, f):
@@ -1098,13 +1142,12 @@ def save_checklist(sid):
         s.actual_date = date.today().isoformat()
     db.session.flush()
     db.session.expire(s, ['findings'])
-    sent = send_findings(s)
-    waiting = any(not is_obs(f) and not f.responsible_id for f in s.findings)
+    unassigned = sum(1 for f in s.findings if not is_obs(f) and not f.responsible_id)
     db.session.commit()
-    flash('✓ Checklist saved.' + (f' {sent} finding(s) sent to {user_name(responsible_for(s))}.' if sent else ''), 'success')
-    if waiting:
-        flash(f'⚠ Findings not sent: {area_name(s)} has no Manager user yet. '
-              'Add one in User Management, then save the checklist again.', 'warning')
+    flash('✓ Checklist saved.', 'success')
+    if unassigned:
+        flash(f'⚠ {unassigned} finding(s) are not assigned yet. Open the Findings tab and choose the manager '
+              'and due date for each one.', 'warning')
     return back_to(sid, 'checklist')
 
 
@@ -1115,7 +1158,7 @@ def sync_finding(s, item, result, level=''):
     wanted = {'Non-compliant': 'Finding', 'Observation': 'Observation'}.get(result)
     if not wanted:
         if f:
-            if f.status in ('Open', 'Assigned') and not (f.root_cause or f.corrective_action):
+            if f.status in ('Open', 'Assigned') and not (f.root_cause or f.corrective_action or f.whys):
                 _remove_finding(f, True)
             else:
                 flash(f'⚠ {f.finding_ref} already has work on it and was kept. Review it under Findings.', 'warning')
@@ -1140,10 +1183,7 @@ def sync_finding(s, item, result, level=''):
         f.finding_title = (item.question or '')[:200]
         f.description = item.comment or item.question
     if wanted == 'Finding' and level in ('Level 1', 'Level 2') and f.status in ('Open', 'Assigned', 'Returned'):
-        if f.severity != level:
-            f.severity = level
-            if f.status != 'Open':
-                f.cap_due_date = due_default(level)
+        f.severity = level
     elif wanted == 'Finding' and not f.severity:
         f.severity = 'Level 2'
     db.session.flush()
@@ -1175,7 +1215,7 @@ def due_default(level):
 def get_finding(fid):
     f = AuditFinding.query.get_or_404(fid)
     s = f.schedule
-    if not s or not (view_all() or is_team(s) or f.responsible_id == my_id() or s.responsible_id == my_id()):
+    if not s or not can_view_finding(f, s):
         abort(403)
     return f, s
 
@@ -1185,20 +1225,71 @@ def visible_findings():
     rows = [f for f in rows if f.schedule]
     if view_all():
         return rows
-    u = my_id()
-    return [f for f in rows if f.responsible_id == u or is_team(f.schedule) or f.schedule.responsible_id == u]
+    return [f for f in rows if can_view_finding(f, f.schedule)]
 
 
 def rights(f, s):
     """What the signed-in user may do with this finding right now."""
     uid = my_id()
     mine = f.responsible_id is not None and f.responsible_id == uid
+    rev = is_reviewer(s) and not mine          # nobody reviews or closes their own finding
     return dict(
-        assign=is_lead(s) and not mine and f.status in ('Open', 'Assigned', 'Returned'),
-        capa=mine and f.status in ('Assigned', 'Returned'),
-        review=(is_team(s) or is_admin()) and not mine and f.status == 'Submitted',
-        close=can_manage() and not mine and f.status != 'Closed' and (is_obs(f) or f.status == 'Accepted'),
-        mine=mine)
+        assign=rev and f.status not in ('Submitted', 'Accepted', 'Closed'),
+        capa=mine and not is_obs(f) and f.status in ('Assigned', 'Returned'),
+        review=rev and f.status == 'Submitted',
+        verify=rev and f.status == 'Accepted' and f.effectiveness_result != 'Effective',
+        close=rev and f.status != 'Closed' and (is_obs(f) or (f.status == 'Accepted'
+                                                              and f.effectiveness_result == 'Effective')),
+        mine=mine, reviewer=rev)
+
+
+def whys_of(f):
+    try:
+        rows = json.loads(f.whys or '[]')
+    except ValueError:
+        rows = []
+    return (rows + [''] * 5)[:5]
+
+
+def days_left(f):
+    """Days until the finding's own due date (negative = overdue)."""
+    if not f.cap_due_date or f.status == 'Closed':
+        return None
+    try:
+        return (datetime.strptime(f.cap_due_date, '%Y-%m-%d').date() - date.today()).days
+    except ValueError:
+        return None
+
+
+def status_label(f):
+    if f.status == 'Submitted':
+        return 'Pending Review'
+    if f.status == 'Accepted':
+        return 'Verified - ready to close' if f.effectiveness_result == 'Effective' else 'Accepted - verify'
+    if f.status == 'Open' and not f.responsible_id:
+        return 'Not assigned'
+    return f.status or 'Open'
+
+
+@audit.app_template_global()
+def audit_days_left(f):
+    return days_left(f)
+
+
+@audit.app_template_global()
+def audit_status_label(f):
+    return status_label(f)
+
+
+def assignees():
+    rows = User.query.filter_by(role=ROLE_RM, is_active=True).all()
+    return sorted(rows, key=lambda u: ((u.department.name if u.department else ''), u.full_name or u.username))
+
+
+@audit.app_template_global()
+def audit_assign_options():
+    return dict(managers=assignees(), departments=Department.query.order_by(Department.name).all(),
+                levels=LEVELS, priorities=PRIORITIES, timeframes=TIMEFRAMES)
 
 
 @audit.app_template_global()
@@ -1225,8 +1316,6 @@ TAB_CONTEXT['actions'] = lambda s: dict(rows=sorted(s.findings, key=lambda f: f.
 @audit.route('/findings')
 @login_required
 def findings():
-    send_waiting()
-    db.session.commit()
     rows = visible_findings()
     level, status, area = (request.args.get(k, '') for k in ('level', 'status', 'area'))
     if level:
@@ -1259,15 +1348,28 @@ def actions():
     return render_template('auditm/actions.html', rows=rows, show=show)
 
 
+# Timeline entries shown on the finding (the full audit history stays with the audit).
+_TIMELINE = {'status': 'Status', 'assigned_to': 'Assigned to', 'cap_due_date': 'Due date', 'severity': 'Classification',
+             'priority': 'Priority', 'revision_reason': 'Returned with comments', 'review_notes': 'Review comments',
+             'effectiveness_result': 'Effectiveness', 'closure_notes': 'Closure notes'}
+
+
 @audit.route('/finding/<fid>')
 @login_required
 def finding(fid):
     f, s = get_finding(fid)
+    history = AuditHistory.query.filter_by(entity='Finding', entity_id=f.id) \
+        .order_by(AuditHistory.at, AuditHistory.id).all()
+    timeline = [h for h in history if h.action == 'created' or h.field in _TIMELINE]
+    files = AuditFile.query.filter_by(audit_id=s.id, entity='finding', entity_id=f.id) \
+        .order_by(AuditFile.uploaded_at, AuditFile.id).all()
+    dept = Department.query.get(f.responsible_dept_id) if f.responsible_dept_id else None
     return render_template('auditm/finding.html', f=f, a=s, can=rights(f, s), area=area_name(s),
-                           levels=LEVELS, users=[u for u in active_users() if u.id not in team_ids(s)],
-                           files=AuditFile.query.filter_by(audit_id=s.id, entity='finding', entity_id=f.id).all(),
-                           overdue=is_overdue(f), is_obs=is_obs(f),
-                           defaults={lv: due_default(lv) for lv in LEVELS})
+                           resp_dept=dept.name if dept else (f.assigned_dept or ''), files=files,
+                           overdue=is_overdue(f), is_obs=is_obs(f), whys=whys_of(f), labels=_TIMELINE,
+                           timeline=timeline, impl_statuses=IMPL_STATUSES, preview=set(PREVIEW_TYPES),
+                           accept=','.join('.' + e for e in sorted(EVIDENCE_TYPES)),
+                           shared=[user_name(i) for i in shared_ids(f)], shared_list=shared_ids(f))
 
 
 @audit.route('/finding/<fid>/assign', methods=['POST'])
@@ -1275,37 +1377,77 @@ def finding(fid):
 def finding_assign(fid):
     f, s = get_finding(fid)
     if not rights(f, s)['assign']:
-        return deny('Only the lead auditor can set the level, responsible manager and due date.')
-    level = request.form.get('level', '')
-    responsible = request.form.get('responsible_id', type=int)
-    due = request.form.get('due_date', '')
+        return deny('Only the audit team, Safety or Quality can assign this finding.')
+    form = request.form
+    level = form.get('level', '')
+    responsible = form.get('responsible_id', type=int)
+    dept_id = form.get('department_id', type=int)
+    priority = form.get('priority', '')
+    days = form.get('timeframe', type=int)
+    due = form.get('due_date', '').strip()
+    obs = level == 'Observation'
     if level not in LEVELS:
-        return deny('Choose a level.')
-    if level != 'Observation' and not responsible:
-        return deny('Choose the responsible manager.')
+        return deny('Choose the finding classification.')
+    person = User.query.get(responsible) if responsible else None
+    if responsible and (not person or not person.is_active or person.role != ROLE_RM):
+        return deny('The action owner must be an active Manager account.')
+    if not obs:
+        if not person:
+            return deny('Choose the responsible manager.')
+        if priority not in PRIORITIES:
+            return deny('Choose the priority.')
+        if not dept_id:
+            dept_id = person.department_id
+        if person.department_id != dept_id:
+            return deny('That manager does not belong to the chosen department.')
     if responsible in team_ids(s):
         return deny('An auditor of this audit cannot be the responsible manager of its finding.')
-    try:
-        datetime.strptime(due, '%Y-%m-%d')
-    except ValueError:
-        due = due_default(level)
-    notify_needed = (f.responsible_id, f.cap_due_date, f.severity) != (responsible, due, level)
+    if not due:
+        if days and days > 0:
+            due = (date.today() + timedelta(days=days)).isoformat()
+        elif not obs:
+            return deny('Choose a target timeframe or a due date.')
+    if due:
+        try:
+            parsed = datetime.strptime(due, '%Y-%m-%d').date()
+        except ValueError:
+            return deny('The due date is not a valid date.')
+        if parsed < date.today() and due != f.cap_due_date:
+            return deny('The due date cannot be in the past.')
+    previous = f.responsible_id
+    changed = (previous, f.cap_due_date, f.severity, f.priority) != (responsible, due or None, level, priority or None)
     f.severity = level
-    f.record_type = 'Observation' if level == 'Observation' else 'Finding'
+    f.record_type = 'Observation' if obs else 'Finding'
+    f.priority = priority or None
+    f.timeframe_days = days
     f.responsible_id = responsible
-    f.assigned_to = user_name(responsible) if responsible else None
-    f.assigned_dept = area_name(s)[:100]
-    f.assigned_date = date.today().isoformat()
-    f.cap_responsible = f.assigned_to
-    f.cap_due_date = due
-    if f.status in ('Open', 'Assigned'):
+    f.responsible_dept_id = person.department_id if person else None
+    f.assigned_to = f.cap_responsible = user_name(responsible) if person else None
+    dept = Department.query.get(f.responsible_dept_id) if person and f.responsible_dept_id else None
+    f.assigned_dept = (dept.name if dept else '')[:100]
+    f.cap_due_date = due or None
+    f.shared_with = ','.join(str(u.id) for u in assignees()
+                             if str(u.id) in form.getlist('shared_with') and u.id != responsible)[:200]
+    if previous != responsible:
+        f.assigned_date = date.today().isoformat() if responsible else None
+    if f.status in ('Open', 'Assigned') or (previous != responsible):
         f.status = 'Assigned' if responsible else 'Open'
-    if responsible and notify_needed:
-        notify([responsible], f'assign:{f.id}:{responsible}:{due}:{level}',
-               'New finding assigned to you' if level != 'Observation' else 'New observation assigned to you',
-               f'{f.finding_ref} ({level}) from audit {s.number} is due on {due}.', f'/audit/finding/{f.id}')
+    if previous and previous != responsible:      # the former owner no longer has access
+        AuditNotification.query.filter_by(user_id=previous, link=f'/audit/finding/{f.id}').delete()
+    link = f'/audit/finding/{f.id}'
+    if responsible and changed:
+        notify([responsible], f'assign:{f.id}:{responsible}:{due}:{level}:{priority}:{datetime.utcnow().isoformat()}',
+               'New finding assigned to you' if not obs else 'New observation assigned to you',
+               f'{f.finding_ref} ({level}, priority {priority or "-"}) - audit {s.number}, {area_name(s)}. '
+               f'{f.question_text or f.finding_title or ""} Auditor comment: {f.auditor_comment or "none"}. '
+               f'Assigned {date.today().isoformat()}, due {due or "-"}.', link)
+    for uid in shared_ids(f):
+        notify([uid], f'shared:{f.id}:{uid}', 'Finding shared with you',
+               f'{f.finding_ref} was shared with you for information.', link)
     db.session.commit()
-    flash('✓ Finding updated.', 'success')
+    flash(f'✓ {f.finding_ref} ' + (f'assigned to {f.assigned_to}.' if responsible else 'saved.'), 'success')
+    if form.get('next') == 'audit':
+        return redirect(url_for('audit.audit_page', sid=s.id, tab='findings'))
     return redirect(url_for('audit.finding', fid=f.id))
 
 
@@ -1314,26 +1456,49 @@ def finding_assign(fid):
 def finding_capa(fid):
     f, s = get_finding(fid)
     if not rights(f, s)['capa']:
-        return deny('Only the responsible manager can submit the corrective action.')
-    root = request.form.get('root_cause', '').strip()
-    corrective = request.form.get('corrective_action', '').strip()
-    preventive = request.form.get('preventive_action', '').strip()
-    notes = request.form.get('evidence_notes', '').strip()
-    save_files(s, 'finding', f.id, request.files.getlist('files'))
-    f.root_cause, f.corrective_action, f.preventive_action = root, corrective, preventive
-    f.investigation_notes = notes
-    if not (root and corrective and preventive):
+        return deny('Only the assigned manager can work on the root cause and corrective action.')
+    form = request.form
+    text_of = lambda k: form.get(k, '').strip()
+    whys = [text_of(f'why{i}') for i in range(1, 6)]
+    f.whys = json.dumps(whys) if any(whys) else None
+    for field in ('root_cause', 'rca_comments', 'corrective_action', 'action_description',
+                  'preventive_action', 'action_owner', 'action_target_date'):
+        setattr(f, field, text_of(field))
+    f.impl_status = text_of('impl_status') if text_of('impl_status') in IMPL_STATUSES else 'Not started'
+    good = []
+    for fl in request.files.getlist('files'):
+        if not fl or not fl.filename:
+            continue
+        if fl.filename.rsplit('.', 1)[-1].lower() in EVIDENCE_TYPES:
+            good.append(fl)
+        else:
+            flash(f'⚠ {fl.filename} was not saved. Upload PDF, Word, Excel or image files.', 'warning')
+    save_files(s, 'finding', f.id, good)
+    db.session.flush()
+    link = f'/audit/finding/{f.id}'
+    if form.get('do') != 'submit':
         db.session.commit()
-        flash('Saved as draft. Root cause, corrective action and preventive action are all needed to submit.', 'warning')
+        flash('✓ Draft saved. It is not sent for review yet.', 'success')
+        return redirect(url_for('audit.finding', fid=f.id))
+    missing = [label for value, label in [(whys[0], 'Why 1'), (f.root_cause, 'Root cause'),
+                                          (f.corrective_action, 'Corrective action'),
+                                          (f.action_owner, 'Responsible person'),
+                                          (f.action_target_date, 'Target completion date')] if not value]
+    if not AuditFile.query.filter_by(entity='finding', entity_id=f.id, uploaded_by=_actor()).first():
+        missing.append('at least one evidence file')
+    if missing:
+        db.session.commit()
+        flash('Saved as draft. Still needed to submit: ' + ', '.join(missing) + '.', 'warning')
         return redirect(url_for('audit.finding', fid=f.id))
     f.status = 'Submitted'
     f.cap_status = 'In Progress'
     f.cap_submitted_at = datetime.utcnow()
-    notify(team_ids(s), f'capa:{f.id}:{datetime.utcnow().isoformat()}', 'Corrective action to review',
-           f'{f.finding_ref}: {user_name(f.responsible_id)} submitted the corrective action.',
-           f'/audit/finding/{f.id}')
+    f.effectiveness_result = None
+    notify(team_ids(s) + role_ids(ROLE_QM), f'capa:{f.id}:{datetime.utcnow().isoformat()}',
+           'Finding submitted for review',
+           f'{f.finding_ref}: {user_name(f.responsible_id)} submitted the root cause and corrective action.', link)
     db.session.commit()
-    flash('✓ Sent to the auditor for review.', 'success')
+    flash('✓ Submitted. Status is now Pending Review.', 'success')
     return redirect(url_for('audit.finding', fid=f.id))
 
 
@@ -1342,27 +1507,49 @@ def finding_capa(fid):
 def finding_review(fid):
     f, s = get_finding(fid)
     if not rights(f, s)['review']:
-        return deny('Only an auditor of this audit can review the corrective action.')
+        return deny('Only Safety, Quality or the audit team can review, and never their own finding.')
     decision = request.form.get('decision')
-    reason = request.form.get('reason', '').strip()
+    note = request.form.get('reason', '').strip()
     stamp = datetime.utcnow().isoformat()
+    link = f'/audit/finding/{f.id}'
     if decision == 'accept':
-        f.status, f.revision_reason = 'Accepted', None
-        notify(role_ids(ROLE_QM), f'accepted:{f.id}:{stamp}', 'Finding ready to close',
-               f'{f.finding_ref}: the corrective action was accepted.', f'/audit/finding/{f.id}')
-        notify([f.responsible_id], f'accepted-rm:{f.id}:{stamp}', 'Corrective action accepted',
-               f'{f.finding_ref}: your corrective action was accepted.', f'/audit/finding/{f.id}')
-    elif decision == 'reject':
-        if not reason:
-            return deny('Give the reason for rejecting.')
-        f.status, f.revision_reason = 'Returned', reason
-        notify([f.responsible_id], f'returned:{f.id}:{stamp}', 'Corrective action returned',
-               f'{f.finding_ref} was returned: {reason}', f'/audit/finding/{f.id}')
+        f.status, f.revision_reason, f.review_notes = 'Accepted', None, note or None
+        notify([f.responsible_id], f'accepted-rm:{f.id}:{stamp}', 'Submission accepted',
+               f'{f.finding_ref}: accepted. It will be closed after effectiveness is verified. {note}', link)
+    elif decision in ('reject', 'evidence'):
+        if not note:
+            return deny('Write what needs to be changed or added.')
+        f.status = 'Returned'
+        f.revision_reason = ('Additional evidence needed: ' if decision == 'evidence' else '') + note
+        f.review_notes = None
+        notify([f.responsible_id], f'returned:{f.id}:{stamp}', 'Finding returned to you',
+               f'{f.finding_ref}: {f.revision_reason}', link)
     else:
-        return deny('Choose accept or reject.')
+        return deny('Choose accept, return or request evidence.')
     f.reviewed_by, f.review_date = _actor(), date.today().isoformat()
     db.session.commit()
     flash('✓ Review saved.', 'success')
+    return redirect(url_for('audit.finding', fid=f.id))
+
+
+@audit.route('/finding/<fid>/verify', methods=['POST'])
+@login_required
+def finding_verify(fid):
+    f, s = get_finding(fid)
+    if not rights(f, s)['verify']:
+        return deny('Effectiveness is verified after the submission is accepted.')
+    result = request.form.get('result', '')
+    note = request.form.get('notes', '').strip()
+    if result not in ('Effective', 'Not effective') or not note:
+        return deny('Choose the result and write how you verified it.')
+    f.effectiveness_result, f.effectiveness_notes = result, note
+    f.effectiveness_by, f.effectiveness_date = _actor(), date.today().isoformat()
+    if result == 'Not effective':
+        f.status, f.revision_reason = 'Returned', 'Action not effective: ' + note
+        notify([f.responsible_id], f'ineffective:{f.id}:{datetime.utcnow().isoformat()}',
+               'Finding returned to you', f'{f.finding_ref}: {f.revision_reason}', f'/audit/finding/{f.id}')
+    db.session.commit()
+    flash('✓ Effectiveness recorded.', 'success')
     return redirect(url_for('audit.finding', fid=f.id))
 
 
@@ -1371,8 +1558,8 @@ def finding_review(fid):
 def finding_close(fid):
     f, s = get_finding(fid)
     if not rights(f, s)['close']:
-        return deny('Only an Admin can close, after the auditor accepts. '
-                    'Nobody can close their own finding.')
+        return deny('A finding is closed only after review and an effective verification, '
+                    'and never by its own manager.')
     f.status, f.cap_status = 'Closed', 'Completed'
     f.closure_date = date.today().isoformat()
     f.closure_verified_by = _actor()
@@ -1382,6 +1569,27 @@ def finding_close(fid):
     db.session.commit()
     flash(f'✓ {f.finding_ref} closed.', 'success')
     return redirect(url_for('audit.finding', fid=f.id))
+
+
+def closure_performance(records):
+    """Closed findings: how long they took and whether the finding's own due date was met."""
+    rows = {}
+    for f in records:
+        if is_obs(f) or f.status != 'Closed' or not f.closure_date:
+            continue
+        row = rows.setdefault(f.assigned_dept or area_name(f.schedule), dict(closed=0, days=[], ontime=0, dated=0))
+        row['closed'] += 1
+        try:
+            start = datetime.strptime(f.assigned_date or '', '%Y-%m-%d')
+            row['days'].append((datetime.strptime(f.closure_date, '%Y-%m-%d') - start).days)
+        except ValueError:
+            pass
+        if f.cap_due_date:
+            row['dated'] += 1
+            done = f.cap_submitted_at.date().isoformat() if f.cap_submitted_at else f.closure_date
+            row['ontime'] += done <= f.cap_due_date
+    return [(name, r['closed'], round(sum(r['days']) / len(r['days'])) if r['days'] else None,
+             round(r['ontime'] * 100 / r['dated']) if r['dated'] else None) for name, r in sorted(rows.items())]
 
 
 # ═══ STEP 7 · REPORT AND CLOSURE ════════════════════════════════════════════
@@ -1395,9 +1603,9 @@ def report_blockers(s):
     unanswered = sum(1 for i in items if not item_result(i))
     if unanswered:
         out.append(f'{unanswered} checklist question(s) not answered.')
-    if any(not is_obs(f) and not f.responsible_id for f in s.findings) and not responsible_for(s):
-        out.append(f'No responsible manager for {area_name(s)}. Ask the Admin to add a user with the '
-                   f'"Manager" account type and department {area_name(s)}.')
+    loose = [f.finding_ref for f in s.findings if not is_obs(f) and not (f.responsible_id and f.cap_due_date)]
+    if loose:
+        out.append('Assign a manager and due date to: ' + ', '.join(sorted(loose)))
     return out
 
 
@@ -1437,11 +1645,10 @@ def issue_report(sid):
     s.status = 'Report Issued'
     s.summary = request.form.get('summary', '').strip()
     s.report_issued_by, s.report_issued_date = _actor(), date.today().isoformat()
-    sent = send_findings(s)
     notify([s.responsible_id] + role_ids(ROLE_QM, ROLE_AM), f'report:{s.id}', 'Audit report issued',
            f'The report for audit {s.number} ({area_name(s)}) has been issued.', f'/audit/a/{s.id}?tab=report')
     db.session.commit()
-    flash(f'✓ Report issued. {sent} finding(s) sent to the responsible manager.', 'success')
+    flash('✓ Report issued.', 'success')
     return back_to(sid, 'report')
 
 
@@ -1517,7 +1724,12 @@ def build_pdf(s):
                                 ('Reference', f.question_ref or f.standard_ref), ('Official text', f.official_text),
                                 ('Question', f.question_text or f.finding_title), ('Comment', f.auditor_comment or f.description),
                                 ('Evidence', f.evidence), ('Responsible', user_name(f.responsible_id)),
-                                ('Due date', f.cap_due_date), ('Root cause', f.root_cause),
+                                ('Due date', f.cap_due_date), ('Priority', f.priority),
+                                ('5 Whys', '\n'.join(f'{i}. {w}' for i, w in enumerate(whys_of(f), 1) if w)),
+                                ('Root cause', f.root_cause),
+                                ('Effectiveness', f'{f.effectiveness_result} - {f.effectiveness_notes} '
+                                                  f'({f.effectiveness_by}, {f.effectiveness_date})'
+                                 if f.effectiveness_result else ''),
                                 ('Corrective action', f.corrective_action), ('Preventive action', f.preventive_action),
                                 ('Closed', f'{f.closure_date} by {f.closure_verified_by}' if f.closure_date else '')]],
                             [40, 140]), Spacer(1, 4 * mm)]
@@ -1585,7 +1797,10 @@ def dashboard():
     return render_template('auditm/dashboard.html', year=year, this_month=this_month, planned=len(of_year),
                            completed=len(done), open_findings=open_findings, overdue=overdue,
                            by_dept=sorted(by_dept.items()), levels=LEVELS + ['Not set'],
-                           can_manage=can_manage(), month_name=MONTHS[today.month - 1])
+                           can_manage=can_manage(), month_name=MONTHS[today.month - 1],
+                           performance=closure_performance(records),
+                           pending_review=[f for f in records if f.status == 'Submitted'],
+                           unassigned=[f for f in open_findings if not f.responsible_id])
 
 
 # ═══ OLD AUDIT SCREENS → NEW MODULE ═════════════════════════════════════════
