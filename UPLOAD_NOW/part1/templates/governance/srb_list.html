@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Safety Review Board{% endblock %}
+{% block content %}
+
+<!-- Page header -->
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+  <div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">SMS Governance · ICAO Annex 19 §4.1 · Doc 9859 §3.3</div>
+    <div class="page-title">Safety Review Board</div>
+    <div class="page-sub" style="margin-bottom:0">Formal SMS management review · All SRB/MRB meetings and decisions</div>
+  </div>
+  <div style="display:flex;gap:7px;flex-wrap:wrap">
+    <a href="/governance/ae" class="btn btn-outline btn-sm">AE Dashboard</a>
+    <a href="/governance/risk-acceptance" class="btn btn-outline btn-sm">Risk Acceptances</a>
+    <a href="/governance/srb/new" class="btn btn-gold btn-sm">+ Schedule Meeting</a>
+  </div>
+</div>
+
+<!-- KPI strip -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px">
+  {% for label, val, col in [
+    ('Total Meetings',  total,          '#374151'),
+    ('Completed',       completed,      '#15803d'),
+    ('Scheduled',       scheduled,      '#c2610a'),
+    ('Open Decisions',  open_decisions, '#dc2626' if open_decisions > 0 else '#15803d'),
+  ] %}
+  <div style="background:var(--pn);border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
+              padding:11px 14px;box-shadow:none">
+    <div style="font-size:22px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">{{ label }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Open decisions alert -->
+{% if open_decisions > 0 %}
+<div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-left:4px solid var(--amber);border-radius:var(--r);
+            padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
+  <span style="font-size:16px">⚠</span>
+  <div style="font-size:12.5px;font-weight:700;color:var(--amber)">{{ open_decisions }} open SRB decision(s) awaiting implementation confirmation</div>
+</div>
+{% endif %}
+
+<!-- SRB table -->
+<div class="card" style="padding:0">
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:120px">Meeting ID</th>
+          <th style="width:80px">Type</th>
+          <th>Title</th>
+          <th style="width:110px">Scheduled</th>
+          <th style="width:130px">Chair</th>
+          <th style="width:80px;text-align:center">Quorum</th>
+          <th style="width:70px;text-align:center">Agenda</th>
+          <th style="width:80px;text-align:center">Decisions</th>
+          <th style="width:110px">Status</th>
+          <th style="width:110px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in meetings %}
+        <tr style="cursor:pointer" onclick="location='/governance/srb/{{ m.id }}'">
+          <td onclick="event.stopPropagation()">
+            <a href="/governance/srb/{{ m.id }}" class="ctrl-num" style="font-size:12px">{{ m.id }}</a>
+          </td>
+          <td>
+            <span class="badge {% if m.meeting_type=='SRB' %}b-navy{% elif m.meeting_type=='MRB' %}b-yellow{% else %}b-gray{% endif %}" style="font-size:12px">{{ m.meeting_type }}</span>
+          </td>
+          <td style="max-width:220px">
+            <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.title }}</div>
+          </td>
+          <td>
+            <div style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--muted)">{{ m.scheduled_date }}</div>
+            {% if m.start_time %}<div style="font-size:12px;color:var(--muted2)">{{ m.start_time }}</div>{% endif %}
+          </td>
+          <td style="font-size:12px;font-weight:600">{{ m.chair_person or '—' }}</td>
+          <td style="text-align:center">
+            {% if m.quorum_met %}<span class="badge b-green" style="font-size:12px">✓ Met</span>
+            {% elif m.status == 'Completed' %}<span class="badge b-red" style="font-size:12px">✗ Failed</span>
+            {% else %}<span style="color:var(--muted2);font-size:12px">—</span>{% endif %}
+          </td>
+          <td style="text-align:center">
+            <span class="badge b-blue" style="font-size:12px">{{ m.agenda_items|length }}</span>
+          </td>
+          <td style="text-align:center">
+            {% set open_d = m.decisions|selectattr('status','eq','Open')|list|length %}
+            {% if open_d > 0 %}
+            <span class="badge b-yellow" style="font-size:12px">{{ open_d }} open</span>
+            {% else %}
+            <span style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--muted)">{{ m.decisions|length }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if m.status == 'Completed' %}<span class="badge b-green" style="font-size:12px">Completed</span>
+            {% elif m.status == 'Scheduled' %}<span class="badge b-yellow" style="font-size:12px">Scheduled</span>
+            {% elif m.status == 'In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+            {% elif m.status == 'Minutes Draft' %}<span class="badge b-yellow" style="font-size:12px">Minutes Draft</span>
+            {% else %}<span class="badge b-gray" style="font-size:12px">{{ m.status }}</span>{% endif %}
+          </td>
+          <td style="white-space:nowrap" onclick="event.stopPropagation()">
+            <a href="/governance/srb/{{ m.id }}" class="btn btn-nav btn-sm">Open →</a>
+            <a href="/governance/srb/{{ m.id }}/print" target="_blank"
+               class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)" title="Print Minutes">🖨</a>
+            <form method="POST" action="/governance/srb/{{ m.id }}/delete" style="display:inline"
+                  onsubmit="return confirm('Delete {{ m.id }}? This cannot be undone.')">
+              <button type="submit" class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" style="text-align:center;color:var(--muted);padding:36px;font-size:13px">
+            No SRB meetings recorded.
+            <a href="/governance/srb/new" class="btn btn-nav btn-sm" style="margin-left:8px">Schedule First Meeting →</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

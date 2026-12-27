@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Revision History — {{ doc.doc_number }}{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_detail', doc_id=doc.id) }}">{{ doc.doc_number }}</a> › Revision History</div>
+    <div class="page-title">{{ doc.doc_number }} — Revision History</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:4px">{{ doc.title }}</div>
+  </div>
+  <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" class="btn btn-nav btn-sm">← Document</a>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+
+  {# History table #}
+  <div>
+    {% if history %}
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Issue</th><th>Revision</th><th>Issue Date</th>
+            <th>Revision Date</th><th>Effective Date</th>
+            <th>Description</th><th>Initiated By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+          <tr>
+            <td style="font-family:'B612 Mono',monospace">{{ h.issue_number or '—' }}</td>
+            <td style="font-family:'B612 Mono',monospace;font-weight:700">{{ h.revision_number or '—' }}</td>
+            <td style="font-size:12px">{{ h.issue_date.strftime('%d %b %Y') if h.issue_date else '—' }}</td>
+            <td style="font-size:12px">{{ h.revision_date.strftime('%d %b %Y') if h.revision_date else '—' }}</td>
+            <td style="font-size:12px">{{ h.effective_date.strftime('%d %b %Y') if h.effective_date else '—' }}</td>
+            <td>{{ (h.description or '—')|truncate(70) }}</td>
+            <td style="font-size:12px">{{ h.prepared_by or h.approved_by or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="card">
+      <div class="empty-sub" style="padding:24px 0">No revision history entries yet.</div>
+    </div>
+    {% endif %}
+  </div>
+
+  {# Add entry sidebar #}
+  <div>
+    <div class="card" style="border-top:3px solid var(--ct)">
+      <div class="card-title">Add Revision Entry</div>
+      <form method="post" action="{{ url_for('dms_add_revision_history', doc_id=doc.id) }}"
+            style="display:flex;flex-direction:column;gap:9px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="fg"><label class="fl">Issue No.</label><input name="issue_number" class="input" placeholder="e.g. 02"></div>
+        <div class="fg"><label class="fl">Revision No.</label><input name="revision_number" class="input" placeholder="e.g. 03"></div>
+        <div class="fg"><label class="fl">Issue Date</label><input type="date" name="issue_date" class="input"></div>
+        <div class="fg"><label class="fl">Revision Date</label><input type="date" name="revision_date" class="input"></div>
+        <div class="fg"><label class="fl">Effective Date</label><input type="date" name="effective_date" class="input"></div>
+        <div class="fg">
+          <label class="fl">Description <span style="color:var(--red)">*</span></label>
+          <textarea name="description" class="input" rows="3"
+                    placeholder="Summary of changes…" required></textarea>
+        </div>
+        <div class="fg"><label class="fl">Prepared By</label><input name="prepared_by" class="input"></div>
+        <div class="fg"><label class="fl">Approved By</label><input name="approved_by" class="input"></div>
+        <button type="submit" class="btn-primary" style="width:100%;margin-top:4px">Add Entry</button>
+      </form>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}External Documents Register — AviaS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_dashboard') }}">Document Control</a> › External Documents</div>
+    <div class="page-title">External Documents Register</div>
+  </div>
+  <a href="{{ url_for('dms_new_external_doc') }}" class="btn btn-gold btn-sm">+ Add External Doc</a>
+</div>
+
+{# Filter bar #}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+  <form method="get" style="display:flex;gap:8px;flex-wrap:wrap">
+    <select name="doc_type" class="input" style="width:auto;min-width:160px" onchange="this.form.submit()">
+      <option value="">All Types</option>
+      {% for t in ['Regulation','ICAO Doc','Advisory Circular','Industry Standard','AMC','GM','Manufacturer Doc','Other'] %}
+      <option value="{{ t }}" {% if type_f == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="input" style="width:auto;min-width:140px" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for s in ['Current','Under Review','Superseded','Cancelled','Withdrawn'] %}
+      <option value="{{ s }}" {% if status_f == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    {% if type_f or status_f %}
+    <a href="{{ url_for('dms_external_docs') }}" class="btn btn-nav btn-sm" style="align-self:center">✕ Clear</a>
+    {% endif %}
+  </form>
+  <span style="font-size:12px;color:var(--muted);margin-left:auto">{{ docs|length }} document{% if docs|length != 1 %}s{% endif %}</span>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% if docs %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Reference</th>
+        <th>Name</th>
+        <th>Issuing Authority</th>
+        <th>Edition / Rev</th>
+        <th>Effective Date</th>
+        <th>Last Verified</th>
+        <th>Next Verification</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in docs %}
+      <tr>
+        <td style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700">{{ d.reference_number or '—' }}</td>
+        <td>
+          <div style="font-weight:600;font-size:12px">
+            {% if d.source_url %}<a href="{{ d.source_url }}" target="_blank" class="link-primary">{{ d.name }}</a>{% else %}{{ d.name }}{% endif %}
+          </div>
+          {% if d.doc_type %}<span class="pill pill-muted" style="font-size:12px">{{ d.doc_type }}</span>{% endif %}
+        </td>
+        <td style="font-size:12px">{{ d.issuing_authority or '—' }}</td>
+        <td style="font-size:12px;font-family:'B612 Mono',monospace">{{ d.edition or '—' }} / {{ d.revision or '—' }}</td>
+        <td style="font-size:12px">{{ d.effective_date.strftime('%d %b %Y') if d.effective_date else '—' }}</td>
+        <td style="font-size:12px">{{ d.last_verified_date.strftime('%d %b %Y') if d.last_verified_date else '—' }}</td>
+        <td style="font-size:12px">{{ d.next_verification_date.strftime('%d %b %Y') if d.next_verification_date else '—' }}</td>
+        <td>
+          {% if d.status == 'Current' %}<span class="pill pill-green">Current</span>
+          {% elif d.status == 'Superseded' %}<span class="pill pill-red">Superseded</span>
+          {% elif d.status in ['Cancelled','Withdrawn'] %}<span class="pill pill-red">{{ d.status }}</span>
+          {% elif d.status == 'Under Review' %}<span class="pill pill-amber">Under Review</span>
+          {% else %}<span class="pill pill-muted">{{ d.status or '—' }}</span>{% endif %}
+        </td>
+        <td>
+          <div style="display:flex;gap:5px">
+            <button onclick="openEdit({{ d.id }})" class="btn btn-sm btn-nav" style="font-size:12px">Edit</button>
+            <form method="post" action="{{ url_for('dms_delete_external_doc', ed_id=d.id) }}"
+                  onsubmit="return confirm('Delete this record?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-danger" style="font-size:12px">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# Edit modal #}
+<div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;overflow-y:auto">
+  <div style="background:var(--pn);border-radius:var(--r);padding:24px;width:560px;max-width:96vw;margin:20px auto;box-shadow:none">
+    <div class="card-title" style="margin-bottom:14px">Edit External Document</div>
+    <form id="editForm" method="post" style="display:flex;flex-direction:column;gap:9px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <div class="fg"><label class="fl">Name</label><input id="ed_name" name="name" class="input"></div>
+        <div class="fg"><label class="fl">Reference Number</label><input id="ed_ref" name="reference_number" class="input"></div>
+        <div class="fg"><label class="fl">Issuing Authority</label><input id="ed_auth" name="issuing_authority" class="input"></div>
+        <div class="fg"><label class="fl">Edition</label><input id="ed_edition" name="edition" class="input"></div>
+        <div class="fg"><label class="fl">Revision</label><input id="ed_revision" name="revision" class="input"></div>
+        <div class="fg">
+          <label class="fl">Status</label>
+          <select id="ed_status" name="status" class="input">
+            {% for s in ['Current','Under Review','Superseded','Cancelled','Withdrawn'] %}
+            <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="fg"><label class="fl">Effective Date</label><input type="date" id="ed_eff" name="effective_date" class="input"></div>
+        <div class="fg"><label class="fl">Last Verified</label><input type="date" id="ed_verified" name="last_verified_date" class="input"></div>
+        <div class="fg"><label class="fl">Next Verification</label><input type="date" id="ed_nextv" name="next_verification_date" class="input"></div>
+        <div class="fg"><label class="fl">Source URL</label><input id="ed_url" name="source_url" class="input" placeholder="https://..."></div>
+      </div>
+      <div class="fg"><label class="fl">Notes</label><textarea id="ed_notes" name="notes" class="input" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button type="submit" class="btn-primary" style="flex:1">Save Changes</button>
+        <button type="button" onclick="document.getElementById('editModal').style.display='none'"
+                style="flex:1;padding:8px;font-size:12px;border:1px solid var(--border2,var(--cy));border-radius:var(--r2);background:var(--surface);cursor:pointer">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+var ED = {
+  {% for d in docs %}
+  {{ d.id }}: {
+    name: {{ d.name|tojson }},
+    ref:  {{ (d.reference_number or '')|tojson }},
+    auth: {{ (d.issuing_authority or '')|tojson }},
+    edition: {{ (d.edition or '')|tojson }},
+    revision: {{ (d.revision or '')|tojson }},
+    status: {{ (d.status or '')|tojson }},
+    effective_date: '{{ d.effective_date|string if d.effective_date else "" }}',
+    last_verified_date: '{{ d.last_verified_date|string if d.last_verified_date else "" }}',
+    next_verification_date: '{{ d.next_verification_date|string if d.next_verification_date else "" }}',
+    source_url: {{ (d.source_url or '')|tojson }},
+    notes: {{ (d.notes or '')|tojson }},
+  },
+  {% endfor %}
+};
+function openEdit(id) {
+  var d = ED[id]; if (!d) return;
+  document.getElementById('editForm').action = '/dms/external-docs/' + id + '/edit';
+  document.getElementById('ed_name').value    = d.name;
+  document.getElementById('ed_ref').value     = d.ref;
+  document.getElementById('ed_auth').value    = d.auth;
+  document.getElementById('ed_edition').value = d.edition;
+  document.getElementById('ed_revision').value= d.revision;
+  document.getElementById('ed_status').value  = d.status;
+  document.getElementById('ed_eff').value     = d.effective_date;
+  document.getElementById('ed_verified').value= d.last_verified_date;
+  document.getElementById('ed_nextv').value   = d.next_verification_date;
+  document.getElementById('ed_url').value     = d.source_url;
+  document.getElementById('ed_notes').value   = d.notes;
+  document.getElementById('editModal').style.display = 'flex';
+}
+</script>
+
+{% else %}
+<div class="card">
+  <div class="empty-sub" style="padding:32px 0">
+    No external documents registered.
+    <div style="margin-top:10px"><a href="{{ url_for('dms_new_external_doc') }}" class="btn-primary">+ Add First External Document</a></div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
