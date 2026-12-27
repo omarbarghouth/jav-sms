@@ -12,7 +12,7 @@
 <table style="min-width:760px;table-layout:fixed">
   <thead><tr>{% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<th>{{ d }}</th>{% endfor %}</tr></thead>
   <tbody>{% for week in weeks %}<tr>{% for day in week %}
-    <td style="height:84px;{{ 'background:#fffbeb' if day and today.day==day and today.month==month and today.year==year }}">
+    <td style="height:84px;{{ 'background:var(--byel)' if day and today.day==day and today.month==month and today.year==year }}">
       {% if day %}<div class="au-muted">{{ day }}</div>
         {% for s in by_day.get(day, []) %}<a class="au-chip st-{{ audit_status(s)|replace(' ','-') }}" href="/audit/a/{{ s.id }}">{{ s.audit_time or '' }} {{ s.number }}<br><span style="font-weight:500">{{ s.department.name if s.department else '' }}</span></a>{% endfor %}
       {% endif %}</td>{% endfor %}</tr>{% endfor %}

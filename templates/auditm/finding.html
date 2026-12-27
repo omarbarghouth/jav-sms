@@ -10,6 +10,52 @@
   <div class="page-sub">Audit {{ a.number }} · {{ area }}</div></div>
   <div>{{ due.left(f) }} <span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ audit_status_label(f) }}</span> {{ del.finding(f) }}</div></div>
 
+<div class="rec">
+<div>
+{% set stage = {'Open':1,'Assigned':2,'Returned':2,'Submitted':3,'Accepted':4,'Closed':6}.get(f.status or 'Open', 1) %}
+<ol class="stp">
+  {% for name in ['Raised','Assigned','Cause and plan','Review','Effectiveness','Closed'] %}
+  <li data-s="{{ 'done' if loop.index0 < stage else 'now' if loop.index0 == stage else 'todo' }}"><i></i>{{ name }}</li>{% endfor %}
+</ol>
+{% if can.assign %}<div class="au-card"><h3>Assignment</h3><div class="au-body">{{ asg.form(f, a, 'finding') }}</div></div>{{ asg.script() }}{% endif %}
+
+{% if f.status=='Returned' and f.revision_reason %}<div class="au-card" style="border-color:var(--red)"><div class="au-body" style="color:var(--red)"><strong>Returned{% if f.reviewed_by %} by {{ f.reviewed_by }}{% endif %}:</strong> {{ f.revision_reason }}</div></div>{% endif %}
+
+{% if can.review %}
+<div class="au-card"><h3>Safety / Quality review</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/review">
+    <span class="au-lbl">Comments (required to return or ask for evidence)</span><textarea name="reason" rows="2"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-nav" name="decision" value="accept">✔ Accept</button>
+      <button class="btn btn-danger" name="decision" value="reject">↩ Return for amendment</button>
+      <button class="btn btn-outline" name="decision" value="evidence">Request more evidence</button></div></form></div></div>
+{% endif %}
+{% if can.verify %}
+<div class="au-card"><h3>Effectiveness verification</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/verify">
+    <span class="au-lbl">Result *</span><select name="result" required style="max-width:260px"><option value="">Select…</option><option>Effective</option><option>Not effective</option></select>
+    <span class="au-lbl" style="margin-top:8px">How it was verified *</span><textarea name="notes" rows="2" required></textarea>
+    <button class="btn btn-nav" style="margin-top:8px">Record verification</button></form></div></div>
+{% elif f.effectiveness_result %}
+<div class="au-card"><h3>Effectiveness verification</h3><div class="au-body"><strong>{{ f.effectiveness_result }}</strong> — {{ f.effectiveness_notes }}<div class="au-muted">{{ f.effectiveness_by }} · {{ f.effectiveness_date }}</div></div></div>
+{% endif %}
+{% if f.reviewed_by %}<div class="au-muted" style="margin-bottom:10px">Reviewed by {{ f.reviewed_by }} on {{ f.review_date }}{% if f.review_notes %}: {{ f.review_notes }}{% endif %}</div>{% endif %}
+{% if can.close %}
+<div class="au-card"><h3>Closure</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/close" onsubmit="return confirm('Close {{ f.finding_ref }}?')">
+    <span class="au-lbl">Closure notes</span><textarea name="closure_notes" rows="2"></textarea>
+    <button class="btn btn-nav" style="margin-top:8px">Close {{ 'observation' if is_obs else 'finding' }}</button></form></div></div>
+{% elif f.status=='Closed' %}
+<div class="au-card"><h3>Closure record</h3><div class="au-body">Closed on {{ f.closure_date }} by {{ f.closure_verified_by }}.{% if f.closure_notes %} {{ f.closure_notes }}{% endif %}</div></div>
+{% endif %}
+
+<div data-tabs>
+<div class="tabbar" role="tablist">
+  <button type="button" class="tab" role="tab" data-tab="plan">Cause and plan</button>
+  <button type="button" class="tab" role="tab" data-tab="details">Finding details</button>
+  <button type="button" class="tab" role="tab" data-tab="evidence">Evidence ({{ files|length }})</button>
+  <button type="button" class="tab" role="tab" data-tab="history">History</button>
+</div>
+<div data-panel="details">
 <div class="au-card"><h3>A. Finding details</h3><div class="au-body">
   <p style="margin:4px 0;white-space:pre-wrap"><strong>Finding:</strong> {{ f.auditor_comment or f.description or '—' }}</p>
   <p style="margin:4px 0"><strong>Checklist item:</strong> {{ f.question_text or f.finding_title or '—' }}</p>
@@ -27,12 +73,10 @@
   </tbody></table>
 </div></div>
 
-{% if can.assign %}<div class="au-card"><h3>Assignment</h3><div class="au-body">{{ asg.form(f, a, 'finding') }}</div></div>{{ asg.script() }}{% endif %}
-
-{% if f.status=='Returned' and f.revision_reason %}<div class="au-card" style="border-color:#fecaca"><div class="au-body" style="color:#b91c1c"><strong>Returned{% if f.reviewed_by %} by {{ f.reviewed_by }}{% endif %}:</strong> {{ f.revision_reason }}</div></div>{% endif %}
-
+</div>
+{% if can.capa %}<form method="POST" action="/audit/finding/{{ f.id }}/capa" enctype="multipart/form-data">{% endif %}
+<div data-panel="plan">
 {% if can.capa %}
-<form method="POST" action="/audit/finding/{{ f.id }}/capa" enctype="multipart/form-data">
   <div class="au-card"><h3>B. Root cause analysis — 5 Whys</h3><div class="au-body">
     {% for w in whys %}<span class="au-lbl" style="margin-top:8px">Why {{ loop.index }}{{ ' *' if loop.first }}</span><input type="text" name="why{{ loop.index }}" value="{{ w }}"/>{% endfor %}
     <span class="au-lbl" style="margin-top:10px">Identified root cause *</span><textarea name="root_cause" rows="2">{{ f.root_cause or '' }}</textarea>
@@ -62,6 +106,8 @@
   </div></div>
 {% endif %}
 
+</div>
+<div data-panel="evidence">
   <div class="au-card"><h3>D. Supporting evidence</h3><div class="au-body">
     <div class="au-scroll"><table style="font-size:12.5px"><thead><tr><th>File</th><th>Uploaded</th><th>By</th><th></th></tr></thead><tbody>
     {% for d in files %}<tr><td>📎 {{ d.filename }}</td><td>{{ d.uploaded_at.strftime('%d %b %Y %H:%M') if d.uploaded_at else '' }}</td><td>{{ d.uploaded_by }}</td>
@@ -70,45 +116,40 @@
     {% if can.capa %}<span class="au-lbl" style="margin-top:10px">Add files (PDF, Word, Excel, images · max 5 MB each) *</span><input type="file" name="files" multiple accept="{{ accept }}"/>{% endif %}
   </div></div>
 
+</div>
 {% if can.capa %}
-  <div class="au-card"><h3>E. Submission</h3><div class="au-body">
-    <button class="btn btn-outline" name="do" value="draft">💾 Save draft</button>
+  <div class="au-card" data-panel="plan evidence"><h3>E. Submission</h3><div class="au-body">
+    <button class="btn btn-outline" name="do" value="draft">Save draft</button>
     <button class="btn btn-nav" name="do" value="submit">Submit for review</button>
     <div class="au-muted" style="margin-top:6px">To submit: Why 1, root cause, corrective action, responsible person, target date and at least one file.</div>
   </div></div>
-</form>
 {% endif %}
 
-{% if can.review %}
-<div class="au-card"><h3>Safety / Quality review</h3><div class="au-body">
-  <form method="POST" action="/audit/finding/{{ f.id }}/review">
-    <span class="au-lbl">Comments (required to return or ask for evidence)</span><textarea name="reason" rows="2"></textarea>
-    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-nav" name="decision" value="accept">✔ Accept</button>
-      <button class="btn btn-danger" name="decision" value="reject">↩ Return for amendment</button>
-      <button class="btn btn-outline" name="decision" value="evidence">📎 Request more evidence</button></div></form></div></div>
-{% endif %}
-{% if can.verify %}
-<div class="au-card"><h3>Effectiveness verification</h3><div class="au-body">
-  <form method="POST" action="/audit/finding/{{ f.id }}/verify">
-    <span class="au-lbl">Result *</span><select name="result" required style="max-width:260px"><option value="">Select…</option><option>Effective</option><option>Not effective</option></select>
-    <span class="au-lbl" style="margin-top:8px">How it was verified *</span><textarea name="notes" rows="2" required></textarea>
-    <button class="btn btn-nav" style="margin-top:8px">Record verification</button></form></div></div>
-{% elif f.effectiveness_result %}
-<div class="au-card"><h3>Effectiveness verification</h3><div class="au-body"><strong>{{ f.effectiveness_result }}</strong> — {{ f.effectiveness_notes }}<div class="au-muted">{{ f.effectiveness_by }} · {{ f.effectiveness_date }}</div></div></div>
-{% endif %}
-{% if f.reviewed_by %}<div class="au-muted" style="margin-bottom:10px">Reviewed by {{ f.reviewed_by }} on {{ f.review_date }}{% if f.review_notes %}: {{ f.review_notes }}{% endif %}</div>{% endif %}
-{% if can.close %}
-<div class="au-card"><h3>Closure</h3><div class="au-body">
-  <form method="POST" action="/audit/finding/{{ f.id }}/close" onsubmit="return confirm('Close {{ f.finding_ref }}?')">
-    <span class="au-lbl">Closure notes</span><textarea name="closure_notes" rows="2"></textarea>
-    <button class="btn btn-nav" style="margin-top:8px">Close {{ 'observation' if is_obs else 'finding' }}</button></form></div></div>
-{% elif f.status=='Closed' %}
-<div class="au-card"><h3>Closure record</h3><div class="au-body">Closed on {{ f.closure_date }} by {{ f.closure_verified_by }}.{% if f.closure_notes %} {{ f.closure_notes }}{% endif %}</div></div>
-{% endif %}
-
+{% if can.capa %}</form>{% endif %}
+<div data-panel="history">
 <div class="au-card"><h3>Record of this finding</h3><div class="au-scroll"><table style="font-size:12px"><tbody>
   {% for h in timeline %}<tr><td style="white-space:nowrap">{{ h.at.strftime('%d %b %Y %H:%M') }}</td><td>{{ h.username }}</td>
     <td>{% if h.action=='created' %}Finding created{% else %}<strong>{{ labels[h.field] }}:</strong> {{ h.old_value or '—' }} → {{ h.new_value or '—' }}{% endif %}</td></tr>
   {% else %}<tr><td class="au-muted">No entries yet.</td></tr>{% endfor %}
 </tbody></table></div></div>
+</div>
+</div>
+</div>
+<aside>
+  <div class="au-card"><h3>At a glance</h3><div class="au-body"><dl class="dl">
+    <dt>Audit</dt><dd>{{ a.number }}</dd>
+    <dt>Level</dt><dd>{{ f.severity or 'Not set' }}</dd>
+    <dt>Department</dt><dd>{{ resp_dept or area or '—' }}</dd>
+    <dt>Responsible</dt><dd>{{ audit_user_name(f.responsible_id) if f.responsible_id else 'Not assigned' }}</dd>
+    <dt>Due</dt><dd>{{ f.cap_due_date or '—' }}</dd>
+    <dt>Requirement</dt><dd>{{ f.question_ref or f.standard_ref or '—' }}</dd>
+  </dl></div></div>
+  <div class="au-card"><h3>What happens next</h3><div class="au-body"><ol class="mc-muted" style="font-size:13px">
+    <li>The responsible manager submits the cause and plan.</li>
+    <li>Safety or Quality accepts it or returns it with a comment.</li>
+    <li>After implementation, effectiveness is verified.</li>
+    <li>The finding is closed.</li>
+  </ol></div></div>
+</aside>
+</div>
 {% endblock %}

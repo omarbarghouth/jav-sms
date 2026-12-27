@@ -4,7 +4,7 @@
   <form method="POST" action="/audit/a/{{ a.id }}/generate" style="margin:0"><button class="btn btn-nav">⚙ Generate Checklist</button></form>
   <span class="au-muted">{{ saved_count }} saved question(s) for {{ area }}.</span>
   {% else %}
-  <span style="color:#b91c1c;font-weight:600">{{ area }} has no saved checklist yet.</span>
+  <span style="color:var(--red);font-weight:600">{{ area }} has no saved checklist yet.</span>
   {% endif %}
   {% if can_keep %}<a class="btn btn-outline btn-sm" href="/audit/checklists?area={{ a.department_id }}">✏ Edit {{ area }} checklist</a>{% endif %}
 </div>
@@ -40,7 +40,7 @@
     {% for d in files.get(i.id|string, []) %}<a class="au-muted" style="margin-right:10px" href="/audit/file/{{ d.id }}">📎 {{ d.filename }}</a>{% endfor %}
   </div></div>
   {% endfor %}
-  {% if fill %}<button class="btn btn-nav">💾 Save checklist</button> <span class="au-muted">Each Finding is then assigned on the Findings tab (manager and due date).</span>{% endif %}
+  {% if fill %}<button class="btn btn-nav">Save checklist</button> <span class="au-muted">Each Finding is then assigned on the Findings tab (manager and due date).</span>{% endif %}
 </form>
 {% else %}<div class="au-card"><div class="au-body au-muted">No checklist yet.</div></div>{% endif %}
 {% if editable %}

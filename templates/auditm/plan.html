@@ -65,7 +65,7 @@
   </form>
   {% if edit and edit.approval_status!='Approved' %}
   <form method="POST" action="/audit/plan/{{ edit.id }}/delete" style="margin-top:8px" onsubmit="return confirm('Remove this draft entry?')">
-    <button class="btn btn-danger btn-sm">🗑 Remove draft entry</button></form>
+    <button class="btn btn-danger btn-sm">Remove draft entry</button></form>
   {% endif %}
 </div></div>
 {% endif %}

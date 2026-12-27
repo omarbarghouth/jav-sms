@@ -15,7 +15,7 @@
   <details style="margin-top:8px"><summary class="au-muted" style="cursor:pointer">Share with other managers (view only)</summary>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px">{% set cur = (f.shared_with or '').split(',') %}
       {% for u in o.managers %}<label style="font-weight:400"><input type="checkbox" name="shared_with" value="{{ u.id }}" {% if u.id|string in cur %}checked{% endif %}/> {{ u.full_name or u.username }}</label>{% endfor %}</div></details>
-  {% if not o.managers %}<div style="color:#b91c1c;margin-top:6px;font-size:12px">There is no Manager account yet. Ask the Admin to add one in User Management.</div>{% endif %}
+  {% if not o.managers %}<div style="color:var(--red);margin-top:6px;font-size:12px">There is no Manager account yet. Ask the Admin to add one in User Management.</div>{% endif %}
   <button class="btn btn-nav btn-sm" style="margin-top:8px">{{ 'Save changes' if f.responsible_id else 'Assign finding' }}</button>
 </form>
 {% endmacro %}
