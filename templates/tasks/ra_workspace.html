@@ -66,7 +66,7 @@
 {% if working %}
 <div class="au-card"><h3>E. Submission</h3><div class="au-body">
   <label class="au-lbl">Implementation comments *</label><textarea name="work_text" rows="4">{{ t.work_text or '' }}</textarea>
-  <label class="au-lbl" style="margin-top:8px">If something cannot be completed, explain why</label><textarea name="blocked_reason" rows="2"></textarea>
+  <label class="au-lbl" style="margin-top:8px">Only if the work cannot be done: explain why (leave empty when the work is done)</label><textarea name="blocked_reason" rows="2"></textarea>
   <label class="au-lbl" style="margin-top:8px">General evidence</label><input type="file" name="evidence" multiple/>
   <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn btn-sm" type="submit" name="do" value="save">Save progress</button>
@@ -88,6 +88,17 @@
 {% if reviewing %}
 <form method="POST" action="/tasks/{{ t.id }}/review">
 <div class="au-card" style="border-left:4px solid var(--cy)"><h3>Review</h3><div class="au-body">
+  {% if t.source_type == 'ra' %}
+    {% set open_ = [] %}{% set proof = files|length %}
+    {% for x in measures %}{% if x.action.mitigation_status != 'Completed' and x.action.status not in ('Closed','Effectiveness Verification') %}{% set _ = open_.append(x.action.id) %}{% endif %}{% endfor %}
+    {% set attached = measures|sum(attribute='files', start=[])|length + proof %}
+    {% set blocked = history|selectattr('event','equalto','Cannot be completed')|list %}
+    {% if open_ or not attached %}<div class="au-quote" style="border-left:4px solid var(--red);margin-bottom:10px"><strong>This work is not finished.</strong>
+      {% if open_ %}<div>Not marked Implemented: {{ open_|join(', ') }}</div>{% endif %}
+      {% if not attached %}<div>No evidence file is attached.</div>{% endif %}
+      {% if blocked %}<div>The manager wrote that it cannot be completed: {{ blocked[0].detail }}</div>{% endif %}
+      <div>Accepting closes the manager's task, but the action stays open.</div></div>{% endif %}
+  {% endif %}
   <label class="au-lbl">Comments (required to return)</label><textarea name="comments" rows="3"></textarea>
   <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="submit" name="do" value="accept">Accept</button>
     <button class="btn btn-sm" type="submit" name="do" value="return">Return for amendment</button>
