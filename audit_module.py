@@ -17,6 +17,7 @@ from flask import (Blueprint, abort, flash, g, redirect, render_template,
                    request, send_file, session, url_for)
 from sqlalchemy import event, inspect as sa_inspect, text
 
+import rbac
 from models import (db, Action, ActionHistory, AuditChecklist, AuditFile, AuditFinding, AuditHistory,
                     AuditNotification, AuditPlan, AuditQuestion, AuditSchedule,
                     AuditSetting, Department, User)
@@ -215,15 +216,15 @@ def is_admin():
 
 
 def can_manage():                 # plan entries, scheduling, library, settings
-    return role() in (ROLE_ADMIN, ROLE_QM)
+    return rbac.has('audit.manage')
 
 
 def can_approve_plan():
-    return role() in (ROLE_ADMIN, ROLE_AM)
+    return rbac.has('audit.approve_plan')
 
 
 def view_all():
-    return role() in (ROLE_ADMIN, ROLE_QM, ROLE_AM, 'safety_manager')
+    return rbac.has('audit.view_all')
 
 
 def team_ids(s):
@@ -243,7 +244,7 @@ def is_team(s):
 
 
 def can_audit(s):                 # fill in the checklist, start the audit
-    return is_admin() or role() == ROLE_QM or is_team(s)
+    return can_manage() or is_team(s)
 
 
 def is_lead(s):
@@ -256,16 +257,13 @@ def can_view(s):
     return view_all() or is_team(s)
 
 
-AUDIT_STAFF = (ROLE_ADMIN, ROLE_QM, ROLE_AM, ROLE_AUDITOR, 'safety_manager')
-
-
 def is_staff():
-    return role() in AUDIT_STAFF
+    return rbac.has('audit.view_all|audit.manage|audit.approve_plan|audit.finding.review') or role() == ROLE_AUDITOR
 
 
 def is_reviewer(s):
     """May assign, review, verify effectiveness and close findings of this audit."""
-    return role() in (ROLE_ADMIN, ROLE_QM, 'safety_manager') or is_team(s)
+    return rbac.has('audit.finding.review') or is_team(s)
 
 
 def shared_ids(f):
@@ -499,7 +497,7 @@ def audit_context():
     if session.get('admin_logged_in'):
         try:
             u = me()
-            visible = role() in (ROLE_ADMIN, ROLE_QM, ROLE_AM, ROLE_AUDITOR, ROLE_RM, 'safety_manager')
+            visible = is_staff() or rbac.has('audit.finding.view')
             if u:
                 unread = AuditNotification.query.filter_by(user_id=u.id, is_read=False).filter(
                     db.or_(AuditNotification.link.is_(None), ~AuditNotification.link.like('/tasks/%'))).count()
@@ -1835,7 +1833,7 @@ def legacy_redirect():
 
 # ═══ DELETE (Admin and Quality Manager; closed records: Admin only) ═════════
 def can_delete(record):
-    if not can_manage():
+    if not (can_manage() and rbac.has('audit.delete')):
         return False
     if isinstance(record, AuditSchedule):
         return is_admin() or display_status(record) != 'Closed'

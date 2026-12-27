@@ -296,8 +296,14 @@ def new_id(prefix):
     return f'{prefix}-SMS-{short}'
 
 audit_module.configure(send_email, new_id)
+import rbac
+import rbac_admin
 import tasks as task_module
 task_module.init_app(app, send_email)
+rbac.init_app(app)
+rbac_admin.init_app(app, hash_pw=lambda pw: hash_pw(pw), generate=lambda: _generate_password(),
+                    email=lambda u, pw: _send_credentials_email(u, pw),
+                    stash=lambda u, pw: _stash_credentials(u, pw))
 
 _overdue_last_run: float = 0.0          # module-level timestamp; 0 = never run
 _OVERDUE_COOLDOWN: int  = 300           # seconds between DB sweeps (5 minutes)
@@ -4883,7 +4889,7 @@ def admin_logout():
 @require_login
 def admin_employees():
     """Employee management — mobile app users."""
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('employees.manage'):
         flash('Admin access required.', 'error')
         return redirect(url_for('dashboard'))
     employees = Employee.query.order_by(Employee.created_at.desc()).all()
@@ -4897,7 +4903,7 @@ def admin_employees():
 @app.route('/admin/employees/new', methods=['POST'])
 @require_login
 def admin_employee_new():
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('employees.manage'):
         return redirect(url_for('dashboard'))
     f = request.form
     if Employee.query.filter_by(username=f['username']).first():
@@ -4926,7 +4932,7 @@ def admin_employee_new():
 @app.route('/admin/employees/<int:eid>/toggle', methods=['POST'])
 @require_login
 def admin_employee_toggle(eid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('employees.manage'):
         return redirect(url_for('dashboard'))
     emp = Employee.query.get_or_404(eid)
     emp.is_active = not emp.is_active
@@ -4938,7 +4944,7 @@ def admin_employee_toggle(eid):
 @app.route('/admin/employees/<int:eid>/reset-password', methods=['POST'])
 @require_login
 def admin_employee_reset_pw(eid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('employees.manage'):
         return redirect(url_for('dashboard'))
     emp = Employee.query.get_or_404(eid)
     new_pw = request.form.get('new_password','')
@@ -4954,7 +4960,7 @@ def admin_employee_reset_pw(eid):
 @app.route('/admin/employees/<int:eid>/delete', methods=['POST'])
 @require_login
 def admin_employee_delete(eid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('employees.manage'):
         return redirect(url_for('dashboard'))
     emp = Employee.query.get_or_404(eid)
     name = emp.full_name
@@ -4964,102 +4970,13 @@ def admin_employee_delete(eid):
     return redirect(url_for('admin_employees'))
 
 
-USER_PERM_GROUPS = [
-    ('Safety Reporting', [
-        ('hazard_reports', 'Hazard Reports'), ('asr', 'ASR Reports'),
-        ('voluntary', 'Voluntary Reports')]),
-    ('Risk Management', [
-        ('hazard_log', 'Hazard Log'), ('risk_view', 'View Risk Assessments'),
-        ('risk_create', 'Create Risk Assessments')]),
-    ('Actions', [
-        ('my_actions', 'My Actions'), ('dept_actions', 'Department Actions')]),
-    ('Audit & Investigation', [
-        ('audit_findings', 'Audit Findings'), ('investigations', 'Investigations')]),
-    ('Management of Change', [
-        ('moc_view', 'View MOC'), ('moc_create', 'Create MOC')]),
-    ('Documents & Promotion', [
-        ('library', 'Document Library'), ('documents', 'Controlled Documents'),
-        ('promotion', 'Safety Promotion'), ('training', 'My Training')]),
-]
-USER_PERM_KEYS = [k for _, items in USER_PERM_GROUPS for k, _ in items]
-_PERM_FALLBACK = {'library': 'documents', 'promotion': 'training'}
-
-# Employee job profiles → (label, role stored, default permissions)
-USER_JOB_PROFILES = [
-    ('flight_crew',   'Pilot / Flight Crew',
-     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library', 'documents']),
-    ('employee',      'General Employee',
-     ['hazard_reports', 'asr', 'voluntary', 'promotion', 'library', 'documents']),
-    ('dept_manager',  'SAG Member', USER_PERM_KEYS),
-    ('safety_officer', 'Safety Officer', USER_PERM_KEYS),
-    ('auditor',       'Auditor',
-     ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
-      'audit_findings', 'investigations', 'library', 'documents', 'promotion']),
-    ('accountable_executive', 'Accountable Executive', USER_PERM_KEYS),
-    ('read_only',     'Read Only',
-     ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
-      'my_actions', 'dept_actions', 'library', 'documents', 'promotion']),
-]
-USER_ACCOUNT_TYPES = [
-    ('full_admin', 'Admin', 'Safety and Quality — everything, including users and audits'),
-    ('dept_manager', 'Manager', 'Receives the tasks of their department: audit findings, actions, hazards'),
-    ('employee', 'Employee', 'Documents, safety promotion and submitting reports'),
-]
-# Older account types: shown only while editing a user who already has one.
-LEGACY_ACCOUNT_TYPES = [
-    ('admin', 'Admin (no user management)', 'Older account type'),
-    ('accountable_executive', 'Accountable Manager', 'Older account type'),
-    ('compliance_quality', 'Quality Manager', 'Older account type'),
-    ('auditor', 'Auditor', 'Older account type'),
-]
-AUDIT_ACCOUNT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor')
-CQ_DEFAULT_PERMS = ['hazard_reports', 'asr', 'voluntary', 'hazard_log', 'risk_view',
-                    'my_actions', 'dept_actions', 'audit_findings', 'investigations',
-                    'library', 'documents', 'promotion', 'training']
-# Roles that administer the audit module (plans, approval, criteria, findings).
-_AUDIT_ADMIN_ROLES = ('admin', 'safety_manager', 'compliance_quality')
-_AUDIT_PATH_RE = re.compile(r'^/(audit-[a-z-]+|audits)(/.*)?$')
-
-
 _PRIVILEGED_ROLES = ('admin', 'safety_manager')
 
-# Longest prefix wins. A value starting with "any:" means any one of the listed keys.
-_PORTAL_PERM_RULES = [
-    ('/user/reports', 'any:hazard_reports,asr,voluntary'),
-    ('/user/my-reports', 'any:hazard_reports,asr,voluntary'),
-    ('/user/hazard-reports', 'hazard_reports'),
-    ('/user/asr-reports', 'asr'),
-    ('/user/voluntary-reports', 'voluntary'),
-    ('/user/hazard-log', 'hazard_log'), ('/hazard-log', 'hazard_log'),
-    ('/user/risk-assessments', 'risk_view'), ('/risk-assessments', 'risk_view'),
-    ('/risk-assessments/new', 'risk_create'),
-    ('/user/my-actions', 'my_actions'), ('/user/dept-actions', 'dept_actions'),
-    ('/actions', 'any:my_actions,dept_actions'),
-    ('/user/audit-findings', 'audit_findings'), ('/audit-findings', 'audit_findings'),
-    ('/user/investigations', 'investigations'), ('/investigations', 'investigations'),
-    ('/user/moc', 'moc_view'), ('/moc', 'moc_view'), ('/moc/new', 'moc_create'),
-    ('/user/my-training', 'training'),
-    ('/safety-promotion', 'promotion'), ('/safety-policy', 'promotion'),
-    ('/docs-lib', 'library'), ('/dms', 'documents'),
-    ('/spi', 'spi'),
-    ('/risk-register', 'any:risk_view,hazard_log'), ('/risk', 'any:risk_view,hazard_log'),
-]
 # Staff are sent to their department-scoped page instead of the all-departments list.
 _PORTAL_LIST_REDIRECTS = {
     '/hazard-log': '/user/hazard-log', '/risk-assessments': '/user/risk-assessments',
     '/moc': '/user/moc', '/investigations': '/user/investigations',
 }
-# Approvals, closures and assignments that stay with the Safety Manager / admin.
-_PRIVILEGED_ONLY_PATHS = re.compile(
-    r'^/(hazard-log/[^/]+/(assign|update)'
-    r'|moc/[^/]+/(approve-safety|approve-sm|approve-ae|close)'
-    r'|risk-assessments/[^/]+/close'
-    r'|investigations/[^/]+/close'
-    r'|delete/.*'
-    r'|dashboard|employee-management|erp-dashboard|compliance'
-    r'|admin/(?!login|logout).*)$')
-
-
 def session_has_perm(key):
     raw = session.get('user_permissions', '')
     try:
@@ -5073,37 +4990,22 @@ def session_has_perm(key):
     return bool(perms.get(key, False))
 
 
-def _path_under(path, prefix):
-    return path == prefix or path.startswith(prefix + '/')
-
-
 @app.before_request
 def enforce_portal_permissions():
-    """Server-side enforcement of module permissions for non-admin accounts."""
-    if not session.get('admin_logged_in') or session.get('admin_role') in _PRIVILEGED_ROLES:
+    """Server-side enforcement for every signed-in web account (see rbac.py)."""
+    refused = rbac.guard()
+    if refused is not None:
+        return refused
+    if request.path.startswith('/spi/evidence/'):
         return None
-    path = request.path
-    if path.startswith('/static') or path.startswith('/api/'):
+    if not session.get('admin_logged_in') or request.path.startswith(('/static', '/api/')):
         return None
-    if session.get('admin_role') == 'compliance_quality' and _AUDIT_PATH_RE.match(path):
-        return None
-    if _PRIVILEGED_ONLY_PATHS.match(path):
-        flash('⚠ This action is limited to the Safety Manager.', 'error')
-        return redirect(url_for('user_dashboard'))
-    if request.method == 'GET' and path in _PORTAL_LIST_REDIRECTS:
-        return redirect(_PORTAL_LIST_REDIRECTS[path])
-    for prefix, rule in sorted(_PORTAL_PERM_RULES, key=lambda r: -len(r[0])):
-        if _path_under(path, prefix):
-            keys = rule[4:].split(',') if rule.startswith('any:') else [rule]
-            if not any(session_has_perm(k) for k in keys):
-                flash('⚠ You do not have permission to open that page.', 'error')
-                return redirect(url_for('user_dashboard'))
-            break
-    return _department_scope_check(path)
+    if _is_scoped() and request.method == 'GET' and request.path in _PORTAL_LIST_REDIRECTS:
+        return redirect(_PORTAL_LIST_REDIRECTS[request.path])
+    return _department_scope_check(request.path)
 
 
 # Manager and Employee accounts only reach their own department's records.
-_SCOPE_EXEMPT_ROLES = ('accountable_executive', 'compliance_quality', 'auditor')
 _SCOPE_DETAIL_RE = re.compile(
     r'^/(?:(hazard-log|actions|investigations|moc|risk-assessments|risk|hazard-reports)/([^/]+)(?:/.*)?'
     r'|pdf/(hazard-report|asr|voluntary|investigation|risk-assessment|action|moc)/([^/]+)'
@@ -5118,14 +5020,13 @@ _SCOPE_REDIRECTS = {
 }
 # Company-wide areas. Only a risk acceptance for the Manager's own risk stays reachable.
 _SCOPE_BLOCKED_RE = re.compile(
-    r'^/([a-z-]+/export-excel|pdf/(confidential|audit|audit-finding|spi-summary)(/.*)?|spi(/.*)?'
+    r'^/([a-z-]+/export-excel|pdf/(confidential|audit|audit-finding|spi-summary)(/.*)?|spi(?!/evidence/)(/.*)?'
     r'|governance(?!/risk-acceptance/(submit/|\d+(/print)?$))(/.*)?)$')
 _SCOPE_ACCEPTANCE_RE = re.compile(r'^/governance/risk-acceptance/(\d+)(/print)?$')
 
 
 def _is_scoped():
-    role = session.get('admin_role')
-    return bool(role) and role not in _PRIVILEGED_ROLES and role not in _SCOPE_EXEMPT_ROLES
+    return bool(session.get('admin_logged_in')) and not rbac.has('records.all_departments')
 
 
 def _scope_record(kind, rid):
@@ -5168,7 +5069,7 @@ def _department_scope_check(path):
             hz = Hazard.query.get(row.hazard_id) if row.hazard_id else None
             dep = _record_department(risk) if risk else (hz.department_id if hz else None)
             me = User.query.filter_by(username=session.get('admin_user')).first()
-            if not (me and me.department_id and dep == me.department_id):
+            if not (dep and dep in rbac.managed_departments(me)):
                 flash('⚠ That record belongs to another department.', 'error')
                 return redirect(url_for('user_dashboard'))
         return None
@@ -5185,7 +5086,7 @@ def _department_scope_check(path):
         return None
     me = User.query.filter_by(username=session.get('admin_user')).first()
     names = {n for n in (session.get('admin_user'), session.get('admin_name')) if n}
-    if (me and me.department_id and _record_department(rec) == me.department_id) or _named_on(rec, names):
+    if _record_department(rec) in rbac.managed_departments(me) or _named_on(rec, names):
         return None
     flash('⚠ That record belongs to another department.', 'error')
     return redirect(url_for('user_dashboard'))
@@ -5242,41 +5143,14 @@ def _send_credentials_email(u, password, reset=False):
 
 
 
-def _apply_account_type(u, f):
-    """Set role + permissions from the account-type / job-profile fields."""
-    acct = f.get('account_type', 'employee')
-    if acct == 'full_admin':
-        u.role, u.permissions = 'admin', None
-    elif acct == 'admin':
-        u.role, u.permissions = 'safety_manager', None
-    else:
-        valid = {k for k, _, _ in USER_JOB_PROFILES} - {'dept_manager'}
-        if acct in AUDIT_ACCOUNT_ROLES:
-            u.role = acct
-        elif acct == 'dept_manager':
-            u.role = 'dept_manager'
-        else:
-            u.role = f.get('job_profile') if f.get('job_profile') in valid else 'employee'
-        u.permissions = json.dumps({k: (f.get(f'perm_{k}') == '1') for k in USER_PERM_KEYS})
-
-
-def _user_form_ctx(**extra):
-    return dict(users=User.query.order_by(User.created_at).all(),
-                all_departments=Department.query.order_by(Department.name).all(),
-                perm_groups=USER_PERM_GROUPS, perm_keys=USER_PERM_KEYS,
-                job_profiles=[p for p in USER_JOB_PROFILES if p[0] in ('flight_crew', 'employee')], account_types=USER_ACCOUNT_TYPES, legacy_types=LEGACY_ACCOUNT_TYPES, cq_perms=CQ_DEFAULT_PERMS,
-                **extra)
-
-
 @app.route('/admin/users')
 @require_login
 def admin_users():
-    """User management — full admin only."""
-    if session.get('admin_role') != 'admin':
+    """User management."""
+    if not rbac.has('users.manage'):
         flash('⚠ Admin access required.', 'error')
         return redirect(url_for('dashboard'))
-    return render_template('portal/admin_users.html',
-                           **_user_form_ctx(new_creds=session.pop('new_creds', None)))
+    return rbac_admin.users_page(new_creds=session.pop('new_creds', None))
 
 
 def _stash_credentials(u, password):
@@ -5290,92 +5164,32 @@ def _stash_credentials(u, password):
 @app.route('/admin/users/generate-password')
 @require_login
 def admin_user_generate_password():
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         return jsonify(error='forbidden'), 403
     return jsonify(password=_generate_password())
 
 
-@app.route('/admin/users/new', methods=['POST'])
+@app.route('/admin/users/new', methods=['GET', 'POST'])
 @require_login
 def admin_user_new():
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         return redirect(url_for('dashboard'))
-    f = request.form
-    first = f.get('first_name', '').strip()
-    last = f.get('last_name', '').strip()
-    email = f.get('email', '').strip().lower()
-    username = f.get('username', '').strip()
-    password = f.get('password', '').strip()
-    if not (first and last and email and username):
-        flash('⚠ First name, last name, email and username are required.', 'error')
-        return redirect(url_for('admin_users'))
-    if '@' not in email:
-        flash('⚠ Enter a valid email address.', 'error')
-        return redirect(url_for('admin_users'))
-    if User.query.filter_by(username=username).first():
-        flash('⚠ Username already exists.', 'error')
-        return redirect(url_for('admin_users'))
-    if len(password) < 8:
-        password = _generate_password()
-    u = User(username=username, password_hash=hash_pw(password),
-             first_name=first, last_name=last, full_name=f'{first} {last}',
-             email=email,
-             department_id=int(f['department_id']) if f.get('department_id') else None,
-             is_active=True)
-    _apply_account_type(u, f)
-    db.session.add(u)
-    db.session.commit()
-    if f.get('send_email') == '1':
-        sent, err = _send_credentials_email(u, password)
-        if sent:
-            flash(f'✓ {u.full_name} created. Login details emailed to {u.email}.', 'success')
-        else:
-            _stash_credentials(u, password)
-            flash(f'✓ {u.full_name} created, but the system could not email them ({err}). '
-                  'Use the button below to send the login details from your own Gmail.', 'warning')
-    else:
-        _stash_credentials(u, password)
-        flash(f'✓ {u.full_name} created. Use the button below to send them their login details.', 'success')
-    return redirect(url_for('admin_users'))
+    return rbac_admin.user_form()
 
 
 @app.route('/admin/users/<int:uid>/edit', methods=['GET', 'POST'])
 @require_login
 def admin_user_edit(uid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         flash('⚠ Admin access required.', 'error')
         return redirect(url_for('dashboard'))
-    u = User.query.get_or_404(uid)
-    if request.method == 'POST':
-        f = request.form
-        new_username = f.get('username', '').strip()
-        if new_username and new_username != u.username:
-            if User.query.filter_by(username=new_username).first():
-                flash('⚠ Username already taken.', 'error')
-                return redirect(url_for('admin_users'))
-            u.username = new_username
-        first = f.get('first_name', '').strip()
-        last = f.get('last_name', '').strip()
-        if first or last:
-            u.first_name, u.last_name = first, last
-            u.full_name = f'{first} {last}'.strip()
-        u.email = f.get('email', '').strip().lower() or None
-        u.department_id = int(f['department_id']) if f.get('department_id') else None
-        u.is_active = f.get('is_active') == '1'
-        if u.username == session.get('admin_user') and f.get('account_type') != 'full_admin':
-            flash('⚠ You cannot remove your own Full Admin access.', 'error')
-            return redirect(url_for('admin_users'))
-        _apply_account_type(u, f)
-        db.session.commit()
-        flash(f'✓ {u.full_name or u.username} updated.', 'success')
-        return redirect(url_for('admin_users'))
-    return render_template('portal/admin_users.html', **_user_form_ctx(edit_user=u))
+    return rbac_admin.user_form(User.query.get_or_404(uid))
 
 
 @app.route('/admin/users/<int:uid>/delete', methods=['POST'])
 @require_login
 def admin_user_delete(uid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         return redirect(url_for('dashboard'))
     u = User.query.get_or_404(uid)
     if u.username == session.get('admin_user'):
@@ -5384,6 +5198,9 @@ def admin_user_delete(uid):
     if u.role == 'admin' and User.query.filter_by(role='admin').count() <= 1:
         flash('⚠ You cannot delete the last Full Admin.', 'error')
         return redirect(url_for('admin_users'))
+    if rbac_admin.protected(u):
+        flash(rbac_admin.protected(u), 'error')
+        return redirect(url_for('admin_users'))
     name = u.full_name or u.username
     try:
         AccountableExecutive.query.filter_by(user_id=u.id).update(
@@ -5391,6 +5208,8 @@ def admin_user_delete(uid):
         if JustCulturePolicy is not None:
             JustCulturePolicy.query.filter_by(ae_user_id=u.id).update(
                 {'ae_user_id': None}, synchronize_session=False)
+        rbac_admin.forget_user(u)
+        rbac_admin.log(f'user:{u.username}', 'User deleted', old=name)
         db.session.delete(u)
         db.session.commit()
         flash(f'✓ {name} deleted.', 'success')
@@ -5403,11 +5222,16 @@ def admin_user_delete(uid):
 @app.route('/admin/users/<int:uid>/reset-password', methods=['POST'])
 @require_login
 def admin_user_reset_password(uid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         return redirect(url_for('dashboard'))
     u = User.query.get_or_404(uid)
+    if rbac_admin.protected(u):
+        flash(rbac_admin.protected(u), 'error')
+        return redirect(url_for('admin_users'))
     password = _generate_password()
     u.password_hash = hash_pw(password)
+    rbac_admin.revoke_tokens(u)
+    rbac_admin.log(f'user:{u.username}', 'Password reset')
     db.session.commit()
     sent, err = _send_credentials_email(u, password, reset=True)
     if sent:
@@ -5422,10 +5246,17 @@ def admin_user_reset_password(uid):
 @app.route('/admin/users/<int:uid>/toggle', methods=['POST'])
 @require_login
 def admin_user_toggle(uid):
-    if session.get('admin_role') != 'admin':
+    if not rbac.has('users.manage'):
         return redirect(url_for('dashboard'))
     u = User.query.get_or_404(uid)
+    if u.username == session.get('admin_user') or rbac_admin.protected(u):
+        flash(rbac_admin.protected(u) or '⚠ You cannot disable your own account.', 'error')
+        return redirect(url_for('admin_users'))
     u.is_active = not u.is_active
+    if not u.is_active:
+        rbac_admin.revoke_tokens(u)
+    rbac_admin.profile(u).suspended = False
+    rbac_admin.log(f'user:{u.username}', 'Account status changed', new='Active' if u.is_active else 'Inactive')
     db.session.commit()
     flash(f'✓ User {u.username} {"activated" if u.is_active else "deactivated"}.', 'success')
     return redirect(url_for('admin_users'))
@@ -5468,9 +5299,9 @@ def conf_report_review(rid):
 
 def _report_delete_denied():
     """True (after flashing) when the user may not delete safety reports."""
-    if session.get('admin_role') in ('admin', 'safety_manager'):
+    if rbac.has('reports.delete'):
         return False
-    flash('Only the Safety Manager can delete reports.', 'error')
+    flash('You do not have permission to delete reports.', 'error')
     return True
 
 
@@ -5525,8 +5356,8 @@ def asr_report_delete(rid):
 @app.route('/dashboard')
 @require_login
 def dashboard():
-    # Non-admin roles go to their personal portal
-    if session.get('admin_role') not in ('admin', 'safety_manager'):
+    # Accounts without the organisation dashboard go to their personal one
+    if not rbac.has('dashboard.organisation'):
         return redirect(url_for('user_dashboard'))
     check_overdue_actions()
     from sqlalchemy import func as sqf
@@ -6476,8 +6307,8 @@ def hazard_detail(hid):
 def hazard_accept_risk(hid):
     """Safety Manager accepts residual risk and closes the hazard."""
     h = Hazard.query.get_or_404(hid)
-    if session.get('admin_role') not in ('admin', 'safety_manager'):
-        flash('Only the Safety Manager can accept residual risk.', 'error')
+    if not rbac.has('hazard.assign'):
+        flash('You do not have permission to accept residual risk.', 'error')
         return redirect(f'/hazard-log/{hid}')
     blockers = hazard_closure_blockers(h, include_acceptance=False)
     if blockers:
@@ -6815,8 +6646,8 @@ def update_action(aid):
     actor = session.get('admin_name', session.get('admin_user', 'System'))
 
     # Closing or returning an action is the Safety Manager's review decision
-    if new_status in ('Closed', 'Returned') and session.get('admin_role') not in _PRIVILEGED_ROLES:
-        flash('⚠ Only the Safety Manager can close or return an action.', 'error')
+    if new_status in ('Closed', 'Returned') and not rbac.has('actions.verify'):
+        flash('⚠ You do not have permission to close or return an action.', 'error')
         return redirect(return_url)
 
     # SoD enforcement: action owner / assigner cannot close their own action
@@ -6884,7 +6715,7 @@ def update_action(aid):
             fn = f"{a.id}_{secure_filename(ef.filename)}"
             ef.save(os.path.join(app.config['UPLOAD_FOLDER'], fn))
             a.evidence_filename = fn
-    if session.get('admin_role') in _PRIVILEGED_ROLES:
+    if rbac.has('actions.verify'):
         a.owner        = f.get('owner', a.owner)
         a.due_date     = f.get('due_date', a.due_date)
         a.priority     = f.get('priority', a.priority)
@@ -8225,8 +8056,8 @@ def moc_update_milestone(msid):
     mid = ms.moc_id
     if _is_scoped():
         moc_rec = MOC.query.get(mid)
-        if not (session.get('admin_role') == 'dept_manager' and moc_rec
-                and moc_rec.department_id == _user_dept_id()):
+        if not (rbac.has('moc.edit') and moc_rec
+                and moc_rec.department_id in rbac.managed_departments(rbac.current_user())):
             flash('⚠ Update your milestone from My Tasks.', 'error')
             return redirect(url_for('tasks.mine'))
     ms.status             = request.form.get('status', ms.status)
@@ -12688,7 +12519,7 @@ def audit_plans():
                            overdue_plans=overdue_plans, overdue_ids=overdue_ids,
                            coverage=coverage, gaps=gaps, last_info=last_info,
                            this_month=this_month,
-                           can_approve=session.get('admin_role') in _AUDIT_ADMIN_ROLES)
+                           can_approve=rbac.has('audit.records|audit.manage'))
 
 
 def _plan_form_ctx(edit=None):
@@ -12743,7 +12574,7 @@ def edit_audit_plan(pid):
 @require_login
 def audit_criteria_lib():
     """Company-specific audit criteria library, per department."""
-    can_edit = session.get('admin_role') in _AUDIT_ADMIN_ROLES
+    can_edit = rbac.has('audit.records|audit.manage')
     if request.method == 'POST':
         if not can_edit:
             flash('Only Compliance & Quality or an administrator can change audit criteria.', 'error')
@@ -12786,7 +12617,7 @@ def audit_criteria_lib():
 @app.route('/audit-plans/<pid>/approve', methods=['POST'])
 @require_login
 def approve_audit_plan(pid):
-    if session.get('admin_role') not in _AUDIT_ADMIN_ROLES:
+    if not rbac.has('audit.records|audit.manage'):
         flash('Only Compliance & Quality or an administrator can approve an audit plan.', 'error')
         return redirect(url_for('audit_plans'))
     p = AuditPlan.query.get_or_404(pid)
@@ -18314,6 +18145,7 @@ def seed():
     seed_admin()
     _seed_audit_criteria()
     audit_module.number_existing_audits()
+    rbac.migrate(app)
     task_module.backfill(app)
     _close_fully_actioned_hazards()
 
@@ -20234,7 +20066,7 @@ def _user_dept_id():
 def _my_action_filter(username, name):
     """Actions that are this user's tasks. A Manager also gets every action of their department."""
     mine = [Action.sag_member == name, Action.sag_member == username, Action.owner == name, Action.owner == username]
-    if session.get('admin_role') == 'dept_manager':
+    if rbac.has('actions.view_department'):
         u = User.query.filter_by(username=username).first()
         if u and u.department_id:
             mine.append(Action.department_id == u.department_id)
@@ -20247,8 +20079,8 @@ def user_dashboard():
     username, name = _user_identity()
     role = session.get('admin_role', '')
 
-    # Admins go to the full dashboard
-    if role in ('admin', 'safety_manager'):
+    # Accounts with the organisation dashboard go there
+    if rbac.has('dashboard.organisation'):
         return redirect(url_for('dashboard'))
 
     db.session.rollback()
@@ -20337,7 +20169,7 @@ def user_my_actions():
 def user_my_reports():
     username, name = _user_identity()
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('hazard_reports'))
+        return redirect(url_for('hazard_report_list'))
 
     db.session.rollback()
     try:
@@ -20378,7 +20210,7 @@ def user_my_reports():
 def user_reports():
     """Combined reports page — Hazard / ASR / Voluntary with tab filter."""
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('hazard_reports'))
+        return redirect(url_for('hazard_report_list'))
     dept_id = _user_dept_id()
     db.session.rollback()
     try:
@@ -20412,7 +20244,7 @@ def user_reports():
 @require_login
 def user_hazard_reports():
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('hazard_reports'))
+        return redirect(url_for('hazard_report_list'))
     dept_id = _user_dept_id()
     db.session.rollback()
     try:
@@ -20447,7 +20279,7 @@ def user_asr_reports():
 @require_login
 def user_voluntary_reports():
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('admin_reports'))
+        return redirect(url_for('admin_reports_inbox'))
     dept_id = _user_dept_id()
     db.session.rollback()
     try:
@@ -20486,7 +20318,7 @@ def user_hazard_log():
 @require_login
 def user_risk_assessments():
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('risk_assessment_list'))
+        return redirect(url_for('ra_list'))
     dept_id = _user_dept_id()
     db.session.rollback()
     try:
@@ -20598,7 +20430,7 @@ def user_moc():
 def user_my_training():
     username, name = _user_identity()
     if session.get('admin_role') in ('admin', 'safety_manager'):
-        return redirect(url_for('training_list'))
+        return redirect(url_for('sp_training'))
 
     db.session.rollback()
     try:

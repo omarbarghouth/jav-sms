@@ -3009,6 +3009,7 @@ class TaskAssignment(db.Model):
     due_date          = db.Column(db.String(20))
     priority          = db.Column(db.String(10))
     status            = db.Column(db.String(20), default='Assigned')
+    assignee_department_id = db.Column(db.Integer)      # assignee's department when assigned
     review_required   = db.Column(db.Boolean, default=True)
     evidence_required = db.Column(db.Boolean, default=False)
     work_text         = db.Column(db.Text)
@@ -3033,3 +3034,72 @@ class TaskEvent(db.Model):
     event   = db.Column(db.String(60))
     detail  = db.Column(db.Text)
 
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  ROLE-BASED ACCESS CONTROL  (new tables only; users/departments are unchanged)
+# ═══════════════════════════════════════════════════════════════════════════════
+class RbacRole(db.Model):
+    """A configurable role. base_type is the existing users.role value it behaves like."""
+    __tablename__ = 'rbac_roles'
+    id          = db.Column(db.Integer, primary_key=True)
+    key         = db.Column(db.String(40), unique=True, nullable=False)
+    name        = db.Column(db.String(80), nullable=False)
+    description = db.Column(db.String(250))
+    base_type   = db.Column(db.String(30), nullable=False, default='employee')
+    permissions = db.Column(db.Text, nullable=False, default='[]')   # JSON list of permission keys
+    is_system   = db.Column(db.Boolean, default=False)
+
+
+class RbacUserRole(db.Model):
+    __tablename__ = 'rbac_user_roles'
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, nullable=False, index=True)
+    role_id    = db.Column(db.Integer, db.ForeignKey('rbac_roles.id'), nullable=False)
+    is_primary = db.Column(db.Boolean, default=False)
+
+
+class RbacOverride(db.Model):
+    """One permission added to (allow) or removed from (not allow) one user."""
+    __tablename__ = 'rbac_overrides'
+    id         = db.Column(db.Integer, primary_key=True)
+    user_id    = db.Column(db.Integer, nullable=False, index=True)
+    permission = db.Column(db.String(60), nullable=False)
+    allow      = db.Column(db.Boolean, nullable=False)
+
+
+class RbacProfile(db.Model):
+    __tablename__ = 'rbac_profiles'
+    user_id    = db.Column(db.Integer, primary_key=True)
+    position   = db.Column(db.String(120))
+    manager_id = db.Column(db.Integer, index=True)
+    suspended  = db.Column(db.Boolean, default=False)
+
+
+class RbacDepartment(db.Model):
+    """Hierarchy and manager of a department."""
+    __tablename__ = 'rbac_departments'
+    department_id = db.Column(db.Integer, primary_key=True)
+    parent_id     = db.Column(db.Integer)
+    manager_id    = db.Column(db.Integer, index=True)
+
+
+class RbacLog(db.Model):
+    """Security and administration trail. Append only."""
+    __tablename__ = 'rbac_log'
+    id        = db.Column(db.Integer, primary_key=True)
+    at        = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    actor     = db.Column(db.String(100))
+    target    = db.Column(db.String(120), index=True)
+    operation = db.Column(db.String(80))
+    old_value = db.Column(db.Text)
+    new_value = db.Column(db.Text)
+    ip        = db.Column(db.String(45))
+
+
+def _rbac_log_locked(*_):
+    raise ValueError('The access log cannot be changed or deleted.')
+
+
+db.event.listen(RbacLog, 'before_update', _rbac_log_locked)
+db.event.listen(RbacLog, 'before_delete', _rbac_log_locked)

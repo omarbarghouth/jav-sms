@@ -13,6 +13,8 @@ from flask import (Blueprint, abort, current_app, flash, g, has_request_context,
                    render_template, request, send_file, session, url_for)
 from sqlalchemy import event
 
+import rbac
+from sqlalchemy import inspect as sa_inspect
 from models import (db, Action, AuditFile, AuditFinding, AuditNotification, ComplianceObligation,
                     Department, DocPeriodicReview, Hazard, Investigation, MOC, MOCMilestone,
                     MOCUpdate, RiskAssessment, SafetyRecommendation, TaskAssignment, TaskEvent,
@@ -22,7 +24,7 @@ tasks = Blueprint('tasks', __name__, url_prefix='/tasks')
 
 ASSIGNED, PROGRESS, PENDING, RETURNED, DONE, CANCELLED = (
     'Assigned', 'In Progress', 'Pending Review', 'Returned', 'Completed', 'Cancelled')
-STAFF = ('admin', 'safety_manager')                 # see and manage every task
+QUALITY_TYPES = ('finding', 'compliance', 'manual')   # what Quality staff oversee
 ALLOWED_EXT = {'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'ppt', 'pptx', 'txt',
                'png', 'jpg', 'jpeg', 'gif', 'bmp', 'zip'}
 DUE_SOON_DAYS = 3
@@ -73,6 +75,14 @@ def me():
 
 def role():
     return session.get('admin_role', '')
+
+
+@event.listens_for(TaskAssignment, 'before_insert')
+@event.listens_for(TaskAssignment, 'before_update')
+def _stamp_assignee_department(mapper, connection, t):
+    if t.assignee_department_id is None or sa_inspect(t).attrs.assigned_to.history.has_changes():
+        t.assignee_department_id = connection.execute(
+            db.select(User.department_id).where(User.id == t.assigned_to)).scalar()
 
 
 # ── Source adapters ──────────────────────────────────────────────────────────
@@ -344,7 +354,14 @@ RECORDS = {
                        ('Reason', o.reason_for_change)]),
     'risk-assessment': (RiskAssessment, 'Risk Assessment', lambda o: f'{o.id} — {o.title or ""}',
                         lambda o: [('Description', o.general_description), ('Reasons', o.reasons)]),
+    # A Manager who owns a finding can give part of the work to someone in their team.
+    'finding': (AuditFinding, 'Audit Finding', lambda o: f'{o.finding_ref or o.id}',
+                lambda o: [('Finding', o.description), ('Requirement', o.requirement)]),
 }
+
+
+def record_department(obj):
+    return getattr(obj, 'department_id', None) or getattr(obj, 'responsible_dept_id', None)
 
 
 def record_obj(kind, rid):
@@ -392,10 +409,18 @@ def notify(uid, t, key, title):
                                      link=link, email_status=status))
 
 
+def notify_managers(t, key, title, permission=None):
+    """Tell the assignee's manager(s); they only receive it if they may see team tasks."""
+    for uid in rbac.managers_of(t.assigned_to):
+        if uid != t.assigned_by_id and (permission is None or permission in rbac.effective(User.query.get(uid))):
+            notify(uid, t, key, title)
+
+
 def reviewer_ids(t):
     ids = [t.assigned_by_id] if t.assigned_by_id else []
     if not ids:
-        ids = [u.id for u in User.query.filter(User.role.in_(STAFF), User.is_active.is_(True)).all()]
+        ids = [u.id for u in User.query.filter(User.is_active.is_(True)).all()
+               if 'tasks.view_all' in rbac.effective(u)]
     return [i for i in ids if i != t.assigned_to]
 
 
@@ -472,6 +497,7 @@ def sync(kind, obj_id, quiet=False, assigner=None):
             notify(previous, t, f'gone:{datetime.utcnow().timestamp()}', 'Task reassigned to someone else')
     if (new or reassigned) and mine_notify and t.status not in (DONE, CANCELLED):
         notify(u.id, t, f'assigned:{t.assigned_date}:{u.id}', 'New task assigned to you')
+        notify_managers(t, f'team-assigned:{u.id}', 'New task in your team')
     if not new and old_status != t.status:
         log(t, 'Status', f'{old_status} → {t.status}')
         if t.status == DONE:
@@ -481,6 +507,7 @@ def sync(kind, obj_id, quiet=False, assigner=None):
             if t.status == PENDING:
                 for rid in reviewer_ids(t):
                     notify(rid, t, f'pending:{stamp}', 'Task submitted for your review')
+                notify_managers(t, f'pending:{stamp}', 'A team task was submitted for review', 'tasks.review')
             elif t.status == RETURNED:
                 notify(u.id, t, f'returned:{stamp}', 'Task returned for amendment')
             elif t.status == DONE and old_status in (PENDING, RETURNED):
@@ -543,6 +570,7 @@ def remind():
             notify(t.assigned_to, t, f'overdue:{t.due_date}', 'Task is overdue')
             for rid in reviewer_ids(t):
                 notify(rid, t, f'overdue-mgr:{t.due_date}', 'An assigned task is overdue')
+            notify_managers(t, f'overdue-mgr:{t.due_date}', 'A team task is overdue')
         else:
             notify(t.assigned_to, t, f'soon:{t.due_date}', 'Task deadline is approaching')
     db.session.commit()
@@ -554,27 +582,47 @@ def is_assignee(t):
     return me() is not None and t.assigned_to == me().id
 
 
+def in_team(t, u):
+    """Is this a task of someone the user is responsible for? Open work follows the person's current
+    department and manager; finished work stays with the department it was done in."""
+    if t.assigned_to == u.id:
+        return False
+    if t.status == DONE and t.assignee_department_id:
+        return t.assignee_department_id in rbac.managed_departments(u)
+    if t.assigned_to in rbac.team_member_ids(u):
+        return True
+    person_ = User.query.get(t.assigned_to)
+    return bool(person_ and not person_.department_id and t.department_id in rbac.managed_departments(u))
+
+
 def can_oversee(t):
-    """Staff, the person who assigned it, or the Manager of its department."""
+    """All-assignment viewers, Quality for audit work, the assigner, or the assignee's manager."""
     u = me()
     if not u:
         return False
-    if role() in STAFF or (role() == 'compliance_quality' and t.source_type in ('finding', 'compliance', 'manual')):
+    if rbac.has('tasks.view_all'):
+        return True
+    if role() == 'compliance_quality' and rbac.has('tasks.review') and t.source_type in QUALITY_TYPES:
         return True
     if t.assigned_by_id == u.id:
         return True
-    return role() == 'dept_manager' and u.department_id and t.department_id == u.department_id
+    return rbac.has('tasks.view_department') and in_team(t, u)
 
 
 def can_review(t):
-    return can_oversee(t) and not is_assignee(t)       # nobody approves their own work
+    return rbac.has('tasks.review') and can_oversee(t) and not is_assignee(t)   # nobody approves their own work
+
+
+def can_reassign(t):
+    return rbac.has('tasks.reassign') and can_oversee(t)
 
 
 def can_assign_on(kind, obj):
-    if role() in STAFF:
+    if not rbac.has('tasks.assign'):
+        return False
+    if rbac.has('tasks.view_all'):
         return True
-    u = me()
-    return bool(u and role() == 'dept_manager' and u.department_id and obj.department_id == u.department_id)
+    return record_department(obj) in rbac.managed_departments(me())
 
 
 def get_task(tid):
@@ -617,6 +665,21 @@ def require_account():
         abort(403)
 
 
+def _apply_filters(rows):
+    """Employee, module, priority and due-date filters of the team list."""
+    a = request.args
+    who, module, prio = a.get('who', type=int), a.get('module', ''), a.get('priority', '')
+    first, last = a.get('due_from', ''), a.get('due_to', '')
+    return [t for t in rows
+            if (not who or t.assigned_to == who) and (not module or t.module == module)
+            and (not prio or t.priority == prio)
+            and (not first or (t.due_date or '') >= first)
+            and (not last or (t.due_date and t.due_date <= last))]
+
+
+PROGRESS_PCT = {ASSIGNED: 0, RETURNED: 50, PROGRESS: 50, PENDING: 80, DONE: 100}
+
+
 def _listing(rows, scope):
     current = request.args.get('f', 'open')
     test = {k: fn for k, _, fn in FILTERS}.get(current, FILTERS[0][2])
@@ -626,7 +689,12 @@ def _listing(rows, scope):
     depts = {d.id: d.name for d in Department.query.all()}
     notices = AuditNotification.query.filter_by(user_id=me().id, is_read=False).filter(
         AuditNotification.link.like('/tasks/%')).order_by(AuditNotification.id.desc()).limit(10).all()
+    keep = {k: v for k, v in request.args.items() if k != 'f' and v}
     return render_template('tasks/list.html', rows=shown, counts=counts, filters=FILTERS, current=current,
+                           keep=keep, pct=PROGRESS_PCT,
+                           people=sorted({users[t.assigned_to] for t in rows if t.assigned_to in users},
+                                         key=lambda u: u.full_name or u.username),
+                           modules=sorted({t.module for t in rows if t.module}),
                            scope=scope, users=users, depts=depts, notices=notices,
                            days_left=days_left, is_overdue=is_overdue)
 
@@ -641,11 +709,14 @@ def mine():
 @tasks.route('/team')
 def team():
     q = TaskAssignment.query.filter(TaskAssignment.status != CANCELLED)
-    if role() == 'dept_manager' and me().department_id:
-        q = q.filter(TaskAssignment.department_id == me().department_id)
-    elif role() not in STAFF:
+    quality = role() == 'compliance_quality' and rbac.has('tasks.review')
+    if not (quality or rbac.has('tasks.view_all|tasks.view_department')):
         abort(403)
-    return _listing(q.all(), 'team')
+    if rbac.has('tasks.view_all'):
+        rows = q.all()
+    else:
+        rows = [t for t in q.all() if can_oversee(t) and not is_assignee(t)]
+    return _listing(_apply_filters(rows), 'team')
 
 
 @tasks.route('/read', methods=['POST'])
@@ -676,16 +747,16 @@ def detail(tid):
         assignee=User.query.get(t.assigned_to), dept=Department.query.get(t.department_id) if t.department_id else None,
         files=AuditFile.query.filter_by(entity='task', entity_id=str(t.id)).order_by(AuditFile.id).all(),
         history=TaskEvent.query.filter_by(task_id=t.id).order_by(TaskEvent.id.desc()).all(),
-        working=is_assignee(t) and t.status in (ASSIGNED, PROGRESS, RETURNED),
-        reviewing=can_review(t) and t.status == PENDING, overseer=can_oversee(t),
-        users=_assignable() if can_oversee(t) else [], days=days_left(t), overdue=is_overdue(t),
+        working=is_assignee(t) and rbac.has('tasks.submit') and t.status in (ASSIGNED, PROGRESS, RETURNED),
+        reviewing=can_review(t) and t.status == PENDING, overseer=can_reassign(t),
+        users=_assignable() if can_reassign(t) else [], days=days_left(t), overdue=is_overdue(t),
         root_cause=(getattr(source_obj(t), 'root_cause', '') or '') if src and src.root_cause else '')
 
 
 def _assignable():
     q = User.query.filter(User.is_active.is_(True))
-    if role() == 'dept_manager':
-        q = q.filter(User.department_id == me().department_id)
+    if not rbac.has('tasks.view_all'):
+        q = q.filter(User.id.in_(rbac.team_member_ids(me()) | {me().id}))
     return q.order_by(User.full_name).all()
 
 
@@ -708,6 +779,8 @@ def _save_files(t):
 @tasks.route('/<int:tid>/work', methods=['POST'])
 def work(tid):
     t = get_task(tid)
+    if not rbac.has('tasks.submit'):
+        abort(403)
     if not is_assignee(t) or t.status not in (ASSIGNED, PROGRESS, RETURNED):
         abort(403)
     src = SOURCES.get(t.source_type)
@@ -749,6 +822,9 @@ def work(tid):
         for rid in reviewer_ids(t):
             notify(rid, t, f'pending:{stamp}',
                    'Task submitted for your review' if t.status == PENDING else 'Task completed')
+        notify_managers(t, f'pending:{stamp}',
+                        'A team task was submitted for review' if t.status == PENDING else 'A team task was completed',
+                        'tasks.review' if t.status == PENDING else None)
     db.session.commit()
     if step == 'submit':
         flash('Submitted for review.' if t.status == PENDING else 'Task completed.', 'success')
@@ -800,7 +876,7 @@ def _write_manual(t):
 @tasks.route('/<int:tid>/reassign', methods=['POST'])
 def reassign(tid):
     t = get_task(tid)
-    if not can_oversee(t) or t.status in (DONE, CANCELLED) or t.source_type == 'finding':
+    if not can_reassign(t) or t.status in (DONE, CANCELLED) or t.source_type == 'finding':
         abort(403)
     u = User.query.get(request.form.get('user_id', type=int) or 0)
     if not u or u.id not in [x.id for x in _assignable()]:
@@ -847,7 +923,7 @@ def record(kind, rid):
                 abort(403)
     else:
         rows = [t for t in rows if is_assignee(t) or can_oversee(t)]
-        if not rows and role() not in STAFF:
+        if not rows and not rbac.has('tasks.view_all'):
             abort(403)
 
     if request.method == 'POST':
@@ -865,7 +941,7 @@ def record(kind, rid):
             module=RECORDS[kind][1], record_type=kind, record_id=rid, parent_type='', parent_id='',
             title=name[:250], description=f.get('description', '').strip(), assigned_to=u.id,
             assigned_by=actor(), assigned_by_id=me().id, assigned_date=today(), due_date=due,
-            priority=f.get('priority', 'Medium')[:10], department_id=u.department_id or obj.department_id,
+            priority=f.get('priority', 'Medium')[:10], department_id=u.department_id or record_department(obj),
             status=ASSIGNED, review_required='review_required' in f,
             evidence_required='evidence_required' in f, requirements=f.get('requirements', '').strip())
         db.session.add(t)
@@ -895,14 +971,52 @@ def file(fid):
 
 # ── Wiring ───────────────────────────────────────────────────────────────────
 
-_RECORD_PAGES = {'hazard-log': 'hazard', 'investigations': 'investigation', 'moc': 'moc',
+_RECORD_PAGES = {'finding': 'finding', 'hazard-log': 'hazard', 'investigations': 'investigation', 'moc': 'moc',
                  'risk-assessments': 'risk-assessment', 'actions': 'action'}
+
+
+def workspace():
+    """Dashboard figures for the signed-in user, limited to what they may see."""
+    u = me()
+    if not u:
+        return None
+    every = TaskAssignment.query.filter(TaskAssignment.status != CANCELLED).all()
+    mine = [t for t in every if t.assigned_to == u.id]
+
+    def count(rows):
+        return {k: sum(1 for t in rows if fn(t)) for k, _, fn in FILTERS}
+
+    quality = role() == 'compliance_quality' and rbac.has('tasks.review')
+    team = None
+    seen = []
+    if quality or rbac.has('tasks.view_all|tasks.view_department'):
+        seen = [t for t in every if t.assigned_to != u.id and can_oversee(t)]
+        users = {x.id: x for x in User.query.all()}
+        people = []
+        for uid in {t.assigned_to for t in seen}:
+            rows = [t for t in seen if t.assigned_to == uid]
+            people.append(dict(count(rows), id=uid, name=person(users.get(uid)) or '—'))
+        title = ('All departments' if rbac.has('tasks.view_all') else
+                 'My team' if rbac.has('tasks.view_department') else 'Quality oversight')
+        team = dict(title=title, counts=count(seen),
+                    people=sorted(people, key=lambda p: (-p['overdue'], p['name']))[:50])
+    notices = AuditNotification.query.filter_by(user_id=u.id, is_read=False)
+    return dict(
+        mine=count(mine), team=team,
+        to_review=sum(1 for t in seen if t.status == PENDING and can_review(t)) if rbac.has('tasks.review') else None,
+        upcoming=sorted([t for t in mine if t.due_date and t.status not in (DONE, PENDING)],
+                        key=lambda t: t.due_date)[:5],
+        unread=notices.count(), notices=notices.order_by(AuditNotification.id.desc()).limit(5).all(),
+        activity=db.session.query(TaskEvent, TaskAssignment).join(
+            TaskAssignment, TaskAssignment.id == TaskEvent.task_id).filter(
+            TaskEvent.by == actor()).order_by(TaskEvent.id.desc()).limit(5).all())
 
 
 def init_app(app, send_email):
     global _send_email
     _send_email = send_email
     app.register_blueprint(tasks)
+    app.jinja_env.globals['task_workspace'] = workspace
     event.listen(db.session, 'after_flush', _collect)
 
     @app.after_request
@@ -936,14 +1050,16 @@ def init_app(app, send_email):
                    'task_unread': AuditNotification.query.filter_by(user_id=u.id, is_read=False)
                    .filter(AuditNotification.link.like('/tasks/%')).count()}
             parts = request.path.strip('/').split('/')
+            if parts[:2] == ['audit', 'finding'] and len(parts) == 3:
+                parts = ['finding', parts[2]]
             if parts[0] == 'moc' and parts[2:] == ['detail']:
                 parts = parts[:2]
             if len(parts) == 2 and parts[0] in _RECORD_PAGES and parts[1] not in ('new', 'dashboard'):
                 kind = _RECORD_PAGES[parts[0]]
                 obj = record_obj(kind, parts[1])
-                if role() in STAFF or (obj is not None and can_assign_on(kind, obj)):
+                if obj is not None and can_assign_on(kind, obj):
                     out['task_record_url'] = f'/tasks/record/{kind}/{parts[1]}'
-            if role() in STAFF + ('dept_manager',):
+            if rbac.has('tasks.assign|tasks.reassign'):
                 out['task_user_names'] = [person(x) for x in _assignable()]
             return out
         except Exception:
