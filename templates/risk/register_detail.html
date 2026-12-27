@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% import "ui/register.html" as reg %}
+{% block title %}{{ x.id }}{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<a href="/risk-register" class="au-muted">← Risk Register</a>
+<div class="mc-ph" style="margin-top:6px">
+  <div><h2>{{ x.generic or x.id }}</h2><div class="mc-muted"><span class="mono">{{ x.id }}</span> · {{ x.department or 'No department' }}</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <span class="badge {{ 'b-green' if x.closure=='Closed' else 'b-blue' if x.closure=='Pending Verification' else 'b-yellow' }}">{{ x.closure }}</span>
+    {% if x.ra %}<a class="btn btn-sm p" href="/risk-assessments/{{ x.ra.id }}">Open assessment {{ x.ra.control_number }}</a>{% endif %}
+    {% if x.hazard %}<a class="btn btn-sm" href="/hazard-log/{{ x.hazard.id }}">Hazard {{ x.hazard.id }}</a>{% endif %}
+  </div>
+</div>
+<div class="rec"><div>
+  <div class="au-card"><h3>A. Risk identification</h3><div class="au-body"><dl class="dl">
+    <dt>Source assessment</dt><dd>{{ (x.ra.control_number ~ ', SEQ ' ~ x.row.seq_num) if x.ra else 'Added directly to the hazard' }}</dd>
+    <dt>Type of activity</dt><dd>{{ x.activity or '—' }}</dd><dt>Generic hazard</dt><dd>{{ x.generic or '—' }}</dd>
+    <dt>Specific components</dt><dd style="white-space:pre-wrap">{{ x.specific or '—' }}</dd><dt>Consequences</dt><dd style="white-space:pre-wrap">{{ x.consequences or '—' }}</dd></dl></div></div>
+  <div class="au-card"><h3>B. Initial risk</h3><div class="au-body"><dl class="dl"><dt>Likelihood (L)</dt><dd>{{ x.li or '—' }}</dd><dt>Severity (S)</dt><dd>{{ x.si or '—' }}</dd><dt>Risk index</dt><dd>{{ reg.risk(x.ri, x.ti) }} {{ (x.ti or '')|title }}</dd></dl></div></div>
+  <div class="au-card"><h3>C. Existing controls (barriers)</h3><div class="au-body">{% for c in x.controls %}<div style="white-space:pre-wrap">{{ c }}</div>{% else %}<span class="au-muted">None recorded in the assessment.</span>{% endfor %}</div></div>
+  <div class="au-card"><h3>D. Further mitigation</h3><div class="au-body">
+    <div style="white-space:pre-wrap">{{ x.mitigation or 'None recorded.' }}</div>
+    {% for a in x.actions %}<dl class="dl" style="margin-top:10px"><dt>Action</dt><dd><a href="/actions/{{ a.id }}">{{ a.id }}</a></dd>
+      <dt>Assigned to</dt><dd>{{ a.owner or 'Not assigned' }}</dd><dt>Due date</dt><dd>{{ a.due_date or '—' }}</dd>
+      <dt>Implementation</dt><dd>{{ x.implementation }}</dd>{% if a.implementation_date %}<dt>Completed on</dt><dd>{{ a.implementation_date }}</dd>{% endif %}
+      {% if a.corrective_description %}<dt>Manager's comments</dt><dd style="white-space:pre-wrap">{{ a.corrective_description }}</dd>{% endif %}</dl>{% endfor %}
+    {% for t in tasks_ %}<div style="margin-top:8px"><a class="btn btn-xs" href="/tasks/{{ t.id }}">Task {{ t.ref }} · {{ t.status }}</a></div>{% endfor %}
+    <div style="margin-top:12px"><strong>Supporting evidence</strong>
+      {% for f in files %}<div><a href="/risk-register/{{ x.id }}/file/{{ f.id }}">{{ f.filename }}</a> <span class="au-muted">{{ f.uploaded_by }}</span></div>{% else %}<div class="au-muted">No files yet.</div>{% endfor %}</div>
+  </div></div>
+  <div class="au-card"><h3>E. Residual risk</h3><div class="au-body"><dl class="dl"><dt>Likelihood (L)</dt><dd>{{ x.lr or '—' }}</dd><dt>Severity (S)</dt><dd>{{ x.sr or '—' }}</dd><dt>Risk index</dt><dd>{{ reg.risk(x.rr, x.tr) }} {{ (x.tr or '')|title }}</dd></dl></div></div>
+  <div class="au-card"><h3>G. History</h3><div class="au-body"><div class="au-muted">Created {{ x.risk.created_at.strftime('%d %b %Y') if x.risk.created_at else '—' }} · last updated {{ x.updated.strftime('%d %b %Y') if x.updated else '—' }}</div></div>
+    <div class="au-scroll"><table style="font-size:12px"><tbody>
+    {% for at, by, event, detail in events %}<tr><td style="white-space:nowrap">{{ at.strftime('%d %b %Y %H:%M') if at else '' }}</td><td>{{ by }}</td><td><strong>{{ event }}</strong></td><td>{{ (detail or '')|truncate(300) }}</td></tr>
+    {% else %}<tr><td class="au-muted">No entries yet.</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+<aside>
+  <div class="au-card"><h3>F. Responsibility and closure</h3><div class="au-body"><dl class="dl">
+    <dt>Risk owner</dt><dd>{{ x.owner or '—' }}</dd><dt>Responsible manager</dt><dd>{{ x.manager or 'Not assigned' }}</dd>
+    <dt>Department</dt><dd>{{ x.department or '—' }}</dd><dt>Implementation</dt><dd>{{ x.implementation or 'Not required' }}</dd><dt>Closure</dt><dd>{{ x.closure }}</dd>
+    {% if x.closure=='Closed' %}<dt>Closed by</dt><dd>{{ x.entry.closed_by }}</dd><dt>Closure date</dt><dd>{{ x.entry.closure_date }}</dd><dt>Verification</dt><dd style="white-space:pre-wrap">{{ x.entry.closure_comments }}</dd>{% endif %}
+  </dl></div></div>
+  {% if can_assign and x.closure != 'Closed' %}
+  <div class="au-card"><h3>Assign</h3><div class="au-body"><form method="POST" action="/risk-register/{{ x.id }}/assign">
+    <label class="au-lbl">Risk owner</label><input type="text" name="risk_owner" maxlength="100" value="{{ x.owner }}"/>
+    <label class="au-lbl" style="margin-top:8px">Responsible manager</label><select name="responsible_id"><option value="">Not assigned</option>{% for u in managers %}<option value="{{ u.id }}" {% if u.id==x.manager_id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select>
+    <label class="au-lbl" style="margin-top:8px">Responsible department</label><select name="department_id"><option value="">From the hazard</option>{% for d in departments %}<option value="{{ d.id }}" {% if x.entry and x.entry.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+    {% if x.row %}<label class="au-lbl" style="margin-top:8px">Mitigation to carry out</label><textarea name="mitigation" rows="3">{{ x.mitigation }}</textarea>
+    <label class="au-lbl" style="margin-top:8px">Due date</label><input type="date" name="due_date" value="{{ x.due }}"/>{% endif %}
+    <button class="btn p btn-sm" type="submit" style="margin-top:10px">Save</button></form></div></div>{% endif %}
+  {% if can_close %}
+    {% if x.closure != 'Closed' %}
+    <div class="au-card"><h3>Verify and close</h3><div class="au-body">
+      {% for b in blocks %}<div style="color:var(--red);font-size:13px">{{ b }}</div>{% endfor %}
+      {% if not blocks %}<form method="POST" action="/risk-register/{{ x.id }}/close" enctype="multipart/form-data">
+        <label class="au-lbl">How the controls were verified *</label><textarea name="comments" rows="3" required></textarea>
+        <label class="au-lbl" style="margin-top:8px">Verification evidence</label><input type="file" name="evidence" multiple/>
+        <button class="btn p btn-sm" type="submit" style="margin-top:10px">Close risk</button></form>{% endif %}
+    </div></div>
+    {% else %}
+    <div class="au-card"><h3>Reopen</h3><div class="au-body"><form method="POST" action="/risk-register/{{ x.id }}/reopen">
+      <label class="au-lbl">Reason *</label><textarea name="comments" rows="2" required></textarea>
+      <button class="btn btn-sm" type="submit" style="margin-top:10px">Reopen risk</button></form></div></div>
+    {% endif %}
+  {% endif %}
+</aside></div>
+{% endblock %}

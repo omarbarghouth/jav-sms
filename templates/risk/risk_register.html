@@ -3,67 +3,72 @@
 {% block title %}Risk Register{% endblock %}
 {% block content %}
 <div class="mc-ph">
-  <div><h2>Risk Register</h2><div class="mc-muted">Hazard, assessment, controls, residual risk</div></div>
-  <div style="display:flex;gap:8px"><a href="/srm-dashboard" class="btn btn-sm">SRM Dashboard</a><a href="/hazard-report" class="btn p btn-sm">New hazard report</a></div>
+  <div><h2>Risk Register</h2><div class="mc-muted">Every risk from every assessment: hazard, controls, mitigation, residual risk, ownership and closure</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="/srm-dashboard" class="btn btn-sm">SRM Dashboard</a>
+    {% if may('data.export') %}<a href="/risk-register/export-excel?{{ request.query_string.decode() }}" class="btn btn-sm">Export to Excel</a>{% endif %}
+    {% if may('risk.create') %}<a href="/risk-assessments/new" class="btn p btn-sm">+ New Risk Assessment</a>{% endif %}
+  </div>
 </div>
 
 <div class="tiles">
-  <a class="tile" href="/risk-register"><span>Total Risks</span><b>{{ total }}</b></a>
-  <a class="tile {{ 'red' if intolerable }}" href="?tolerance=INTOLERABLE"><span>Intolerable</span><b>{{ intolerable }}</b></a>
-  <a class="tile {{ 'amb' if tolerable }}" href="?tolerance=TOLERABLE"><span>Tolerable</span><b>{{ tolerable }}</b></a>
-  <a class="tile" href="?tolerance=ACCEPTABLE"><span>Acceptable</span><b>{{ acceptable }}</b></a>
-  <div class="tile {{ 'amb' if no_controls }}"><span>No Controls</span><b>{{ no_controls }}</b></div>
+  <a class="tile" href="/risk-register"><span>Total Risks</span><b>{{ counts.total }}</b></a>
+  <a class="tile {{ 'red' if counts.intolerable }}" href="?tolerance=INTOLERABLE"><span>Intolerable</span><b>{{ counts.intolerable }}</b></a>
+  <a class="tile {{ 'amb' if counts.tolerable }}" href="?tolerance=TOLERABLE"><span>Tolerable</span><b>{{ counts.tolerable }}</b></a>
+  <div class="tile {{ 'amb' if counts.no_controls }}"><span>No Controls</span><b>{{ counts.no_controls }}</b></div>
+  <div class="tile"><span>Closed</span><b>{{ counts.closed }}</b></div>
 </div>
 
 <form method="GET" class="fbar">
   {% if may('records.all_departments') %}<select name="dept" onchange="this.form.submit()"><option value="">All Departments</option>
     {% for d in all_departments %}<option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>{% endif %}
-  <select name="tolerance" onchange="this.form.submit()"><option value="">All Risk Levels</option>
+  <select name="tolerance" onchange="this.form.submit()"><option value="">All initial risk levels</option>
     {% for v in ['INTOLERABLE','TOLERABLE','ACCEPTABLE'] %}<option value="{{ v }}" {% if tol_f==v %}selected{% endif %}>{{ v|title }}</option>{% endfor %}</select>
   <select name="source" onchange="this.form.submit()"><option value="">All Sources</option>
-    {% for s in ['Hazard Report','ASR','Audit','MOC','Investigation'] %}<option {% if src_f==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    {% for s in ['Hazard Report','ASR','Audit','MOC','Investigation','Risk Assessment'] %}<option {% if src_f==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
   {% if tol_f or dept_f or src_f %}<a href="/risk-register" class="btn btn-sm">Clear</a>{% endif %}
 </form>
 
-{% set cells = {} %}
-{% for r in risks %}{% set k = (r.residual_risk_index or r.initial_risk_index or '')|upper %}{% set _ = cells.update({k: cells.get(k, 0) + 1}) %}{% endfor %}
-
-<div class="reg" data-page="25">
-<div class="mc-grid">
-  <section class="c4">
-    <div class="mc-ph"><h2>Residual risk matrix</h2><span class="mc-muted">Select a cell to filter</span></div>
-    <table class="mtx">
-      <thead><tr><th style="width:22px"></th>{% for x in 'ABCDE' %}<th>{{ x }}</th>{% endfor %}</tr></thead>
+<div class="reg reg-wide" data-page="25" data-open>
+  <details class="reg-panel" style="margin-bottom:12px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Risk matrix (select a cell to filter)</summary>
+    <div style="max-width:430px;margin-top:10px">
+    <table class="mtx"><thead><tr><th style="width:22px"></th>{% for s in 'ABCDE' %}<th>{{ s }}</th>{% endfor %}</tr></thead>
       <tbody>{% for l in [5,4,3,2,1] %}<tr><th scope="row">{{ l }}</th>
-        {% for x in 'ABCDE' %}{% set ri = l|string ~ x %}{% set n = cells.get(ri, 0) %}{% set tol = get_tolerance(ri) %}{% set z = 'R' if tol=='INTOLERABLE' else 'A' if tol=='TOLERABLE' else 'G' %}
+        {% for s in 'ABCDE' %}{% set ri = l|string ~ s %}{% set n = cells.get(ri, 0) %}{% set tol = get_tolerance(ri) %}{% set z = 'R' if tol=='INTOLERABLE' else 'A' if tol=='TOLERABLE' else 'G' %}
         <td>{% if n %}<button type="button" class="mc-cl on {{ z }}" data-pick="cell:{{ ri }}" aria-pressed="false" aria-label="Cell {{ ri }}, {{ n }} risks"><span style="font-size:12px">{{ ri }}</span><b>{{ n }}</b></button>
           {% else %}<div class="mc-cl {{ z }}"><span style="font-size:12px">{{ ri }}</span></div>{% endif %}</td>{% endfor %}</tr>{% endfor %}
-      </tbody>
-    </table>
-    <p class="mc-muted" style="margin-top:8px">Residual level, or initial where none is recorded.</p>
-  </section>
-  <section class="c8" style="padding:0">
-    {{ reg.bar([('source','All sources'),('state','All states')], 'Search risks') }}
+      </tbody></table>
+    <p class="mc-muted" style="margin-top:8px">Residual level, or initial where none is recorded.</p></div>
+  </details>
+  <div class="reg-panel">
+    {{ reg.bar([('dept','All departments'),('initial','All initial indexes'),('residual','All residual indexes'),('owner','All owners'),('manager','All managers'),('impl','All implementation statuses'),('closure','All closure statuses')], 'Search risks') }}
     <div class="reg-scroll"><table class="reg-tb">
-      <thead><tr><th data-sort style="width:34%">Risk</th><th data-sort data-col>Hazard</th><th data-sort data-col>Department</th><th data-sort data-col>Initial</th>
-        <th data-sort data-col>Controls</th><th data-sort data-col>Residual</th><th data-sort data-col>SRM status</th><th data-nodrawer></th></tr></thead>
+      <thead><tr><th data-sort>SEQ</th><th data-sort>Risk ID</th>
+        {% for name in ['Type of Activity','Department','Generic Hazard','Specific Components','Consequences','Initial L','Initial S','Initial Risk Index','Existing Controls (Existing Barriers)','Further Mitigation Measures','Residual L','Residual S','Residual Risk Index','Risk Owner','Responsible Manager','Mitigation Implementation Status','Closure Status','Last Updated'] %}<th data-sort data-col>{{ name }}</th>{% endfor %}
+        <th data-nodrawer>Actions</th></tr></thead>
       <tbody>
-      {% for r in risks %}{% set srm_stat = get_srm_status(r.hazard) if r.hazard else 'Open' %}
-      <tr data-href="/risk/{{ r.id }}" data-f-source="{{ r.hazard.source if r.hazard else '' }}" data-f-state="{{ srm_stat }}" data-f-cell="{{ (r.residual_risk_index or r.initial_risk_index or '')|upper }}">
-        <td class="t"><a href="/risk/{{ r.id }}">{{ (r.description or '—')|truncate(80) }}</a><span class="ref">{{ r.id }}</span></td>
-        <td>{% if r.hazard %}<a class="mono" href="/hazard-log/{{ r.hazard.id }}">{{ r.hazard.id }}</a>{% else %}—{% endif %}</td>
-        <td>{{ r.hazard.department.code if r.hazard and r.hazard.department else '—' }}</td>
-        <td>{{ reg.risk(r.initial_risk_index, r.initial_tolerance) }}</td>
-        <td>{% if r.controls|length %}{{ r.controls|length }}{% else %}<span class="badge b-red">None</span>{% endif %}</td>
-        <td>{{ reg.risk(r.residual_risk_index, r.residual_tolerance) }}</td>
-        <td><span class="badge {{ 'b-green' if srm_stat=='Controlled' else 'b-blue' if srm_stat=='Under Assessment' else 'b-gray' if srm_stat=='Closed' else 'b-yellow' }}">{{ srm_stat }}</span></td>
-        <td><form method="POST" action="/delete/risk/{{ r.id }}" onsubmit="return confirm('Delete Risk {{ r.id }}?\nLinked controls will also be removed.')">
-          <input type="hidden" name="return_url" value="/risk-register"/><button type="submit" class="btn btn-xs btn-danger" aria-label="Delete {{ r.id }}">Delete</button></form></td>
+      {% for x in items %}
+      <tr data-href="/risk-register/{{ x.id }}" data-f-dept="{{ x.department }}" data-f-initial="{{ x.ri or '' }}" data-f-residual="{{ x.rr or '' }}" data-f-owner="{{ x.owner }}" data-f-manager="{{ x.manager }}" data-f-impl="{{ x.implementation }}" data-f-closure="{{ x.closure }}" data-f-cell="{{ (x.rr or x.ri or '')|upper }}">
+        <td>{{ loop.index }}</td>
+        <td class="t"><a href="/risk-register/{{ x.id }}">{{ x.id }}</a>{% if x.ra %}<span class="ref">{{ x.ra.control_number }} · {{ x.row.seq_num }}</span>{% endif %}</td>
+        <td>{{ x.activity or '—' }}</td><td>{{ x.department or '—' }}</td>
+        <td class="wide">{{ x.generic or '—' }}</td><td class="wide">{{ x.specific or '—' }}</td><td class="wide">{{ x.consequences or '—' }}</td>
+        <td>{{ x.li or '—' }}</td><td>{{ x.si or '—' }}</td><td>{{ reg.risk(x.ri, x.ti) }}</td>
+        <td class="wide">{% for c in x.controls %}<div>{{ c }}</div>{% else %}—{% endfor %}</td>
+        <td class="wide">{{ x.mitigation or '—' }}</td>
+        <td>{{ x.lr or '—' }}</td><td>{{ x.sr or '—' }}</td><td>{{ reg.risk(x.rr, x.tr) }}</td>
+        <td>{{ x.owner or '—' }}</td><td>{{ x.manager or 'Not assigned' }}</td>
+        <td><span class="badge {{ 'b-green' if x.implementation in ('Completed','Implemented') else 'b-red' if x.implementation=='Returned for Amendment' else 'b-blue' if x.implementation in ('In Progress','Pending Verification') else 'b-gray' }}">{{ x.implementation or 'Not required' }}</span></td>
+        <td><span class="badge {{ 'b-green' if x.closure=='Closed' else 'b-blue' if x.closure=='Pending Verification' else 'b-red' if x.closure=='Reopened' else 'b-yellow' }}">{{ x.closure }}</span></td>
+        <td data-v="{{ x.updated.strftime('%Y-%m-%d') if x.updated else '' }}" style="white-space:nowrap">{{ x.updated.strftime('%d %b %Y') if x.updated else '—' }}</td>
+        <td style="white-space:nowrap"><a class="btn btn-xs" href="/risk-register/{{ x.id }}">Open</a>
+          {% if x.ra %}<a class="btn btn-xs" href="/risk-assessments/{{ x.ra.id }}">Assessment</a>
+          {% elif may('risk.delete') %}<form method="POST" action="/delete/risk/{{ x.id }}" style="display:inline" onsubmit="return confirm('Delete Risk {{ x.id }}?\nLinked controls will also be removed.')">
+            <input type="hidden" name="return_url" value="/risk-register"/><button type="submit" class="btn btn-xs btn-danger" aria-label="Delete {{ x.id }}">Delete</button></form>{% endif %}</td>
       </tr>
-      {% else %}<tr><td colspan="8" class="reg-empty">{{ 'No risks match your filters.' if tol_f or dept_f else 'No risks in the register.' }}</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="21" class="reg-empty">{{ 'No risks match your filters.' if tol_f or dept_f or src_f else 'No risks in the register yet. Start with a new risk assessment.' }}</td></tr>{% endfor %}
       </tbody></table></div>
     {{ reg.foot() }}
-  </section>
-</div>
+  </div>
 </div>
 {% endblock %}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}New Risk Assessment{% endblock %}
 {% block content %}
+<datalist id="ra-people">{% for n in people_names() %}<option value="{{ n }}">{% endfor %}</datalist>
 <div class="page-title">Hazard Identification Risk Assessment</div>
 <div class="page-sub">
   AviaS · Safety Department · AviaS/SMS/001 Rev 01
@@ -201,7 +202,7 @@
           <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:none;width:100%;margin-bottom:2px">Mitigation Responsibility (Page 4)</div>
           <div class="fg" style="margin:0;flex:2;min-width:180px">
             <label>Responsible Manager</label>
-            <input type="text" name="resp_manager_1" placeholder="Name of responsible manager"/></div>
+            <input type="text" name="resp_manager_1" list="ra-people" autocomplete="off" placeholder="Name of responsible manager"/></div>
           <div class="fg" style="margin:0;min-width:140px">
             <label>Due Date</label>
             <input type="date" name="due_date_1"/></div>
@@ -304,7 +305,7 @@ function addRow(){
     <div style="background:var(--p2);border-radius:2px;padding:10px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap">
       <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:none;width:100%;margin-bottom:2px">Mitigation Responsibility</div>
       <div style="flex:2;min-width:180px"><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Responsible Manager</label>
-        <input type="text" name="resp_manager_${n}" placeholder="Name" style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:12px"/></div>
+        <input type="text" name="resp_manager_${n}" list="ra-people" autocomplete="off" placeholder="Name" style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:12px"/></div>
       <div style="min-width:140px"><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Due Date</label>
         <input type="date" name="due_date_${n}" style="border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:12px"/></div>
     </div>

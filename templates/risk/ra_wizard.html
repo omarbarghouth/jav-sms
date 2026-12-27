@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Risk Assessment — Step {{ step }} of 6{% endblock %}
 {% block content %}
+<datalist id="ra-people">{% for n in people_names() %}<option value="{{ n }}">{% endfor %}</datalist>
 
 <!-- Step Progress Bar -->
 <div style="background:var(--pn);border:1px solid var(--border);border-radius:2px;padding:20px 24px;margin-bottom:22px;box-shadow:none">
@@ -442,7 +443,7 @@
         placeholder="Describe additional control measures, actions, or safeguards to reduce this risk…"></textarea></div>
     <div class="g2">
       <div class="fg"><label>Responsible Manager *</label>
-        <input type="text" name="manager_{{ row.seq_num }}" {% if row.risk_tolerance_initial=='INTOLERABLE' %}required{% endif %} placeholder="Name of responsible manager"/></div>
+        <input type="text" name="manager_{{ row.seq_num }}" list="ra-people" autocomplete="off" {% if row.risk_tolerance_initial=='INTOLERABLE' %}required{% endif %} placeholder="Name of responsible manager"/></div>
       <div class="fg"><label>Due Date *</label>
         <input type="date" name="due_{{ row.seq_num }}" {% if row.risk_tolerance_initial=='INTOLERABLE' %}required{% endif %}/></div>
     </div>
