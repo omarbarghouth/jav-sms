@@ -5049,8 +5049,10 @@ def _record_department(rec):
 
 import risk_register as risk_register_module
 import ra_assignment
+import ra_responsibilities
 risk_register_module.init_app(app, new_id, get_tolerance, _is_scoped, lambda: _user_dept_id(), require_login)
 ra_assignment.init_app(app, require_login)
+ra_responsibilities.init_app(app, require_login)
 
 
 def _named_on(rec, names):

@@ -971,18 +971,21 @@ def pdf_risk_assessment(ra, hazard, rows, mitigations, reviews,
                 E.append(Paragraph('No existing controls documented for this scenario.', S['caption']))
             E.append(Spacer(1, 8))
 
-    if mitigations:
+    from ra_responsibilities import responsibilities
+    lines = responsibilities(ra) if ra else []
+    if lines:
         E.append(_section_header('5. Mitigation Responsibilities', S))
         E.append(Spacer(1, 4))
-        cw = [12*mm, CONTENT_W-12*mm-45*mm-22*mm-25*mm, 45*mm, 22*mm, 25*mm]
+        cw = [12*mm, CONTENT_W-12*mm-40*mm-22*mm-25*mm-25*mm, 40*mm, 22*mm, 25*mm, 25*mm]
         tbl_rows = [[
-            Paragraph(str(m.hazard_seq or '—'), S['mono']),
-            Paragraph(m.mitigation or '—', S['td']),
-            Paragraph(m.responsible_manager or '—', S['td']),
-            Paragraph(m.due_date or '—', S['td']),
-            _status_para(m.status or '—', S),
-        ] for m in mitigations]
-        E.append(_std_table(['SEQ','MITIGATION','RESPONSIBLE MANAGER','DUE DATE','STATUS'],
+            Paragraph(str(m['seq'] or '—'), S['mono']),
+            Paragraph(m['mitigation'] or '—', S['td']),
+            Paragraph(m['manager'] or '—', S['td']),
+            Paragraph(m['due'] or '—', S['td']),
+            Paragraph(m['action_id'] or '—', S['mono']),
+            _status_para(m['status'] or 'Not linked', S),
+        ] for m in lines]
+        E.append(_std_table(['SEQ','MITIGATION','RESPONSIBLE MANAGER','DUE DATE','ACTION ID','STATUS'],
                             tbl_rows, cw, S))
         E.append(Spacer(1, 8))
 
@@ -1253,15 +1256,17 @@ def pdf_moc(moc, generated_by='Safety Department',
                 tbl_rows, cw, S))
             E.append(Spacer(1, 6))
         # RA Mitigations
-        if hasattr(linked_ra, 'mitigations') and linked_ra.mitigations:
+        from ra_responsibilities import responsibilities
+        lines = responsibilities(linked_ra)
+        if lines:
             cw = [18*mm, CONTENT_W-18*mm-40*mm-22*mm-20*mm, 40*mm, 22*mm, 20*mm]
             tbl_rows = [[
-                Paragraph(mit.hazard_seq or '—', S['mono']),
-                Paragraph(mit.mitigation or '—', S['td']),
-                Paragraph(mit.responsible_manager or '—', S['td']),
-                Paragraph(mit.due_date or '—', S['td']),
-                _status_para(mit.status or '—', S),
-            ] for mit in linked_ra.mitigations]
+                Paragraph(str(m['seq'] or '—'), S['mono']),
+                Paragraph(m['mitigation'] or '—', S['td']),
+                Paragraph(m['manager'] or '—', S['td']),
+                Paragraph(m['due'] or '—', S['td']),
+                _status_para(m['status'] or 'Not linked', S),
+            ] for m in lines]
             E.append(_std_table(['HAZARD REF','MITIGATION','RESPONSIBLE','DUE DATE','STATUS'],
                                 tbl_rows, cw, S))
     else:

@@ -13,7 +13,7 @@ from flask import abort, flash, redirect, request, send_file, session, url_for
 import rbac
 import risk_register
 import tasks as T
-from models import (db, Action, AuditFile, Department, RAAssignment, RiskAssessment, RbacDepartment,
+from models import (db, Action, AuditFile, Department, RAAssignment, RAMitigation, RiskAssessment, RbacDepartment,
                     TaskAssignment, TaskEvent, User)
 
 KIND = 'ra'
@@ -54,6 +54,39 @@ def can_assign(dept_id=None):
 
 # ── Mitigation measures of an assessment ─────────────────────────────────────
 
+def lead_of(ra_id):
+    """The assignment of an assessment, following it to a newer revision."""
+    seen = set()
+    while ra_id and ra_id not in seen:
+        seen.add(ra_id)
+        a = RAAssignment.query.filter_by(assessment_id=ra_id).first()
+        if a:
+            return a
+        newer = RiskAssessment.query.filter_by(parent_ra_id=ra_id).first()
+        ra_id = newer.id if newer else None
+    return None
+
+
+def manager_name(ra_id):
+    a = lead_of(ra_id)
+    u = db.session.get(User, a.manager_id) if a and a.manager_id else None
+    return T.person(u)
+
+
+def covered(act):
+    """Is this measure part of the assessment manager's task (so it needs no task of its own)?"""
+    mit = RAMitigation.query.filter_by(action_id=act.id).first()
+    a = lead_of(mit.assessment_id) if mit else None
+    u = db.session.get(User, a.manager_id) if a and a.manager_id else None
+    if not u:
+        return False
+    named = (act.sag_member or act.owner or '').strip()
+    if named and not _is_person(named, u):
+        return False
+    own = TaskAssignment.query.filter_by(source_type='action', source_id=act.id).first()
+    return not (own and own.status in STARTED)
+
+
 def measures(ra):
     out = []
     for row in ra.rows:
@@ -62,8 +95,7 @@ def measures(ra):
         if not act:
             continue
         files = AuditFile.query.filter_by(entity='measure', entity_id=act.id).order_by(AuditFile.id).all()
-        out.append(dict(row=row, mit=mit, action=act, files=files,
-                        mine=not (act.owner or '').strip() and not (act.sag_member or '').strip(),
+        out.append(dict(row=row, mit=mit, action=act, files=files, mine=covered(act),
                         owner=act.sag_member or act.owner or '',
                         status=risk_register.implementation([act], True)))
     return out
@@ -81,8 +113,9 @@ def _is_person(name, user):
     return bool(key and user and key in ((user.full_name or '').lower(), user.username.lower()))
 
 
-def _take_over(ra, people):
-    """Measures that name the assessment manager (or nobody) are covered by the assessment task."""
+def _take_over(ra, manager, people):
+    """Measures that name the assessment manager (or nobody) are covered by the assessment task.
+    The manager's name goes on the Action itself."""
     for m in measures(ra):
         act, mit = m['action'], m['mit']
         named = m['owner'] or mit.responsible_manager
@@ -94,7 +127,8 @@ def _take_over(ra, people):
         if task and task.status != T.CANCELLED:
             task.status = T.CANCELLED
             T.log(task, 'Cancelled', 'Now part of the risk assessment assignment')
-        act.owner = act.sag_member = mit.responsible_manager = ''
+        act.owner = mit.responsible_manager = T.person(manager) if manager else ''
+        act.sag_member = None
         act.department_id = ra.department_id
 
 
@@ -115,7 +149,7 @@ def assign(ra, manager, due, instructions, department_id):
     db.session.flush()
     if manager:
         ensure_actions(ra)
-        _take_over(ra, [u for u in (manager, previous) if u])
+    _take_over(ra, manager, [u for u in (manager, previous) if u])
     db.session.commit()
     T.process_pending()
     task = task_of(a)
@@ -218,7 +252,7 @@ class RASource(T.Source):
     def reassign(self, o, u):
         previous = db.session.get(User, o.manager_id) if o.manager_id else None
         o.manager_id, o.assigned_by, o.updated_at = u.id, T.actor(), datetime.utcnow()
-        _take_over(o.assessment, [x for x in (u, previous) if x])
+        _take_over(o.assessment, u, [x for x in (u, previous) if x])
 
 
 # ── Pages and wiring ─────────────────────────────────────────────────────────
@@ -260,7 +294,8 @@ def update_assignment(ra_id):
             act.owner = act.sag_member = mit.responsible_manager = T.person(u)
             act.department_id = u.department_id or act.department_id
         else:
-            act.owner = act.sag_member = mit.responsible_manager = ''
+            act.owner = mit.responsible_manager = manager_name(ra.id)
+            act.sag_member = None
         due = T._iso(request.form.get(f'measure_due_{act.id}', ''))
         if due:
             act.due_date = mit.due_date = due

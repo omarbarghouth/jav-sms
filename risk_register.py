@@ -153,6 +153,9 @@ def ensure_action(row, text, manager='', due=''):
                            responsible_manager=manager, due_date=due, status='Open')
         db.session.add(mit)
     if not act:
+        if not manager:
+            import ra_assignment
+            manager = ra_assignment.manager_name(ra.id)
         act = Action(id=_new_id('ACT'), source='Risk Assessment', hazard_id=ra.hazard_id, linked_ref_id=ra.id,
                      description=f'[{ra.control_number}] Seq {row.seq_num}: {text}', owner=manager,
                      due_date=due, priority='High' if row.risk_tolerance_initial == 'INTOLERABLE' else 'Medium',
@@ -242,16 +245,22 @@ def build(risk, row, e, users, depts):
     def value(mine, theirs):
         return getattr(row, theirs) if row else getattr(risk, mine)
 
-    manager = users.get(e.responsible_id) if e and e.responsible_id else None
-    if not manager and mit and mit.responsible_manager:          # named on the assessment itself
-        key = mit.responsible_manager.strip().lower()
+    # the Action is the record of who is responsible; the register entry is used only when there is none
+    named = sorted({(a.sag_member or a.owner).strip() for a in actions if (a.sag_member or a.owner or '').strip()})
+
+    def account(name):
+        key = name.lower()
         hits = [u for u in users.values() if u.is_active and key in ((u.full_name or '').lower(), u.username.lower())]
-        manager = hits[0] if len(hits) == 1 else None
-    manager_name = person(manager) or (mit.responsible_manager if mit else '') or \
-        ', '.join(sorted({a.owner for a in actions if a.owner}))
-    lead = ra.assignment_rec if ra else None          # unnamed measures belong to the assessment manager
-    if not manager_name and lead and lead.manager_id:
-        manager = users.get(lead.manager_id)
+        return hits[0] if len(hits) == 1 else None
+
+    if named:
+        manager = account(named[0])
+        manager_name = ', '.join(person(account(n)) or n for n in named)
+    else:
+        manager = users.get(e.responsible_id) if e and e.responsible_id else None
+        lead = ra.assignment_rec if ra else None
+        if not manager and lead and lead.manager_id:
+            manager = users.get(lead.manager_id)
         manager_name = person(manager)
     dept_id = (e.department_id if e else None) or (h.department_id if h else None) or (ra.department_id if ra else None)
     impl = implementation(actions, bool((mitigation or '').strip()))
@@ -272,7 +281,7 @@ def build(risk, row, e, users, depts):
         manager=manager_name or '', manager_id=manager.id if manager else None,
         source=(h.source if h else '') or '', implementation=impl, closure=closure_of(e, impl),
         updated=max([s for s in stamps if s], default=None),
-        due=(mit.due_date if mit else '') or '')
+        due=(actions[0].due_date if actions else '') or '')
     return out
 
 
@@ -402,10 +411,7 @@ def assign(rid):
             history(rid, 'Mitigation updated', text)
             row.further_mitigations = text
         mit, act = ensure_action(row, text, item['mit'].responsible_manager if item['mit'] else '', due)
-        lead = item['ra'].assignment_rec if item['ra'] else None
-        if u and lead and lead.manager_id == u.id:    # already covered by the assessment task
-            act.owner = act.sag_member = mit.responsible_manager = ''
-        elif u and act.status != 'Closed':
+        if u and act.status != 'Closed':
             name = person(u)
             found = task_module.find_user(name)
             mit.responsible_manager = name

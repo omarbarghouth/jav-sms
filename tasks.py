@@ -135,7 +135,12 @@ class ActionSource(Source):
             parent = ('investigation', o.linked_ref_id)
         elif o.linked_ra_id:
             parent = ('risk-assessment', o.linked_ra_id)
-        return dict(names=(o.sag_member, o.owner), title=f'{o.id}: {(o.description or "")[:120]}',
+        names = (o.sag_member, o.owner)
+        if o.source == 'Risk Assessment':
+            import ra_assignment
+            if ra_assignment.covered(o):          # part of the assessment manager's one task
+                names = ()
+        return dict(names=names, title=f'{o.id}: {(o.description or "")[:120]}',
                     description=o.description, due=o.due_date, priority=o.priority,
                     dept=o.department_id, state=state, module=o.source or 'Action',
                     record=('action', o.id), parent=parent,
