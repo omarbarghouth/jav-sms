@@ -3,10 +3,10 @@
 {% block content %}
 
 <div style="margin-bottom:14px">
-  <a href="/investigations" style="color:var(--muted);font-size:11px;font-weight:600;text-decoration:none">← Investigation Register</a>
+  <a href="/investigations" style="color:var(--muted);font-size:12px;font-weight:600;text-decoration:none">← Investigation Register</a>
 </div>
 <div style="margin-bottom:20px">
-  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Investigation · ICAO Annex 13 / Doc 9859 §6</div>
+  <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Investigation · ICAO Annex 13 / Doc 9859 §6</div>
   <div class="page-title">{% if edit %}Edit Investigation {{ inv.id }}{% else %}Open New Safety Investigation{% endif %}</div>
   <div class="page-sub" style="margin-bottom:0">Occurrence classification · 5-Why root cause analysis · Contributing factors · Regulatory notification</div>
 </div>
@@ -16,8 +16,8 @@
   <!-- ICAO OCCURRENCE CLASSIFICATION -->
   <div class="sec">ICAO Occurrence Classification</div>
   <div style="background:var(--red-bg);border:1px solid var(--red-border);border-left:4px solid var(--red);border-radius:var(--r);padding:10px 14px;margin-bottom:16px">
-    <div style="font-size:11px;font-weight:700;color:var(--red);margin-bottom:2px">ICAO Annex 13 — Classification determines mandatory reporting obligations</div>
-    <div style="font-size:11px;color:var(--text);line-height:1.5">Accident and Serious Incident investigations require notification to the civil aviation authority. Incident investigations follow the operator internal process.</div>
+    <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:2px">ICAO Annex 13 — Classification determines mandatory reporting obligations</div>
+    <div style="font-size:12px;color:var(--text);line-height:1.5">Accident and Serious Incident investigations require notification to the civil aviation authority. Incident investigations follow the operator internal process.</div>
   </div>
 
   <div class="g3">
@@ -70,14 +70,14 @@
   <!-- Regulatory notification panel (shown for Accident/Serious Incident) -->
   <div id="notif-panel" style="{% if not edit or not inv.authority_notified %}display:none{% endif %}">
     <div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-left:4px solid var(--amber);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">
-      <div style="font-size:11px;font-weight:700;color:var(--amber);margin-bottom:8px">ICAO Annex 13 §6 — Regulatory Notification</div>
+      <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px">ICAO Annex 13 §6 — Regulatory Notification</div>
       <div class="g3">
         <div class="fg" style="margin-bottom:0">
-          <label style="font-size:10px">Notification Date</label>
+          <label style="font-size:12px">Notification Date</label>
           <input type="date" name="notification_date" value="{{ inv.notification_date if edit else '' }}"/>
         </div>
         <div class="fg" style="margin-bottom:0">
-          <label style="font-size:10px">CAA Reference</label>
+          <label style="font-size:12px">CAA Reference</label>
           <input type="text" name="notification_ref" value="{{ inv.notification_ref if edit else '' }}" placeholder="CAA ref / accident report No."/>
         </div>
         <div class="fg" style="margin-bottom:0;display:flex;align-items:center;gap:8px;padding-top:22px">
@@ -140,8 +140,8 @@
       <input type="date" name="target_close_date" value="{{ inv.target_close_date if edit else '' }}"/>
     </div>
     <div class="fg">
-      <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;margin-top:22px">ICAO Investigation Timelines</div>
-      <div style="font-size:11px;color:var(--muted)">Accident: 12 months · Serious Incident: 12 months · Incident: 90 days</div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;margin-bottom:5px;margin-top:22px">ICAO Investigation Timelines</div>
+      <div style="font-size:12px;color:var(--muted)">Accident: 12 months · Serious Incident: 12 months · Incident: 90 days</div>
     </div>
   </div>
   <div class="fg">
@@ -153,8 +153,8 @@
   <!-- 5-WHY ROOT CAUSE ANALYSIS -->
   <div class="sec" style="margin-top:8px">5-Why Root Cause Analysis</div>
   <div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--r);padding:10px 14px;margin-bottom:16px">
-    <div style="font-size:11px;font-weight:700;color:var(--amber);margin-bottom:2px">ICAO Doc 9859 §6.4 — Systematic Cause Analysis</div>
-    <div style="font-size:11px;color:var(--text);line-height:1.5">Start with the problem statement and ask "Why?" repeatedly until the systemic root cause is identified. Typically 3–5 iterations are required for organisational causes to surface.</div>
+    <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:2px">ICAO Doc 9859 §6.4 — Systematic Cause Analysis</div>
+    <div style="font-size:12px;color:var(--text);line-height:1.5">Start with the problem statement and ask "Why?" repeatedly until the systemic root cause is identified. Typically 3–5 iterations are required for organisational causes to surface.</div>
   </div>
 
   {% set why_vals = [
@@ -169,10 +169,10 @@
     <div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;padding-top:26px">
       <div style="width:30px;height:30px;border-radius:50%;
                   background:{% if n==5 %}var(--navy){% else %}var(--surface){% endif %};
-                  border:2px solid {% if n==5 %}var(--navy){% else %}var(--border2){% endif %};
+                  border:2px solid {% if n==5 %}var(--ct){% else %}var(--border2){% endif %};
                   display:flex;align-items:center;justify-content:center;
-                  font-size:11px;font-weight:800;font-family:'IBM Plex Mono',monospace;
-                  color:{% if n==5 %}#fff{% else %}var(--navy){% endif %}">{{ n }}</div>
+                  font-size:12px;font-weight:800;font-family:'B612 Mono',monospace;
+                  color:{% if n==5 %}#fff{% else %}var(--ink){% endif %}">{{ n }}</div>
       {% if n < 5 %}<div style="width:2px;height:20px;background:var(--border);margin:3px 0"></div>{% endif %}
     </div>
     <div class="fg" style="flex:1;margin-bottom:0">
@@ -197,22 +197,22 @@
   </div>
 
   <!-- CONTRIBUTING FACTORS -->
-  <div class="sec" style="margin-top:8px">Contributing Factors <span style="font-weight:400;font-size:11px;text-transform:none;letter-spacing:0;color:var(--muted)">(ICAO Human Factors taxonomy)</span></div>
+  <div class="sec" style="margin-top:8px">Contributing Factors <span style="font-weight:400;font-size:12px;text-transform:none;letter-spacing:0;color:var(--muted)">(ICAO Human Factors taxonomy)</span></div>
   <div class="g2">
     <div class="fg">
-      <label>👤 Human Factors</label>
+      <label>Human Factors</label>
       <textarea name="human_factors" rows="3" placeholder="Fatigue, stress, workload, training gaps, communication failures, decision-making errors…">{{ inv.human_factors if edit else '' }}</textarea>
     </div>
     <div class="fg">
-      <label>🔧 Technical Factors</label>
+      <label>Technical Factors</label>
       <textarea name="technical_factors" rows="3" placeholder="Equipment failure, design deficiency, maintenance shortfall, airworthiness issues…">{{ inv.technical_factors if edit else '' }}</textarea>
     </div>
     <div class="fg">
-      <label>🏢 Organizational Factors</label>
+      <label>Organizational Factors</label>
       <textarea name="organizational_factors" rows="3" placeholder="Procedures, safety culture, resource constraints, supervision, organizational pressures…">{{ inv.organizational_factors if edit else '' }}</textarea>
     </div>
     <div class="fg">
-      <label>🌍 Environmental Factors</label>
+      <label>Environmental Factors</label>
       <textarea name="environmental_factors" rows="3" placeholder="Weather conditions, terrain, workspace design, lighting, noise, external pressures…">{{ inv.environmental_factors if edit else '' }}</textarea>
     </div>
   </div>

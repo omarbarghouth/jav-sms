@@ -3,18 +3,18 @@
 {% block content %}
 
 <div style="margin-bottom:14px">
-  <a href="{% if edit %}/moc/{{ m.id }}/detail{% else %}/moc{% endif %}" style="color:var(--muted);font-size:11px;font-weight:600;text-decoration:none">← {% if edit %}Back to MOC{% else %}MOC Register{% endif %}</a>
+  <a href="{% if edit %}/moc/{{ m.id }}/detail{% else %}/moc{% endif %}" style="color:var(--muted);font-size:12px;font-weight:600;text-decoration:none">← {% if edit %}Back to MOC{% else %}MOC Register{% endif %}</a>
 </div>
 <div style="margin-bottom:20px">
-  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">ICAO Doc 9859 §7 · IOSA ISM · EASA SMS · Change Governance</div>
+  <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">ICAO Doc 9859 §7 · IOSA ISM · EASA SMS · Change Governance</div>
   <div class="page-title">{% if edit %}Edit MOC — {{ m.moc_number or m.id }}{% else %}New Management of Change{% endif %}</div>
   <div class="page-sub" style="margin-bottom:0">Structured change governance · Risk Assessment is a separate linked module</div>
 </div>
 
 <!-- Architecture notice -->
-<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #1d4ed8;border-radius:var(--r);padding:11px 14px;margin-bottom:18px">
-  <div style="font-size:11px;font-weight:700;color:#1d4ed8;margin-bottom:2px">ICAO Doc 9859 §7 — Change Governance Architecture</div>
-  <div style="font-size:11px;color:#1e3a8a;line-height:1.5">This form captures <strong>change governance</strong> only. If a formal Risk Assessment is required, link it to this MOC after creation. The Risk Assessment module handles all hazard identification, likelihood/severity matrices, and controls — these are <em>not</em> embedded in the MOC form.</div>
+<div style="background:var(--p2);border:1px solid var(--cy);border-left:4px solid var(--cy);border-radius:var(--r);padding:11px 14px;margin-bottom:18px">
+  <div style="font-size:12px;font-weight:700;color:var(--cy);margin-bottom:2px">ICAO Doc 9859 §7 — Change Governance Architecture</div>
+  <div style="font-size:12px;color:var(--cy);line-height:1.5">This form captures <strong>change governance</strong> only. If a formal Risk Assessment is required, link it to this MOC after creation. The Risk Assessment module handles all hazard identification, likelihood/severity matrices, and controls — these are <em>not</em> embedded in the MOC form.</div>
 </div>
 
 <form class="form-card" method="POST" action="{% if edit %}/moc/{{ m.id }}/edit{% else %}/moc/new{% endif %}" style="max-width:1000px">
@@ -83,8 +83,8 @@
 
   <!-- ── SECTION 3: IMPACT ASSESSMENT ── -->
   <div class="sec" style="margin-top:4px">3 · Impact Assessment — Does this change affect…</div>
-  <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:var(--r);padding:10px 14px;margin-bottom:14px">
-    <div style="font-size:11px;font-weight:700;color:#92400e">Check ALL operational areas affected by this change</div>
+  <div style="background:var(--byel);border:1px solid var(--yel);border-radius:var(--r);padding:10px 14px;margin-bottom:14px">
+    <div style="font-size:12px;font-weight:700;color:var(--amb)">Check ALL operational areas affected by this change</div>
   </div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
     {% set impact_opts = [
@@ -96,8 +96,8 @@
       ('impact_regulatory','⚖ Regulatory Compliance'),('impact_contractor','🤝 Contractor Activities')
     ] %}
     {% for fname, label in impact_opts %}
-    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;color:#374151;background:var(--surface);transition:all .15s"
-           onmouseover="this.style.borderColor='var(--navy)'" onmouseout="this.style.borderColor='var(--border)'">
+    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-size:12px;font-weight:600;color:var(--ink);background:var(--surface);transition:all .15s"
+           onmouseover="this.style.borderColor='var(--cy)'" onmouseout="this.style.borderColor='var(--border)'">
       <input type="checkbox" name="{{ fname }}" value="1"{% if m and m|attr(fname) %} checked{% endif %} style="width:15px;height:15px;accent-color:var(--navy)"/>{{ label }}
     </label>
     {% endfor %}
@@ -105,34 +105,34 @@
 
   <!-- ── SECTION 4: SAFETY RISK ASSESSMENT REQUIREMENT ── -->
   <div class="sec" style="margin-top:4px">4 · Safety Risk Assessment Requirement</div>
-  <div style="background:#f0fdf4;border:1px solid #86efac;border-left:4px solid #15803d;border-radius:var(--r);padding:11px 14px;margin-bottom:14px">
-    <div style="font-size:11px;font-weight:700;color:#15803d;margin-bottom:2px">Governance Gate — ICAO Doc 9859 §7.3</div>
-    <div style="font-size:11px;color:#14532d;line-height:1.5">Declare whether a formal Risk Assessment is required. If yes, the MOC cannot proceed to final approval until the linked Risk Assessment reaches <strong>Approved</strong> status. The Risk Assessment is managed in its own module — not embedded here.</div>
+  <div style="background:var(--bgrn);border:1px solid var(--grn);border-left:4px solid var(--grn);border-radius:var(--r);padding:11px 14px;margin-bottom:14px">
+    <div style="font-size:12px;font-weight:700;color:var(--grn);margin-bottom:2px">Governance Gate — ICAO Doc 9859 §7.3</div>
+    <div style="font-size:12px;color:var(--grn);line-height:1.5">Declare whether a formal Risk Assessment is required. If yes, the MOC cannot proceed to final approval until the linked Risk Assessment reaches <strong>Approved</strong> status. The Risk Assessment is managed in its own module — not embedded here.</div>
   </div>
 
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
     <!-- RA Required toggle -->
-    <div style="border:1px solid var(--border);border-radius:8px;padding:14px">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:10px">Risk Assessment Required?</div>
+    <div style="border:1px solid var(--border);border-radius:2px;padding:14px">
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Risk Assessment Required?</div>
       <div style="display:flex;gap:8px">
-        <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;border:2px solid {% if m and m.risk_assessment_required %}#15803d{% else %}var(--border){% endif %};background:{% if m and m.risk_assessment_required %}#f0fdf4{% else %}var(--surface){% endif %};color:{% if m and m.risk_assessment_required %}#15803d{% else %}var(--muted){% endif %}" id="ra-yes-label">
-          <input type="radio" name="risk_assessment_required" value="yes"{% if m and m.risk_assessment_required %} checked{% endif %} style="accent-color:#15803d" onchange="toggleRAStatus()"/> ✅ Yes
+        <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:2px;cursor:pointer;font-size:12px;font-weight:700;border:2px solid {% if m and m.risk_assessment_required %}var(--grn){% else %}var(--border){% endif %};background:{% if m and m.risk_assessment_required %}var(--bgrn){% else %}var(--surface){% endif %};color:{% if m and m.risk_assessment_required %}var(--grn){% else %}var(--muted){% endif %}" id="ra-yes-label">
+          <input type="radio" name="risk_assessment_required" value="yes"{% if m and m.risk_assessment_required %} checked{% endif %} style="accent-color:#15803d" onchange="toggleRAStatus()"/> Yes
         </label>
-        <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;border:2px solid {% if not m or not m.risk_assessment_required %}#6b7280{% else %}var(--border){% endif %};background:{% if not m or not m.risk_assessment_required %}var(--surface){% else %}var(--surface){% endif %};color:#6b7280" id="ra-no-label">
+        <label style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:2px;cursor:pointer;font-size:12px;font-weight:700;border:2px solid {% if not m or not m.risk_assessment_required %}var(--ct){% else %}var(--border){% endif %};background:{% if not m or not m.risk_assessment_required %}var(--surface){% else %}var(--surface){% endif %};color:var(--sub)" id="ra-no-label">
           <input type="radio" name="risk_assessment_required" value="no"{% if not m or not m.risk_assessment_required %} checked{% endif %} style="accent-color:#6b7280" onchange="toggleRAStatus()"/> — No
         </label>
       </div>
     </div>
 
     <!-- RA Status -->
-    <div style="border:1px solid var(--border);border-radius:8px;padding:14px" id="ra-status-box">
-      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:10px">Risk Assessment Status</div>
+    <div style="border:1px solid var(--border);border-radius:2px;padding:14px" id="ra-status-box">
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Risk Assessment Status</div>
       <select name="ra_status" style="width:100%">
         {% for s in ['Not Started','In Progress','Completed','Approved'] %}
         <option value="{{ s }}"{% if m and m.ra_status==s %} selected{% elif not m and s=='Not Started' %} selected{% endif %}>{{ s }}</option>
         {% endfor %}
       </select>
-      <div style="font-size:10px;color:var(--muted);margin-top:6px">Update this status when the linked Risk Assessment progresses</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px">Update this status when the linked Risk Assessment progresses</div>
     </div>
   </div>
 
@@ -144,11 +144,11 @@
       ('easa_impact','🇪🇺 EASA SMS'),('national_authority_impact','🏛 National Authority'),('company_manual_impact','📖 Company Manuals')
     ] %}
     {% for fname, label in reg_opts %}
-    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;background:var(--surface)">
+    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-size:12px;font-weight:600;background:var(--surface)">
       <input type="checkbox" name="{{ fname }}" value="1"{% if m and m|attr(fname) %} checked{% endif %} style="width:15px;height:15px;accent-color:#dc2626"/>{{ label }}
     </label>
     {% endfor %}
-    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #fca5a5;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;background:#fef2f2;color:#dc2626">
+    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--red);border-radius:2px;cursor:pointer;font-size:12px;font-weight:700;background:var(--bred);color:var(--red)">
       <input type="checkbox" name="regulatory_approval_required" value="1"{% if m and m.regulatory_approval_required %} checked{% endif %} style="width:15px;height:15px;accent-color:#dc2626"/>
       ⚠ Regulatory Approval Required
     </label>
@@ -188,7 +188,7 @@
       ('erp_update_required','🚨 ERP Update Required'),
     ] %}
     {% for fname, label in impl_opts %}
-    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;background:var(--surface)">
+    <label style="display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-size:12px;font-weight:600;background:var(--surface)">
       <input type="checkbox" name="{{ fname }}" value="1"{% if m and m|attr(fname) %} checked{% endif %} style="width:15px;height:15px;accent-color:var(--navy)"/>{{ label }}
     </label>
     {% endfor %}
@@ -203,18 +203,18 @@
 
   <!-- ── SECTION 8: APPROVAL AUTHORITY ── -->
   <div class="sec" style="margin-top:4px">8 · Approval Authority</div>
-  <div id="ae-notice" style="display:{% if m and m.ae_approval_required %}block{% else %}none{% endif %};background:#ede9fe;border:1px solid #c4b5fd;border-left:4px solid #7c3aed;border-radius:var(--r);padding:10px 14px;margin-bottom:12px">
-    <div style="font-size:11px;font-weight:700;color:#6d28d9">⚠ High / Critical Impact — Accountable Executive Approval Required</div>
-    <div style="font-size:11px;color:#4c1d95">This change requires sign-off from the Accountable Executive per ICAO Annex 19 §6.2.4</div>
+  <div id="ae-notice" style="display:{% if m and m.ae_approval_required %}block{% else %}none{% endif %};background:var(--bvio);border:1px solid var(--vio);border-left:4px solid var(--vio);border-radius:var(--r);padding:10px 14px;margin-bottom:12px">
+    <div style="font-size:12px;font-weight:700;color:var(--vio)">⚠ High / Critical Impact — Accountable Executive Approval Required</div>
+    <div style="font-size:12px;color:var(--vio)">This change requires sign-off from the Accountable Executive per ICAO Annex 19 §6.2.4</div>
   </div>
-  <label style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #c4b5fd;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;background:#faf5ff;color:#6d28d9;width:fit-content">
+  <label style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--vio);border-radius:2px;cursor:pointer;font-size:12px;font-weight:700;background:var(--bvio);color:var(--vio);width:fit-content">
     <input type="checkbox" name="ae_approval_required" id="aeCheck" value="1"{% if m and m.ae_approval_required %} checked{% endif %} style="width:15px;height:15px;accent-color:#7c3aed"/>
     Accountable Executive Approval Required
   </label>
 
   <!-- Submit -->
   <div style="display:flex;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
-    <button type="submit" class="btn btn-nav">{% if edit %}💾 Save Changes{% else %}📤 Create MOC{% endif %}</button>
+    <button type="submit" class="btn btn-nav">{% if edit %}Save Changes{% else %}Create MOC{% endif %}</button>
     <a href="{% if edit %}/moc/{{ m.id }}/detail{% else %}/moc{% endif %}" class="btn btn-outline">Cancel</a>
   </div>
 </form>
@@ -240,21 +240,21 @@ function toggleRAStatus() {
   var yesLabel = document.getElementById('ra-yes-label');
   var noLabel  = document.getElementById('ra-no-label');
   if (required) {
-    box.style.borderColor = '#15803d';
-    yesLabel.style.borderColor = '#15803d';
-    yesLabel.style.background = '#f0fdf4';
-    yesLabel.style.color = '#15803d';
+    box.style.borderColor = 'var(--grn)';
+    yesLabel.style.borderColor = 'var(--grn)';
+    yesLabel.style.background = 'var(--bgrn)';
+    yesLabel.style.color = 'var(--grn)';
     noLabel.style.borderColor = 'var(--border)';
     noLabel.style.background = 'var(--surface)';
-    noLabel.style.color = '#6b7280';
+    noLabel.style.color = 'var(--sub)';
   } else {
     box.style.borderColor = 'var(--border)';
     yesLabel.style.borderColor = 'var(--border)';
     yesLabel.style.background = 'var(--surface)';
-    yesLabel.style.color = '#6b7280';
-    noLabel.style.borderColor = '#6b7280';
+    yesLabel.style.color = 'var(--sub)';
+    noLabel.style.borderColor = 'var(--ct)';
     noLabel.style.background = 'var(--surface)';
-    noLabel.style.color = '#6b7280';
+    noLabel.style.color = 'var(--sub)';
   }
 }
 

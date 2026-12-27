@@ -6,13 +6,13 @@
 <!-- Page header -->
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
   <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Investigation · ICAO Annex 13 / Doc 9859 §6</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Investigation · ICAO Annex 13 / Doc 9859 §6</div>
     <div class="page-title">Investigation Register</div>
     <div class="page-sub" style="margin-bottom:0">5-Why root cause analysis · All occurrence investigations</div>
   </div>
   <div style="display:flex;gap:7px">
     <a href="/moc" class="btn btn-outline btn-sm">MOC Register</a>
-    <a href="/investigations/export-excel" class="btn btn-sm" style="background:#065f46;color:#fff">⬇ Export Excel</a>
+    <a href="/investigations/export-excel" class="btn btn-sm" style="background:var(--fill-grn);color:#fff">⬇ Export Excel</a>
     <a href="/investigations/new" class="btn btn-gold btn-sm">+ New Investigation</a>
   </div>
 </div>
@@ -33,17 +33,17 @@
     ('Accident',        inv_acc,    '#7f1d1d'),
     ('Serious Incident',inv_si,     '#9a3412'),
   ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
-              padding:11px 14px;box-shadow:var(--shadow)">
-    <div style="font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
+  <div style="background:var(--pn);border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
+              padding:11px 14px;box-shadow:none">
+    <div style="font-size:22px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">{{ label }}</div>
   </div>
   {% endfor %}
 </div>
 
 <!-- Accident/Serious Incident alert -->
 {% if inv_acc > 0 %}
-<div style="background:#fff1f1;border:1px solid #fecaca;border-left:4px solid var(--red);border-radius:var(--r);
+<div style="background:var(--bred);border:1px solid var(--red);border-left:4px solid var(--red);border-radius:var(--r);
             padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
   <span style="font-size:18px">✈️</span>
   <div style="font-size:12.5px;font-weight:700;color:var(--red)">{{ inv_acc }} Accident investigation(s) active — ICAO Annex 13 mandatory reporting applies</div>
@@ -75,7 +75,7 @@
   {% if q_f|default('') or stat_f|default('') or cls_f|default('') or dept_f|default('') %}
   <a href="/investigations" class="btn btn-outline btn-sm">Clear</a>
   {% endif %}
-  <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);border-left:1px solid var(--border);padding-left:10px">{{ investigations|length }}</span>
+  <span style="margin-left:auto;font-family:'B612 Mono',monospace;font-size:12px;color:var(--muted);border-left:1px solid var(--border);padding-left:10px">{{ investigations|length }}</span>
 </form>
 
 <!-- Investigation table -->
@@ -98,37 +98,37 @@
       </thead>
       <tbody>
       {% for inv in investigations %}
-      {% set cls_color = {'Accident':'#7f1d1d','Serious Incident':'#9a3412','Incident':'#c2610a','Occurrence':'#1d4ed8','Near Miss':'#7c3aed'}.get(inv.classification,'#374151') %}
-      <tr style="{% if inv.classification in ['Accident','Serious Incident'] %}background:#fff8f8{% endif %};cursor:pointer"
+      {% set cls_color = {'Accident':'var(--red)','Serious Incident':'var(--amb)','Incident':'var(--amb)','Occurrence':'var(--cy)','Near Miss':'var(--vio)'}.get(inv.classification,'var(--ink)') %}
+      <tr style="{% if inv.classification in ['Accident','Serious Incident'] %}background:var(--bred){% endif %};cursor:pointer"
           onclick="location='/investigations/{{ inv.id }}'">
         <td onclick="event.stopPropagation()">
-          <a href="/investigations/{{ inv.id }}" class="ctrl-num" style="background:{{ cls_color }};font-size:10px">{{ inv.id }}</a>
+          <a href="/investigations/{{ inv.id }}" class="ctrl-num" style="background:{{ cls_color }};font-size:12px">{{ inv.id }}</a>
           {% if inv.linked_report_id %}
-          <div style="font-size:9px;color:var(--muted);margin-top:2px;font-family:'IBM Plex Mono',monospace">→ {{ inv.linked_report_id }}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;font-family:'B612 Mono',monospace">→ {{ inv.linked_report_id }}</div>
           {% endif %}
         </td>
         <td>
           {% if inv.classification == 'Accident' %}
-          <span class="badge" style="background:#7f1d1d;color:#fff;font-size:9px">✈ ACCIDENT</span>
+          <span class="badge" style="background:var(--fill-red);color:#fff;font-size:12px">✈ ACCIDENT</span>
           {% elif inv.classification == 'Serious Incident' %}
-          <span class="badge b-red" style="font-size:9px">Serious Inc.</span>
+          <span class="badge b-red" style="font-size:12px">Serious Inc.</span>
           {% elif inv.classification == 'Incident' %}
-          <span class="badge b-yellow" style="font-size:9px">Incident</span>
+          <span class="badge b-yellow" style="font-size:12px">Incident</span>
           {% elif inv.classification == 'Near Miss' %}
-          <span class="badge b-purple" style="font-size:9px">Near Miss</span>
+          <span class="badge b-purple" style="font-size:12px">Near Miss</span>
           {% else %}
-          <span class="badge b-gray" style="font-size:9px">{{ inv.classification or '—' }}</span>
+          <span class="badge b-gray" style="font-size:12px">{{ inv.classification or '—' }}</span>
           {% endif %}
         </td>
         <td style="max-width:220px">
           <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (inv.title or '—')[:75] }}</div>
           {% if inv.description %}
-          <div style="font-size:10px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ inv.description[:60] }}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ inv.description[:60] }}</div>
           {% endif %}
         </td>
-        <td style="font-size:11px;font-weight:700;color:var(--navy)">{{ inv.department.code if inv.department else '—' }}</td>
+        <td style="font-size:12px;font-weight:700;color:var(--ink)">{{ inv.department.code if inv.department else '—' }}</td>
         <td>
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--muted)">{{ inv.date_of_occurrence or '—' }}</div>
+          <div style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--muted)">{{ inv.date_of_occurrence or '—' }}</div>
         </td>
         <td>
           <div style="font-size:12px;font-weight:600;color:{% if not inv.investigator %}var(--red){% else %}var(--text){% endif %}">
@@ -136,19 +136,19 @@
           </div>
         </td>
         <td style="max-width:160px">
-          <div style="font-size:10.5px;color:{% if inv.root_cause %}var(--text){% else %}var(--muted2){% endif %};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          <div style="font-size:12px;color:{% if inv.root_cause %}var(--text){% else %}var(--muted2){% endif %};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
             {{ (inv.root_cause or 'Pending analysis')[:70] }}
           </div>
         </td>
         <td>
-          {% if inv.status=='Closed' %}<span class="badge b-green" style="font-size:9.5px">Closed</span>
-          {% elif inv.status=='In Progress' %}<span class="badge b-blue" style="font-size:9.5px">In Progress</span>
-          {% else %}<span class="badge b-yellow" style="font-size:9.5px">Open</span>{% endif %}
+          {% if inv.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
+          {% elif inv.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+          {% else %}<span class="badge b-yellow" style="font-size:12px">Open</span>{% endif %}
         </td>
         <td style="white-space:nowrap" onclick="event.stopPropagation()">
           <a href="/investigations/{{ inv.id }}" class="btn btn-nav btn-sm">Open →</a>
           <a href="/pdf/investigation/{{ inv.id }}" target="_blank"
-             class="btn btn-sm" style="background:var(--navy3);color:var(--gold);border:1px solid var(--gold)" title="ICAO PDF">PDF</a>
+             class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)" title="ICAO PDF">PDF</a>
           <form method="POST" action="/delete/investigation/{{ inv.id }}" style="display:inline"
                 onsubmit="return confirm('Delete Investigation {{ inv.id }}?')">
             <button type="submit" class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
@@ -163,7 +163,7 @@
 {% else %}
 <div class="card" style="text-align:center;padding:44px;border:2px dashed var(--border)">
   <div style="font-size:32px;margin-bottom:10px">🔍</div>
-  <div style="font-size:15px;font-weight:700;color:var(--navy);margin-bottom:8px">
+  <div style="font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px">
     {% if q_f|default('') or stat_f|default('') or cls_f|default('') %}No matching investigations{% else %}No investigations recorded{% endif %}
   </div>
   {% if q_f|default('') or stat_f|default('') or cls_f|default('') %}
