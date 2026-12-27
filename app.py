@@ -5047,6 +5047,10 @@ def _record_department(rec):
     return rec.department_id
 
 
+import risk_register as risk_register_module
+risk_register_module.init_app(app, new_id, get_tolerance, _is_scoped, lambda: _user_dept_id(), require_login)
+
+
 def _named_on(rec, names):
     fields = ('owner', 'sag_member', 'investigator', 'lead_investigator', 'assigned_to',
               'reporter_name', 'reporter', 'captain')
@@ -14818,41 +14822,7 @@ def get_srm_status(hazard):
         return 'Under Assessment'
     return 'Open'
 
-# ─── RISK REGISTER (central view — risks, not hazards) ───────────────────────
-@app.route('/risk-register')
-@require_login
-def risk_register():
-    dept_f  = request.args.get('dept','')
-    tol_f   = request.args.get('tolerance','')
-    stat_f  = request.args.get('status','')
-    src_f   = request.args.get('source','')
-    if _is_scoped():
-        dept_f = str(_user_dept_id() or -1)
-
-    q = Risk.query.join(Hazard, Risk.hazard_id == Hazard.id)
-    if dept_f: q = q.filter(Hazard.department_id == int(dept_f))
-    if tol_f:  q = q.filter(Risk.initial_tolerance == tol_f)
-
-    risks = q.order_by(Risk.created_at.desc()).all()
-
-    # Filter by hazard source
-    if src_f:
-        risks = [r for r in risks if r.hazard and r.hazard.source == src_f]
-
-    # Stats
-    total       = len(risks)
-    intolerable = sum(1 for r in risks if r.initial_tolerance == 'INTOLERABLE')
-    tolerable   = sum(1 for r in risks if r.initial_tolerance == 'TOLERABLE')
-    acceptable  = sum(1 for r in risks if r.initial_tolerance == 'ACCEPTABLE')
-    no_controls = sum(1 for r in risks if len(r.controls) == 0)
-    no_residual = sum(1 for r in risks if not r.residual_risk_index)
-
-    return render_template('risk/risk_register.html',
-        risks=risks, dept_f=dept_f, tol_f=tol_f, stat_f=stat_f, src_f=src_f,
-        total=total, intolerable=intolerable, tolerable=tolerable,
-        acceptable=acceptable, no_controls=no_controls, no_residual=no_residual,
-        get_srm_status=get_srm_status, calculate_trend=calculate_trend,
-        TREND_ICONS=TREND_ICONS, TREND_COLORS=TREND_COLORS)
+# The risk register lives in risk_register.py (registered below, after the helpers it needs).
 
 # ─── RISK DETAIL ──────────────────────────────────────────────────────────────
 @app.route('/risk/<rid>')
@@ -16327,6 +16297,11 @@ def ra_reassess(ra_id):
     new_ctrl = f"{old_ra.control_number}-REV{new_rev}" if old_ra.control_number else gen_control_number(
         old_ra.department.code if old_ra.department else 'XX')
 
+    # One assessment per hazard: free the hazard before the new revision is saved
+    haz_id = old_ra.hazard_id
+    old_ra.hazard_id = None
+    db.session.flush()
+
     # Create new revision — copy header, fresh status
     new_ra = RiskAssessment(
         id=new_id('RA'),
@@ -16336,7 +16311,7 @@ def ra_reassess(ra_id):
         assessment_date=date.today().isoformat(),
         next_review_date=old_ra.next_review_date,
         title=old_ra.title,
-        hazard_id=old_ra.hazard_id,
+        hazard_id=haz_id,
         department_id=old_ra.department_id,
         general_description=old_ra.general_description,
         reasons=f'Reassessment of {old_ra.control_number}',
@@ -16358,6 +16333,7 @@ def ra_reassess(ra_id):
     for old_row in old_ra.rows:
         new_row = RARow(
             assessment_id=new_ra.id,
+            risk_id=old_row.risk_id,
             seq_num=old_row.seq_num,
             type_of_activity=old_row.type_of_activity,
             generic_hazard=old_row.generic_hazard,
@@ -16376,12 +16352,6 @@ def ra_reassess(ra_id):
             risk_tolerance_residual=None,
         )
         db.session.add(new_row)
-
-    # Move hazard_id from old RA to new RA (unique constraint requires clearing old first)
-    haz_id = old_ra.hazard_id
-    old_ra.hazard_id = None
-    db.session.flush()
-    new_ra.hazard_id = haz_id
 
     db.session.commit()
     flash(f'✓ New revision {new_ctrl} (REV{new_rev}) created. Please update controls and residual risk.', 'success')

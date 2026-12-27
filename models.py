@@ -3103,3 +3103,30 @@ def _rbac_log_locked(*_):
 
 db.event.listen(RbacLog, 'before_update', _rbac_log_locked)
 db.event.listen(RbacLog, 'before_delete', _rbac_log_locked)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+#  RISK REGISTER  (new tables only; the assessment stays the source of the risk data)
+# ═══════════════════════════════════════════════════════════════════════════════
+class RiskRegisterEntry(db.Model):
+    """What the assessment does not hold: ownership and closure of one risk."""
+    __tablename__ = 'risk_register_entries'
+    risk_id          = db.Column(db.String(30), primary_key=True)
+    risk_owner       = db.Column(db.String(100))
+    responsible_id   = db.Column(db.Integer)          # users.id
+    department_id    = db.Column(db.Integer)          # responsible department, if not the hazard's
+    closure_status   = db.Column(db.String(20))       # '' (follows the work) / Closed / Reopened
+    closed_by        = db.Column(db.String(100))
+    closure_date     = db.Column(db.String(20))
+    closure_comments = db.Column(db.Text)
+    updated_at       = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class RiskHistory(db.Model):
+    __tablename__ = 'risk_history'
+    id      = db.Column(db.Integer, primary_key=True)
+    risk_id = db.Column(db.String(30), index=True)
+    at      = db.Column(db.DateTime, default=datetime.utcnow)
+    by      = db.Column(db.String(100))
+    event   = db.Column(db.String(60))
+    detail  = db.Column(db.Text)

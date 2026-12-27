@@ -135,6 +135,11 @@ class ActionSource(Source):
 
     def context(self, o):
         rows = [('Action', o.id), ('Source', o.source), ('Action required', o.description)]
+        if o.source == 'Risk Assessment':
+            import risk_register
+            detail = risk_register.context_for(o)
+            if detail:
+                return rows + detail
         h = Hazard.query.get(o.hazard_id) if o.hazard_id else None
         if h:
             rows += [('Related hazard', f'{h.id} — {h.generic_hazard or ""}'),
@@ -147,7 +152,7 @@ class ActionSource(Source):
             o.root_cause = extra.get('root_cause', o.root_cause)
             if step == 'submit':
                 o.status, o.mitigation_status = 'Mitigation Implemented', 'Completed'
-                o.implementation_date = today()
+                o.implementation_date = extra.get('done_date') or today()
                 o.evidence = f'{text}\n[{t.ref}: {extra["files"]} evidence file(s) attached]'
             elif o.status in ('Open', 'Assigned', 'Overdue'):
                 o.status = 'In Progress'
@@ -809,7 +814,13 @@ def work(tid):
     elif t.status == ASSIGNED:
         t.status = PROGRESS
     log(t, 'Submitted' if step == 'submit' else 'Progress saved', text)
-    extra = {'files': files}
+    done = _iso(request.form.get('done_date', ''))
+    extra = {'files': files, 'done_date': done if done <= today() else ''}
+    blocked = request.form.get('blocked_reason', '').strip()
+    if blocked:
+        log(t, 'Cannot be completed', blocked)
+        for rid in reviewer_ids(t):
+            notify(rid, t, f'blocked:{datetime.utcnow().timestamp()}', 'An assignee cannot complete a task')
     if src and src.root_cause:
         extra['root_cause'] = request.form.get('root_cause', '').strip()
     obj = source_obj(t) if src else None
