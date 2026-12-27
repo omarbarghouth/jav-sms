@@ -3,37 +3,37 @@
 {% block content %}
 
 <style>
-.det-tab{padding:9px 20px;border-radius:8px 8px 0 0;font-size:12px;font-weight:800;cursor:pointer;
+.det-tab{padding:9px 20px;border-radius:2px 2px 0 0;font-size:12px;font-weight:800;cursor:pointer;
   border:none;font-family:inherit;transition:.15s;background:transparent;
-  color:var(--muted);border-bottom:3px solid transparent;letter-spacing:.3px}
-.det-tab.active{color:var(--gold);border-bottom-color:var(--gold);background:var(--card)}
+  color:var(--muted);border-bottom:3px solid transparent;letter-spacing:0}
+.det-tab.active{color:var(--cy);border-bottom-color:var(--cy);background:var(--card)}
 .tab-pane{display:none}.tab-pane.active{display:block}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .field-row.three{grid-template-columns:1fr 1fr 1fr}
-.fg label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;
-  color:#6b7280;margin-bottom:5px;display:block}
-.fg input,.fg select,.fg textarea{width:100%;padding:9px 12px;border-radius:8px;
-  background:#fff;border:1px solid #d1d5db;color:#111827;
+.fg label{font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;
+  color:var(--sub);margin-bottom:5px;display:block}
+.fg input,.fg select,.fg textarea{width:100%;padding:9px 12px;border-radius:2px;
+  background:var(--pn);border:1px solid var(--cy);color:var(--ink);
   font-size:13px;font-family:inherit;box-sizing:border-box}
 .fg textarea{resize:vertical;min-height:70px}
-.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:#C9A84C;box-shadow:0 0 0 2px rgba(201,168,76,.15)}
-.read-val{padding:9px 12px;background:#f9fafb;border:1px solid #e5e7eb;
-  border-radius:8px;font-size:13px;min-height:38px;color:#374151}
-.section-title{color:#C9A84C}
-.section-title{font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.7px;
-  color:var(--gold);margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
-.score-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
-.score-fill{height:100%;border-radius:4px;transition:.6s}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:var(--cy);box-shadow:none}
+.read-val{padding:9px 12px;background:var(--p2);border:1px solid var(--ln);
+  border-radius:2px;font-size:13px;min-height:38px;color:var(--ink)}
+.section-title{color:var(--cy)}
+.section-title{font-size:12px;font-weight:900;text-transform:none;letter-spacing:0;
+  color:var(--cy);margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.score-bar{height:8px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
+.score-fill{height:100%;border-radius:2px;transition:.6s}
 .training-row td{padding:9px 12px;border-bottom:1px solid var(--border);font-size:12.5px;vertical-align:middle}
 .training-row td:first-child{padding-left:0}
-.badge{font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;text-transform:uppercase}
+.badge{font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;text-transform:none}
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;
   align-items:center;justify-content:center;padding:20px}
-.modal-box{background:#1a2846;border:1px solid var(--border);border-radius:16px;
+.modal-box{background:var(--solid);border:1px solid var(--border);border-radius:2px;
   padding:26px;width:100%;max-width:540px;max-height:90vh;overflow-y:auto}
-.alert{border-radius:10px;padding:11px 16px;font-size:12.5px;margin-bottom:14px}
-.alert-info{background:#1e3a5f;border:1px solid #3b82f6;color:#93c5fd}
-.alert-warn{background:#451a03;border:1px solid #f97316;color:#fed7aa}
+.alert{border-radius:2px;padding:11px 16px;font-size:12.5px;margin-bottom:14px}
+.alert-info{background:var(--solid);border:1px solid var(--cy);color:#93c5fd}
+.alert-warn{background:var(--fill-amb);border:1px solid var(--amb);color:#fed7aa}
 </style>
 
 <!-- Breadcrumb -->
@@ -48,46 +48,46 @@
   <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
     <!-- Avatar + photo management -->
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0">
-      <div id="avatar-wrap" style="width:72px;height:72px;border-radius:50%;border:2px solid var(--gold);
-        background:#1a2846;overflow:hidden;position:relative">
+      <div id="avatar-wrap" style="width:72px;height:72px;border-radius:50%;border:2px solid var(--cy);
+        background:var(--solid);overflow:hidden;position:relative">
         {% if emp_photo_url %}
         <img id="avatar-img" src="{{ emp_photo_url }}"
           style="width:100%;height:100%;object-fit:cover"/>
         {% else %}
         <div id="avatar-initials" style="width:100%;height:100%;display:flex;align-items:center;
-          justify-content:center;font-size:26px;font-weight:900;color:var(--gold)">
+          justify-content:center;font-size:26px;font-weight:900;color:var(--cy)">
           {{ emp.full_name[0]|upper if emp.full_name else '?' }}
         </div>
         {% endif %}
       </div>
       <div style="display:flex;gap:5px">
         <label for="photo-input"
-          style="padding:4px 10px;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;
-            background:rgba(201,168,76,.12);color:var(--gold);border:1px solid rgba(201,168,76,.3);
+          style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:800;cursor:pointer;
+            background:rgba(201,168,76,.12);color:var(--cy);border:1px solid rgba(201,168,76,.3);
             white-space:nowrap">
-          📷 Upload Photo
+          Upload Photo
           <input id="photo-input" type="file" accept=".jpg,.jpeg,.png,.webp"
             style="display:none" onchange="uploadPhoto({{ emp.id }}, this)"/>
         </label>
         {% if emp_photo_url %}
         <button id="del-photo-btn" onclick="deletePhoto({{ emp.id }})"
-          style="padding:4px 9px;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;
-            font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;
+          style="padding:4px 9px;border-radius:2px;font-size:12px;font-weight:800;cursor:pointer;
+            font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);
             border:1px solid rgba(220,38,38,.3)" title="Remove photo">✕</button>
         {% endif %}
       </div>
-      <div id="photo-msg" style="font-size:10px;color:var(--muted);text-align:center;min-height:14px"></div>
+      <div id="photo-msg" style="font-size:12px;color:var(--muted);text-align:center;min-height:14px"></div>
     </div>
     <!-- Identity -->
     <div style="flex:1">
       <div style="font-size:20px;font-weight:900">{{ emp.full_name }}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center">
-        <span style="font-family:monospace;font-size:12px;font-weight:800;color:var(--gold);
-          background:rgba(201,168,76,.12);padding:2px 10px;border-radius:6px">
+        <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:800;color:var(--cy);
+          background:rgba(201,168,76,.12);padding:2px 10px;border-radius:2px">
           {{ emp.employee_id }}</span>
         <span style="font-size:12px;color:var(--muted)">@{{ emp.username }}</span>
         <span class="badge" style="
-          {% if emp.is_active %}background:#dcfce7;color:#15803d{% else %}background:#fee2e2;color:#dc2626{% endif %}">
+          {% if emp.is_active %}background:var(--bgrn);color:var(--grn){% else %}background:#fee2e2;color:var(--red){% endif %}">
           {{ 'Active' if emp.is_active else 'Inactive' }}</span>
         {% if emp.position %}
         <span style="font-size:12px;color:var(--muted)">{{ emp.position }}</span>
@@ -100,14 +100,14 @@
     <!-- Quick actions -->
     <div style="display:flex;gap:8px;flex-shrink:0">
       <button onclick="openResetPw()"
-        style="padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;
-          font-family:inherit;background:rgba(59,130,246,.12);color:#60a5fa;
+        style="padding:8px 16px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+          font-family:inherit;background:rgba(59,130,246,.12);color:var(--cy);
           border:1px solid rgba(59,130,246,.3)">Reset Password</button>
       <button onclick="quickToggle()"
-        style="padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;
+        style="padding:8px 16px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
           font-family:inherit;border:1px solid;
-          {% if emp.is_active %}background:rgba(220,38,38,.1);color:#ef4444;border-color:rgba(220,38,38,.3)
-          {% else %}background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.3){% endif %}">
+          {% if emp.is_active %}background:rgba(220,38,38,.1);color:var(--red);border-color:rgba(220,38,38,.3)
+          {% else %}background:rgba(34,197,94,.1);color:var(--grn);border-color:rgba(34,197,94,.3){% endif %}">
         {{ 'Deactivate' if emp.is_active else 'Activate' }}</button>
     </div>
   </div>
@@ -200,19 +200,19 @@
   <div class="card" style="padding:0;overflow:hidden">
     <table style="width:100%;border-collapse:collapse">
       <thead>
-        <tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Program</th>
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Type</th>
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Trained</th>
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Expires</th>
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Status</th>
-          <th style="padding:10px 14px;text-align:left;font-size:10px;font-weight:800;
-            text-transform:uppercase;color:rgba(255,255,255,.5);letter-spacing:.5px">Score</th>
+        <tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Program</th>
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Type</th>
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Trained</th>
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Expires</th>
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Status</th>
+          <th style="padding:10px 14px;text-align:left;font-size:12px;font-weight:800;
+            text-transform:none;color:rgba(255,255,255,.5);letter-spacing:0">Score</th>
           <th style="padding:10px;width:80px"></th>
         </tr>
       </thead>
@@ -229,9 +229,9 @@
           {{ t.expiry_date or 'No expiry' }}</td>
         <td style="padding:10px 14px;border-bottom:1px solid var(--border)">
           <span class="badge"
-            style="{% if t.status == 'Completed' %}background:#dcfce7;color:#15803d
-                   {% elif t.status == 'Expired' %}background:#fee2e2;color:#dc2626
-                   {% elif t.status == 'Scheduled' %}background:#dbeafe;color:#1d4ed8
+            style="{% if t.status == 'Completed' %}background:var(--bgrn);color:var(--grn)
+                   {% elif t.status == 'Expired' %}background:#fee2e2;color:var(--red)
+                   {% elif t.status == 'Scheduled' %}background:#dbeafe;color:var(--cy)
                    {% else %}background:rgba(255,255,255,.08);color:var(--muted){% endif %}">
             {{ t.status or 'Pending' }}</span>
         </td>
@@ -242,12 +242,12 @@
             <button onclick="editTraining({{ t.id }},'{{ t.training_program or t.training_type or '' }}',
               '{{ t.training_type or '' }}','{{ t.training_date or '' }}','{{ t.expiry_date or '' }}',
               '{{ t.status or '' }}','{{ t.score or '' }}')"
-              style="padding:3px 10px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-                font-family:inherit;background:rgba(201,168,76,.12);color:var(--gold);
+              style="padding:3px 10px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+                font-family:inherit;background:rgba(201,168,76,.12);color:var(--cy);
                 border:1px solid rgba(201,168,76,.3)">Edit</button>
             <button onclick="deleteTraining({{ t.id }})"
-              style="padding:3px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-                font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;
+              style="padding:3px 8px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+                font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);
                 border:1px solid rgba(220,38,38,.3)">✕</button>
           </div>
         </td>
@@ -270,24 +270,24 @@
 <!-- ════════════════════════════ SAFETY ACTIVITY TAB ════════════════════════ -->
 <div id="tab-activity" class="tab-pane">
   <div class="alert alert-info" style="margin-bottom:16px">
-    📊 Read-only view — this data is computed from the employee's activity in AviaS.
+    Read-only view — this data is computed from the employee's activity in AviaS.
   </div>
 
   {% if stats %}
   <!-- Safety score overview -->
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
     {% set components = [
-      ('Reports Filed', stats.total_reports, 30, '#3b82f6'),
-      ('Trainings Done', stats.completed_trainings, 30, '#8b5cf6'),
-      ('Actions Closed', stats.closed_actions, 25, '#f59e0b'),
-      ('Promotions Read', stats.promos_read, 15, '#10b981'),
+      ('Reports Filed', stats.total_reports, 30, 'var(--cy)'),
+      ('Trainings Done', stats.completed_trainings, 30, 'var(--vio)'),
+      ('Actions Closed', stats.closed_actions, 25, 'var(--amb)'),
+      ('Promotions Read', stats.promos_read, 15, 'var(--grn)'),
     ] %}
     {% for label, val, max_pts, color in components %}
     <div class="card" style="padding:16px">
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;
         color:var(--muted);margin-bottom:8px">{{ label }}</div>
       <div style="font-size:26px;font-weight:900;color:{{ color }}">{{ val }}</div>
-      <div style="font-size:10px;color:var(--muted);margin-top:2px">Max {{ max_pts }} pts</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">Max {{ max_pts }} pts</div>
     </div>
     {% endfor %}
   </div>
@@ -295,10 +295,10 @@
   <div class="card" style="margin-bottom:16px">
     <div class="section-title">Safety Score Breakdown</div>
     {% set score_rows = [
-      ('Incident Reporting (30 pts)', stats.report_score, 30, '#3b82f6'),
-      ('Training Compliance (30 pts)', stats.training_score, 30, '#8b5cf6'),
-      ('Action Completion (25 pts)', stats.action_score, 25, '#f59e0b'),
-      ('Engagement (15 pts)', stats.engagement_score, 15, '#10b981'),
+      ('Incident Reporting (30 pts)', stats.report_score, 30, 'var(--cy)'),
+      ('Training Compliance (30 pts)', stats.training_score, 30, 'var(--vio)'),
+      ('Action Completion (25 pts)', stats.action_score, 25, 'var(--amb)'),
+      ('Engagement (15 pts)', stats.engagement_score, 15, 'var(--grn)'),
     ] %}
     {% for label, score, max_score, color in score_rows %}
     <div style="margin-bottom:14px">
@@ -314,7 +314,7 @@
     <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;
       display:flex;justify-content:space-between;font-size:14px;font-weight:900">
       <span>Total Safety Score</span>
-      <span style="color:var(--gold)">{{ stats.total_score }} / 100</span>
+      <span style="color:var(--cy)">{{ stats.total_score }} / 100</span>
     </div>
   </div>
   {% else %}
@@ -352,24 +352,24 @@
     <!-- Password reset -->
     <div class="card">
       <div class="section-title">Reset Password</div>
-      <div class="alert alert-info" style="margin-bottom:12px;font-size:11.5px">
+      <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
         Admin reset does not require the employee's current password. The new password takes effect immediately.
       </div>
       <div class="fg" style="margin-bottom:12px"><label>New Password</label>
         <input id="acc-pw1" type="password" placeholder="Min 8 characters"/></div>
       <div class="fg" style="margin-bottom:14px"><label>Confirm Password</label>
         <input id="acc-pw2" type="password" placeholder="Repeat password"/></div>
-      <div id="pw-err" style="display:none;color:#ef4444;font-size:12px;margin-bottom:10px"></div>
-      <button onclick="adminResetPw()" class="btn" style="width:100%;background:#3b82f6;color:#fff">
+      <div id="pw-err" style="display:none;color:var(--red);font-size:12px;margin-bottom:10px"></div>
+      <button onclick="adminResetPw()" class="btn" style="width:100%;background:var(--fill-cy);color:#fff">
         Reset Password</button>
     </div>
 
   </div>
 
   <!-- Danger zone -->
-  <div class="card" style="margin-top:16px;border-color:#7f1d1d">
-    <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;
-      color:#ef4444;margin-bottom:12px">Danger Zone</div>
+  <div class="card" style="margin-top:16px;border-color:var(--red)">
+    <div style="font-size:12px;font-weight:900;text-transform:none;letter-spacing:0;
+      color:var(--red);margin-bottom:12px">Danger Zone</div>
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
       <div>
         <div style="font-size:13px;font-weight:700;margin-bottom:3px">
@@ -384,10 +384,10 @@
         </div>
       </div>
       <button onclick="quickToggle()"
-        style="padding:9px 20px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;
+        style="padding:9px 20px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
           font-family:inherit;border:1px solid;
-          {% if emp.is_active %}background:rgba(220,38,38,.1);color:#ef4444;border-color:rgba(220,38,38,.4)
-          {% else %}background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.4){% endif %}">
+          {% if emp.is_active %}background:rgba(220,38,38,.1);color:var(--red);border-color:rgba(220,38,38,.4)
+          {% else %}background:rgba(34,197,94,.1);color:var(--grn);border-color:rgba(34,197,94,.4){% endif %}">
         {{ 'Deactivate Account' if emp.is_active else 'Activate Account' }}
       </button>
     </div>
@@ -430,7 +430,7 @@
       {% endfor %}
     </select>
   </div>
-  <div id="tr-err" style="display:none;color:#ef4444;font-size:12px;margin-bottom:10px"></div>
+  <div id="tr-err" style="display:none;color:var(--red);font-size:12px;margin-bottom:10px"></div>
   <div style="display:flex;gap:10px;justify-content:flex-end">
     <button onclick="closeModal('training-modal')" class="btn btn-outline">Cancel</button>
     <button onclick="saveTraining()" class="btn btn-gold" id="tr-submit">Save Record</button>
@@ -619,7 +619,7 @@ async function uploadPhoto(empId, input) {
     const r = await fetch(`/api/admin/employees/${empId}/photo`, { method: 'POST', body: fd });
     const j = await r.json();
     if (j.status === 'ok') {
-      msg.style.color = '#22c55e';
+      msg.style.color = 'var(--grn)';
       msg.textContent = 'Photo updated';
       // Update avatar in-place
       const wrap = document.getElementById('avatar-wrap');
@@ -639,16 +639,16 @@ async function uploadPhoto(empId, input) {
         delBtn.id = 'del-photo-btn';
         delBtn.title = 'Remove photo';
         delBtn.textContent = '✕';
-        delBtn.style.cssText = 'padding:4px 9px;border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;border:1px solid rgba(220,38,38,.3)';
+        delBtn.style.cssText = 'padding:4px 9px;border-radius:2px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);border:1px solid rgba(220,38,38,.3)';
         delBtn.onclick = () => deletePhoto(empId);
         document.querySelector('label[for="photo-input"]').insertAdjacentElement('afterend', delBtn);
       }
     } else {
-      msg.style.color = '#ef4444';
+      msg.style.color = 'var(--red)';
       msg.textContent = j.message || 'Upload failed';
     }
   } catch(e) {
-    msg.style.color = '#ef4444';
+    msg.style.color = 'var(--red)';
     msg.textContent = 'Network error';
   }
   input.value = '';
@@ -663,19 +663,19 @@ async function deletePhoto(empId) {
     const r = await fetch(`/api/admin/employees/${empId}/photo`, { method: 'DELETE' });
     const j = await r.json();
     if (j.status === 'ok') {
-      msg.style.color = '#22c55e';
+      msg.style.color = 'var(--grn)';
       msg.textContent = 'Photo removed';
       const wrap = document.getElementById('avatar-wrap');
       const initial = '{{ emp.full_name[0]|upper if emp.full_name else "?" }}';
-      wrap.innerHTML = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:var(--gold)">${initial}</div>`;
+      wrap.innerHTML = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;color:var(--cy)">${initial}</div>`;
       const delBtn = document.getElementById('del-photo-btn');
       if (delBtn) delBtn.remove();
     } else {
-      msg.style.color = '#ef4444';
+      msg.style.color = 'var(--red)';
       msg.textContent = j.message || 'Remove failed';
     }
   } catch(e) {
-    msg.style.color = '#ef4444';
+    msg.style.color = 'var(--red)';
     msg.textContent = 'Network error';
   }
 }

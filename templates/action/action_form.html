@@ -23,19 +23,19 @@
 
   <!-- SPI Alert banner -->
   {% if pre.spi_id %}
-  {% set level_colors = {'L1':'#d97706','L2':'#ea580c','L3':'#dc2626'} %}
+  {% set level_colors = {'L1':'var(--amb)','L2':'var(--amb)','L3':'var(--red)'} %}
   {% set rule_labels = {
     'A':'Rule A — One point exceeded L3 (Mean+3SD) — IMMEDIATE ESCALATION',
     'B':'Rule B — Two consecutive exceeded L2 (Mean+2SD) — Corrective Action Required',
     'C':'Rule C — Three consecutive exceeded L1 (Mean+1SD) — Monitoring Action Required'
   } %}
-  {% set lc = level_colors.get(pre.spi_alert_level,'#d97706') %}
-  <div style="background:{{ lc }}18;border:2px solid {{ lc }};border-radius:9px;padding:14px 18px;margin-bottom:20px">
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:{{ lc }};margin-bottom:5px;letter-spacing:.8px">
+  {% set lc = level_colors.get(pre.spi_alert_level,'var(--amb)') %}
+  <div style="background:{{ lc }}18;border:2px solid {{ lc }};border-radius:2px;padding:14px 18px;margin-bottom:20px">
+    <div style="font-size:12px;font-weight:800;text-transform:none;color:{{ lc }};margin-bottom:5px;letter-spacing:0">
       ⚠ SPI ALERT — {{ pre.spi_alert_level }} TRIGGERED
     </div>
-    <div style="font-size:13px;font-weight:700;color:#374151">{{ rule_labels.get(pre.spi_trigger_rule,'SPI Alert') }}</div>
-    <div style="font-size:11.5px;color:var(--muted);margin-top:5px">
+    <div style="font-size:13px;font-weight:700;color:var(--ink)">{{ rule_labels.get(pre.spi_trigger_rule,'SPI Alert') }}</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:5px">
       SPI Indicator ID: <strong>{{ pre.spi_id }}</strong> ·
       Month: <strong>{{ now.strftime('%B %Y') }}</strong> ·
       This action will appear in the SPI Actions Report List.
@@ -111,8 +111,8 @@
     <label>Upload Evidence File (PDF, DOCX, XLSX, Image)</label>
     <input type="file" name="evidence_file"
            accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif"
-           style="border:1.5px solid var(--border);border-radius:7px;padding:8px;font-family:inherit;font-size:13px;background:#fafbfe"/>
-    <div style="font-size:11px;color:var(--muted);margin-top:3px">
+           style="border:1.5px solid var(--border);border-radius:2px;padding:8px;font-family:inherit;font-size:13px;background:var(--p2)"/>
+    <div style="font-size:12px;color:var(--muted);margin-top:3px">
       Accepted: PDF, DOCX, XLSX, PNG, JPG, GIF · Max 16MB
     </div>
   </div>
@@ -128,7 +128,7 @@
 
   <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
     <button type="submit" class="btn btn-nav" style="font-size:14px;padding:11px 24px">
-      {% if pre.spi_id %}✅ Create SPI Action{% else %}Create Action{% endif %}
+      {% if pre.spi_id %}Create SPI Action{% else %}Create Action{% endif %}
     </button>
     <a href="{{ pre.return_url or '/actions' }}" class="btn btn-outline">Cancel</a>
   </div>

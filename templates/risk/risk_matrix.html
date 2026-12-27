@@ -6,18 +6,18 @@
 <div class="card" style="overflow-x:auto;margin-bottom:18px">
   <table style="border-collapse:separate;border-spacing:4px;width:100%">
     <thead><tr>
-      <th style="background:var(--navy);color:#fff;border-radius:6px;padding:10px 14px;font-size:11px;text-align:left">Probability \ Severity</th>
+      <th style="background:var(--navy);color:#fff;border-radius:2px;padding:10px 14px;font-size:12px;text-align:left">Probability \ Severity</th>
       {% for s in ['A – Catastrophic','B – Hazardous','C – Major','D – Minor','E – Negligible'] %}
-      <th style="background:var(--navy);color:#fff;border-radius:6px;padding:10px 14px;font-size:11px;text-align:center">{{ s }}</th>{% endfor %}
+      <th style="background:var(--navy);color:#fff;border-radius:2px;padding:10px 14px;font-size:12px;text-align:center">{{ s }}</th>{% endfor %}
     </tr></thead>
     <tbody>
       {% for l, lbl in [(5,'5 – Frequent'),(4,'4 – Occasional'),(3,'3 – Remote'),(2,'2 – Improbable'),(1,'1 – Ext. Improbable')] %}
       <tr>
-        <td style="background:var(--navy);color:#fff;border-radius:6px;padding:10px 14px;font-size:11px;font-weight:700;white-space:nowrap">{{ lbl }}</td>
+        <td style="background:var(--navy);color:#fff;border-radius:2px;padding:10px 14px;font-size:12px;font-weight:700;white-space:nowrap">{{ lbl }}</td>
         {% for s in ['A','B','C','D','E'] %}{% set ri = l|string + s %}{% set tol = get_tolerance(ri) %}
-          {% if tol=='INTOLERABLE' %}<td style="background:#dc2626;border-radius:6px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>
-          {% elif tol=='TOLERABLE' %}<td style="background:#d97706;border-radius:6px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>
-          {% else %}<td style="background:#16a34a;border-radius:6px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>{% endif %}
+          {% if tol=='INTOLERABLE' %}<td style="background:var(--fill-red);border-radius:2px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>
+          {% elif tol=='TOLERABLE' %}<td style="background:var(--fill-amb);border-radius:2px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>
+          {% else %}<td style="background:var(--fill-grn);border-radius:2px;text-align:center;font-weight:800;font-size:16px;padding:16px;color:#fff">{{ ri }}</td>{% endif %}
         {% endfor %}
       </tr>{% endfor %}
     </tbody>
@@ -29,10 +29,10 @@
     ('#d97706','TOLERABLE','5D, 5E, 4C, 4D, 4E, 3B, 3C, 3D, 2A, 2B, 2C, 1A','Can be tolerated based on safety risk mitigation. May require management decision to accept the risk.'),
     ('#16a34a','ACCEPTABLE','3E, 2D, 2E, 1B, 1C, 1D, 1E','Acceptable as is. No further safety risk mitigation required.')
   ] %}
-  <div style="border:2px solid {{ color }};border-radius:10px;padding:14px;background:{{ color }}10">
+  <div style="border:2px solid {{ color }};border-radius:2px;padding:14px;background:{{ color }}10">
     <div style="color:{{ color }};font-weight:800;font-size:14px;margin-bottom:5px">{{ label }}</div>
-    <div style="font-size:11px;color:#374151;margin-bottom:6px;font-family:'IBM Plex Mono',monospace">{{ ranges }}</div>
-    <div style="font-size:12px;color:#6b7280">{{ desc }}</div>
+    <div style="font-size:12px;color:var(--ink);margin-bottom:6px;font-family:'B612 Mono',monospace">{{ ranges }}</div>
+    <div style="font-size:12px;color:var(--sub)">{{ desc }}</div>
   </div>{% endfor %}
 </div>
 <div class="card"><div class="card-title">Severity & Likelihood Definitions</div>

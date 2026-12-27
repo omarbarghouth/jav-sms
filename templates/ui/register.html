@@ -1,0 +1,14 @@
+{# Shared pieces of a register. Rows carry data-href and data-f-<name> values for the filters. #}
+{% macro bar(filters=[], placeholder='Search this list') %}
+<div class="reg-bar">
+  <input type="search" data-search placeholder="{{ placeholder }}" aria-label="{{ placeholder }}">
+  {% for key, label in filters %}<select data-filter="{{ key }}" aria-label="{{ label }}"><option value="">{{ label }}</option></select>{% endfor %}
+  <button type="button" class="btn btn-sm" data-clear>Clear</button>
+  <span class="end">{{ caller() if caller else '' }}<details class="mc-menu"><summary class="btn btn-sm">Columns</summary><div class="pop" data-columns style="width:220px"></div></details></span>
+</div>
+{% endmacro %}
+{% macro foot() %}
+<div class="reg-empty" data-empty hidden>No records match these filters.</div>
+<div class="reg-foot"><span data-range></span><span style="display:flex;gap:8px"><button type="button" class="btn btn-sm" data-prev hidden>Previous</button><button type="button" class="btn btn-sm" data-next hidden>Next</button></span></div>
+{% endmacro %}
+{% macro risk(index, tolerance) %}{% if index %}<span class="rk {{ 'R' if tolerance == 'INTOLERABLE' else 'A' if tolerance == 'TOLERABLE' else 'G' }}" title="{{ (tolerance or 'ACCEPTABLE')|title }}">{{ index }}</span>{% else %}<span class="mc-muted">Pending</span>{% endif %}{% endmacro %}

@@ -5,7 +5,7 @@
 <!-- Page header -->
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
   <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Risk Management · ICAO Annex 19 §5 · Doc 9859 Ch.5</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Risk Management · ICAO Annex 19 §5 · Doc 9859 Ch.5</div>
     <div class="page-title">SRM Dashboard</div>
     <div class="page-sub" style="margin-bottom:0">Hazard → Risk Assessment → Controls → Residual Risk → Action → Monitoring</div>
   </div>
@@ -28,12 +28,12 @@
   ] %}
   <a href="{{ href }}" style="text-decoration:none;display:flex;align-items:center">
     <div style="background:{{ col }}20;border:1px solid {{ col }}50;color:{{ col }};
-                padding:5px 12px;font-size:10.5px;font-weight:700;border-radius:3px;white-space:nowrap;transition:.12s"
+                padding:5px 12px;font-size:12px;font-weight:700;border-radius:2px;white-space:nowrap;transition:.12s"
          onmouseover="this.style.background='{{ col }}35'" onmouseout="this.style.background='{{ col }}20'">
       {{ icon }} {{ step }}
     </div>
   </a>
-  {% if not loop.last %}<span style="color:#334155;font-size:12px;margin:0 3px">→</span>{% endif %}
+  {% if not loop.last %}<span style="color:var(--ink);font-size:12px;margin:0 3px">→</span>{% endif %}
   {% endfor %}
 </div>
 
@@ -46,11 +46,11 @@
     ('No Residual RA',  no_resid|length,    '#7c3aed', 'Pending assessment'),
     ('Risk Reduced',    reduced|length,     '#15803d', 'Controls effective'),
   ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
-              padding:11px 14px;box-shadow:var(--shadow)">
-    <div style="font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
-    {% if sub %}<div style="font-size:9px;color:var(--muted2);margin-top:1px">{{ sub }}</div>{% endif %}
+  <div style="background:var(--pn);border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
+              padding:11px 14px;box-shadow:none">
+    <div style="font-size:22px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">{{ label }}</div>
+    {% if sub %}<div style="font-size:12px;color:var(--muted2);margin-top:1px">{{ sub }}</div>{% endif %}
   </div>
   {% endfor %}
 </div>
@@ -71,7 +71,7 @@
   <!-- LEFT: Trend analysis -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border)">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Hazard Trend Analysis</div>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Hazard Trend Analysis</div>
     </div>
     {% if trend_data %}
     <div class="tbl-wrap">
@@ -90,23 +90,23 @@
           {% for row in trend_data %}
           <tr style="cursor:pointer" onclick="location='/hazard-log/{{ row.hazard.id }}'">
             <td onclick="event.stopPropagation()">
-              <a href="/hazard-log/{{ row.hazard.id }}" class="ctrl-num" style="font-size:9.5px">{{ row.hazard.id }}</a>
+              <a href="/hazard-log/{{ row.hazard.id }}" class="ctrl-num" style="font-size:12px">{{ row.hazard.id }}</a>
             </td>
             <td>
               {% set cls_colors = {'Operational':'b-blue','Technical':'b-navy','Human Factors':'b-purple','Environmental':'b-green','Organizational':'b-gray'} %}
-              <span class="badge {{ cls_colors.get(row.hazard.classification,'b-gray') }}" style="font-size:9px">{{ row.hazard.classification or '—' }}</span>
-              <div style="font-size:10px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">{{ (row.hazard.generic_hazard or '—')[:40] }}</div>
+              <span class="badge {{ cls_colors.get(row.hazard.classification,'b-gray') }}" style="font-size:12px">{{ row.hazard.classification or '—' }}</span>
+              <div style="font-size:12px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">{{ (row.hazard.generic_hazard or '—')[:40] }}</div>
             </td>
             <td style="text-align:center">
-              <span class="badge {% if row.intol > 0 %}b-red{% else %}b-blue{% endif %}" style="font-size:9.5px">{{ row.risks }}</span>
+              <span class="badge {% if row.intol > 0 %}b-red{% else %}b-blue{% endif %}" style="font-size:12px">{{ row.risks }}</span>
             </td>
-            <td style="text-align:center;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;color:var(--text)">{{ row.count }}</td>
+            <td style="text-align:center;font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--text)">{{ row.count }}</td>
             <td style="text-align:center">
-              <span style="font-weight:800;font-size:16px;color:{{ TREND_COLORS.get(row.trend,'#374151') }}">{{ TREND_ICONS.get(row.trend,'') }}</span>
-              <div style="font-size:9px;color:{{ TREND_COLORS.get(row.trend,'#374151') }};font-weight:700">{{ row.trend }}</div>
+              <span style="font-weight:800;font-size:16px;color:{{ TREND_COLORS.get(row.trend,'var(--ink)') }}">{{ TREND_ICONS.get(row.trend,'') }}</span>
+              <div style="font-size:12px;color:{{ TREND_COLORS.get(row.trend,'var(--ink)') }};font-weight:700">{{ row.trend }}</div>
             </td>
             <td onclick="event.stopPropagation()">
-              <a href="/hazard-log/{{ row.hazard.id }}" class="btn btn-nav btn-sm" style="font-size:9.5px">→</a>
+              <a href="/hazard-log/{{ row.hazard.id }}" class="btn btn-nav btn-sm" style="font-size:12px">→</a>
             </td>
           </tr>
           {% endfor %}
@@ -127,20 +127,20 @@
     <!-- Intolerable risks list -->
     {% if intol_risks %}
     <div class="card" style="border:1px solid var(--red-border)">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--red);margin-bottom:10px">
-        🔴 Intolerable Risks ({{ intol_risks|length }})
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--red);margin-bottom:10px">
+        Intolerable Risks ({{ intol_risks|length }})
       </div>
       {% for r in intol_risks %}
       <a href="/risk/{{ r.id }}" style="display:block;text-decoration:none;margin-bottom:7px;padding:8px 10px;
          background:var(--red-bg);border:1px solid var(--red-border);border-left:3px solid var(--red);border-radius:var(--r2)">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
-          <span class="ctrl-num" style="font-size:9px;background:var(--red)">{{ r.id }}</span>
-          <span style="font-size:18px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ r.initial_risk_index }}</span>
-          <span class="badge b-red" style="font-size:8.5px;margin-left:auto">INTOL</span>
+          <span class="ctrl-num" style="font-size:12px;background:var(--red)">{{ r.id }}</span>
+          <span style="font-size:18px;font-weight:800;font-family:'B612 Mono',monospace;color:var(--red)">{{ r.initial_risk_index }}</span>
+          <span class="badge b-red" style="font-size:12px;margin-left:auto">INTOL</span>
         </div>
-        <div style="font-size:11px;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or '—')[:55] }}</div>
+        <div style="font-size:12px;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or '—')[:55] }}</div>
         {% if r.hazard %}
-        <div style="font-size:9.5px;color:var(--muted);margin-top:2px">{{ (r.hazard.generic_hazard or '')[:40] }}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ (r.hazard.generic_hazard or '')[:40] }}</div>
         {% endif %}
       </a>
       {% endfor %}
@@ -149,13 +149,13 @@
 
     <!-- Source breakdown -->
     <div class="card">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Hazards by Source</div>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Hazards by Source</div>
       {% set src_total = sources.values()|sum %}
       {% for src, cnt in sources.items() %}
       <div style="margin-bottom:8px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-          <span class="badge b-blue" style="font-size:9px">{{ src }}</span>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:var(--navy)">{{ cnt }}</span>
+          <span class="badge b-blue" style="font-size:12px">{{ src }}</span>
+          <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--ink)">{{ cnt }}</span>
         </div>
         <div style="height:5px;background:var(--surface);border-radius:2px;border:1px solid var(--border);overflow:hidden">
           <div style="height:100%;width:{{ ((cnt / (src_total or 1)) * 100)|round }}%;background:var(--navy);border-radius:2px"></div>
@@ -166,15 +166,15 @@
 
     <!-- Classification breakdown -->
     <div class="card">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px">Hazards by Classification</div>
-      {% set cls_colors = {'Operational':'#1d4ed8','Technical':'#0f1c3f','Human Factors':'#c2610a','Environmental':'#15803d','Organizational':'#dc2626'} %}
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Hazards by Classification</div>
+      {% set cls_colors = {'Operational':'var(--cy)','Technical':'var(--ink)','Human Factors':'var(--amb)','Environmental':'var(--grn)','Organizational':'var(--red)'} %}
       {% set cls_total = classifications.values()|sum %}
       {% for cls, cnt in classifications.items() %}
-      {% set col = cls_colors.get(cls,'#5e6e8c') %}
+      {% set col = cls_colors.get(cls,'var(--sub)') %}
       <div style="margin-bottom:7px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-          <span style="font-size:10px;font-weight:700;color:{{ col }}">{{ cls }}</span>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;color:{{ col }}">{{ cnt }}</span>
+          <span style="font-size:12px;font-weight:700;color:{{ col }}">{{ cls }}</span>
+          <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:{{ col }}">{{ cnt }}</span>
         </div>
         <div style="height:5px;background:var(--surface);border-radius:2px;border:1px solid var(--border);overflow:hidden">
           <div style="height:100%;width:{{ ((cnt / (cls_total or 1)) * 100)|round }}%;background:{{ col }};border-radius:2px"></div>
@@ -185,9 +185,9 @@
 
     <!-- Quick links -->
     <div style="display:flex;flex-direction:column;gap:6px">
-      <a href="/risk-register" class="btn btn-nav btn-sm" style="text-align:center">📋 Full Risk Register</a>
+      <a href="/risk-register" class="btn btn-nav btn-sm" style="text-align:center">Full Risk Register</a>
       <a href="/hazard-log" class="btn btn-outline btn-sm" style="text-align:center">⚠ Hazard Log</a>
-      <a href="/actions" class="btn btn-outline btn-sm" style="text-align:center">✅ All Actions</a>
+      <a href="/actions" class="btn btn-outline btn-sm" style="text-align:center">All Actions</a>
     </div>
 
   </div>

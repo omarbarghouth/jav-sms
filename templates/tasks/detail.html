@@ -5,9 +5,9 @@
 <a href="/tasks" class="au-muted">← My Tasks</a>
 <div class="au-head" style="margin-top:6px">
   <div><h2 style="margin:0">{{ t.ref }} · {{ t.module }}</h2><div class="au-muted">{{ t.title }}</div></div>
-  <div>{% if days is not none %}<span class="au-muted" style="{{ 'color:#b91c1c;font-weight:800' if overdue }}">{{ (-days)|string + ' days overdue' if days < 0 else days|string + ' days left' }}</span> {% endif %}{{ m.badge(t.status) }}</div>
+  <div>{% if days is not none %}<span class="au-muted" style="{{ 'color:var(--red);font-weight:800' if overdue }}">{{ (-days)|string + ' days overdue' if days < 0 else days|string + ' days left' }}</span> {% endif %}{{ m.badge(t.status) }}</div>
 </div>
-{% if t.status == 'Returned' and t.review_comments %}<div class="au-card" style="border-left:4px solid #dc2626"><h3>Returned for amendment</h3><div class="au-body"><div class="au-quote">{{ t.review_comments }}</div><div class="au-muted">{{ t.reviewed_by }}</div></div></div>{% endif %}
+{% if t.status == 'Returned' and t.review_comments %}<div class="au-card" style="border-left:4px solid var(--red)"><h3>Returned for amendment</h3><div class="au-body"><div class="au-quote">{{ t.review_comments }}</div><div class="au-muted">{{ t.reviewed_by }}</div></div></div>{% endif %}
 
 <div class="au-card"><h3>Task details</h3><div class="au-body">
   {% for k,v in context %}<div style="font-size:12.5px;margin-bottom:6px"><strong>{{ k }}:</strong> <span style="white-space:pre-wrap">{{ v }}</span></div>{% endfor %}
@@ -49,7 +49,7 @@
 
 {% if reviewing %}
 <form method="POST" action="/tasks/{{ t.id }}/review">
-<div class="au-card" style="border-left:4px solid var(--gold)"><h3>Review</h3><div class="au-body">
+<div class="au-card" style="border-left:4px solid var(--cy)"><h3>Review</h3><div class="au-body">
   <label class="au-lbl">Comments (required to return)</label><textarea name="comments" rows="3"></textarea>
   <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="submit" name="do" value="accept">Accept</button>
     <button class="btn btn-sm" type="submit" name="do" value="return">Return for amendment</button></div>

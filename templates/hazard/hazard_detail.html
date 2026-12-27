@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "ui/register.html" as reg %}
 {% block title %}{{ h.id }} — Hazard Detail{% endblock %}
 {% block content %}
 
@@ -11,12 +12,12 @@
     <span style="color:var(--border2)">·</span>
     <a href="/hazard-log/{{ h.id }}/documents" style="color:var(--blue);font-size:12px;font-weight:700">Documents →</a>
     <span style="color:var(--border2)">·</span>
-    <a href="/srm-dashboard" style="color:#7c3aed;font-size:12px;font-weight:700">SRM Dashboard →</a>
+    <a href="/srm-dashboard" style="color:var(--vio);font-size:12px;font-weight:700">SRM Dashboard →</a>
   </div>
   <div style="display:flex;gap:7px">
     {% if h.linked_report_id %}
     <a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank"
-       class="btn btn-sm" style="background:var(--navy3);color:var(--gold);border:1px solid var(--gold)">📄 ICAO PDF</a>
+       class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">ICAO PDF</a>
     {% endif %}
     <form method="POST" action="/delete/hazard/{{ h.id }}" style="display:inline"
           onsubmit="return confirm('Delete Hazard {{ h.id }}?')">
@@ -25,24 +26,32 @@
   </div>
 </div>
 
-<!-- Title + status -->
-<div style="display:flex;align-items:flex-start;gap:14px;margin-bottom:16px;flex-wrap:wrap">
-  <div>
-    <div class="page-title">{{ h.id }}</div>
-    <div class="page-sub" style="margin-bottom:0">
-      Source: <strong>{{ h.source }}</strong>
-      {% if h.linked_report_id %} · <span class="mono">{{ h.linked_report_id }}</span>{% endif %}
-      · Created {{ h.created_at.strftime('%d %b %Y') }}
-      {% if h.owner %} · Owner: <strong>{{ h.owner }}</strong>{% endif %}
-    </div>
-  </div>
-  <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
-    {% if h.status=='Open' %}<span class="badge b-red" style="font-size:11px">Open</span>
-    {% elif h.status=='Under Assessment' %}<span class="badge b-yellow" style="font-size:11px">Under Assessment</span>
-    {% elif h.status=='Actioned' or h.status=='Awaiting Safety Approval' %}<span class="badge b-blue" style="font-size:11px">Actioned</span>
-    {% elif h.status=='Controlled' or h.status=='Closed' %}<span class="badge b-green" style="font-size:11px">{{ h.status }}</span>
-    {% else %}<span class="badge b-gray" style="font-size:11px">{{ h.status }}</span>{% endif %}
-  </div>
+<div class="mc-ph">
+  <div><h2>{{ h.generic_hazard or h.id }}</h2>
+    <div class="mc-muted"><span class="mono">{{ h.id }}</span> · created {{ h.created_at.strftime('%d %b %Y') }}</div></div>
+  <span class="badge {{ 'b-red' if h.status=='Open' else 'b-yellow' if h.status=='Under Assessment' else 'b-blue' if h.status in ('Actioned','Awaiting Safety Approval') else 'b-green' if h.status in ('Controlled','Closed') else 'b-gray' }}">{{ h.status }}</span>
+</div>
+{% set r0 = h.risks[0] if h.risks else None %}
+<div class="mc-grid">
+  <section class="c4">
+    <div class="mc-ph"><h2>Risk position</h2></div>
+    {% if r0 %}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      {% for label, idx, tol in [('Initial', r0.initial_risk_index, r0.initial_tolerance), ('Residual', r0.residual_risk_index, r0.residual_tolerance)] %}
+      {% if not loop.first %}<span class="mc-muted">to</span>{% endif %}
+      <div style="text-align:center"><div class="mc-muted">{{ label }}</div>{% if idx %}<span class="rk big {{ 'R' if tol=='INTOLERABLE' else 'A' if tol=='TOLERABLE' else 'G' }}">{{ idx }}</span><div class="mc-muted">{{ tol|title }}</div>{% else %}<span class="mc-muted">Pending</span>{% endif %}</div>
+      {% endfor %}</div>
+    {% else %}<div class="mc-muted">Not rated yet.</div>{% endif %}
+  </section>
+  <section class="c8">
+    <div class="mc-ph"><h2>Facts</h2></div>
+    <dl class="dl">
+      <dt>Source</dt><dd>{{ h.source or '—' }}{% if h.linked_report_id %} <span class="mono">{{ h.linked_report_id }}</span>{% endif %}</dd>
+      <dt>Owner</dt><dd>{{ h.owner or 'Not assigned' }}</dd>
+      <dt>Department</dt><dd>{{ h.department.name if h.department else '—' }}</dd>
+      <dt>Classification</dt><dd>{{ h.classification or '—' }}</dd>
+      <dt>Actions</dt><dd>{{ h.actions|length }} linked, {{ h.actions|selectattr('status','ne','Closed')|list|length }} open</dd>
+    </dl>
+  </section>
 </div>
 
 <!-- RA status banner -->
@@ -52,8 +61,8 @@
   <div style="display:flex;align-items:center;gap:10px">
     <span style="font-size:18px">📋</span>
     <div>
-      <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;color:var(--green);letter-spacing:.5px">Risk Assessment Linked</div>
-      <div style="font-size:13px;font-weight:700;color:var(--navy)">{{ h.risk_assessment.control_number }}
+      <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--green);letter-spacing:0">Risk Assessment Linked</div>
+      <div style="font-size:13px;font-weight:700;color:var(--ink)">{{ h.risk_assessment.control_number }}
         <span class="badge {% if h.risk_assessment.status=='Approved' %}b-green{% elif h.risk_assessment.status=='Under Review' %}b-blue{% else %}b-yellow{% endif %}" style="margin-left:7px">{{ h.risk_assessment.status }}</span>
       </div>
     </div>
@@ -76,12 +85,14 @@
 </div>
 {% endif %}
 
-<!-- ════ SPLIT LAYOUT ════════════════════════════════════════════ -->
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-
-<!-- ── LEFT COLUMN ─────────────────────────────────────────────── -->
-<div>
-
+<div data-tabs>
+<div class="tabbar" role="tablist">
+  <button type="button" class="tab" role="tab" data-tab="overview">Overview</button>
+  <button type="button" class="tab" role="tab" data-tab="risk">Risk and controls ({{ h.risks|length }})</button>
+  <button type="button" class="tab" role="tab" data-tab="actions">Actions ({{ h.actions|length }})</button>
+  <button type="button" class="tab" role="tab" data-tab="closure">Closure</button>
+</div>
+<div data-panel="overview">
   <!-- Hazard Information + Edit -->
   <div class="card">
     <div class="card-title">Hazard Information</div>
@@ -123,7 +134,7 @@
 
     <!-- Occurrence tracking -->
     <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
-      <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:8px">Log Occurrence — Trend Tracking</div>
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:8px">Log Occurrence — Trend Tracking</div>
       <form method="POST" action="/hazard-log/{{ h.id }}/occurrence" style="display:flex;gap:7px;flex-wrap:wrap;align-items:flex-end">
         <div class="fg" style="margin:0;flex:1;min-width:120px">
           <label>Date</label>
@@ -144,45 +155,120 @@
     </div>
   </div>
 
-  <!-- Closure requirements & residual risk acceptance -->
-  <div class="card" style="border-left:4px solid {% if h.status=='Closed' %}var(--green){% else %}var(--gold){% endif %}">
-    <div class="card-title">Closure &amp; Risk Acceptance</div>
-    {% if h.status=='Closed' %}
-    <div style="font-size:12px;line-height:1.7">
-      <div><strong>Residual risk accepted by:</strong> {{ h.risk_accepted_by or '—' }} · {{ h.risk_accepted_date or '—' }}</div>
-      {% if h.acceptance_notes %}<div><strong>Acceptance notes:</strong> {{ h.acceptance_notes }}</div>{% endif %}
-      {% if h.monitoring_plan %}<div><strong>Monitoring plan:</strong> {{ h.monitoring_plan }}</div>{% endif %}
-      {% if closure_blockers %}<div style="color:var(--red);margin-top:6px">⚠ Closed without: {{ closure_blockers|join('; ') }}</div>{% endif %}
+</div>
+<div data-panel="risk">
+  <!-- Risk Register -->
+  <div class="card">
+    <div class="card-title">Risk Register ({{ h.risks|length }} risk{{ 's' if h.risks|length!=1 else '' }})</div>
+
+    {% for r in h.risks %}
+    <div style="border:1px solid var(--border);border-radius:var(--r2);padding:12px;margin-bottom:12px">
+
+      <!-- Risk header: ID + risk index comparison -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+        <span class="ctrl-num" style="font-size:12px">{{ r.id }}</span>
+        <div style="display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--r2);padding:8px 14px;border:1px solid var(--border)">
+          <div style="text-align:center">
+            <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Initial</div>
+            <div style="font-size:26px;font-weight:800;font-family:'B612 Mono',monospace;line-height:1;
+              color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
+              {{ r.initial_risk_index }}
+            </div>
+            <div style="margin-top:3px">
+              {% if r.initial_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:12px">INTOL</span>
+              {% elif r.initial_tolerance=='TOLERABLE' %}<span class="badge b-yellow" style="font-size:12px">TOL</span>
+              {% else %}<span class="badge b-green" style="font-size:12px">ACC</span>{% endif %}
+            </div>
+          </div>
+          <div style="font-size:16px;color:var(--muted2)">→</div>
+          <div style="text-align:center">
+            <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Residual</div>
+            <div style="font-size:26px;font-weight:800;font-family:'B612 Mono',monospace;line-height:1;
+              color:{% if r.residual_tolerance=='INTOLERABLE' %}var(--red){% elif r.residual_tolerance=='TOLERABLE' %}var(--amber){% elif r.residual_tolerance=='ACCEPTABLE' %}var(--green){% else %}var(--muted2){% endif %}">
+              {{ r.residual_risk_index or '?' }}
+            </div>
+            <div style="margin-top:3px">
+              {% if r.residual_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:12px">INTOL</span>
+              {% elif r.residual_tolerance=='TOLERABLE' %}<span class="badge b-yellow" style="font-size:12px">TOL</span>
+              {% elif r.residual_tolerance=='ACCEPTABLE' %}<span class="badge b-green" style="font-size:12px">ACC</span>
+              {% else %}<span style="font-size:12px;color:var(--muted2)">TBD</span>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p style="font-size:12.5px;color:var(--text);margin-bottom:10px;line-height:1.6">{{ r.description }}</p>
+
+      <!-- Controls -->
+      <div style="margin-bottom:8px">
+        <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:6px">
+          Control Measures ({{ r.controls|length }})
+        </div>
+        {% for c in r.controls %}
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:8px 10px;margin-bottom:5px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+            {% if c.control_type=='Preventive' %}<span class="badge b-blue" style="font-size:12px">Preventive</span>
+            {% else %}<span class="badge b-purple" style="font-size:12px">Detective</span>{% endif %}
+            {% if c.effectiveness=='Effective' %}<span class="badge b-green" style="font-size:12px">✓ Effective</span>
+            {% elif c.effectiveness=='Partially Effective' %}<span class="badge b-yellow" style="font-size:12px">~ Partial</span>
+            {% elif c.effectiveness=='Ineffective' %}<span class="badge b-red" style="font-size:12px">✗ Ineffective</span>{% endif %}
+          </div>
+          <div style="font-size:12px;color:var(--text)">{{ c.description }}</div>
+          <div style="color:var(--muted2);font-size:12px;margin-top:2px">Owner: {{ c.owner or '—' }} · Review: {{ c.review_date or '—' }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Add Control -->
+      <details style="margin-top:7px">
+        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink);padding:4px 0">+ Add Control Measure</summary>
+        <form method="POST" action="/risk/{{ r.id }}/add-control" style="margin-top:8px;padding:10px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
+          <div class="g2">
+            <div class="fg"><label>Type</label><select name="control_type"><option>Preventive</option><option>Detective</option></select></div>
+            <div class="fg"><label>Effectiveness</label><select name="effectiveness"><option>Effective</option><option>Partially Effective</option><option>Ineffective</option></select></div>
+          </div>
+          <div class="fg"><label>Description *</label><textarea name="description" required rows="2"></textarea></div>
+          <div class="g2">
+            <div class="fg"><label>Owner</label><input type="text" name="owner"/></div>
+            <div class="fg"><label>Review Date</label><input type="date" name="review_date"/></div>
+          </div>
+          <button type="submit" class="btn btn-nav btn-sm">Add Control</button>
+        </form>
+      </details>
     </div>
-    {% else %}
-    <div style="font-size:12px;margin-bottom:8px;color:var(--muted)">A hazard closes only after: risk assessed, residual risk recorded, all actions closed, and residual risk accepted by the Safety Manager.</div>
-    {% for t in closure_blockers_pre_acceptance %}
-    <div style="font-size:12px;color:var(--red);padding:2px 0">✗ {{ t[0]|upper }}{{ t[1:] }}</div>
     {% endfor %}
-    {% if not closure_blockers_pre_acceptance %}
-    <div style="font-size:12px;color:var(--green);padding:2px 0">✓ Risk assessed, mitigations complete, actions closed</div>
-    {% if may('hazard.assign') %}
-    <form method="POST" action="/hazard-log/{{ h.id }}/accept-risk" style="margin-top:10px">
-      <div class="fg"><label>Acceptance notes</label><input type="text" name="acceptance_notes" placeholder="Basis for accepting the residual risk"/></div>
-      <div class="fg"><label>Monitoring plan</label><input type="text" name="monitoring_plan" placeholder="How you will confirm the controls keep working (SPI, review date)"/></div>
-      <button type="submit" class="btn btn-nav" style="background:#15803d;border-color:#15803d">Accept Residual Risk &amp; Close Hazard</button>
-    </form>
-    {% else %}
-    <div style="font-size:12px;color:var(--muted);margin-top:6px">Waiting for the Safety Manager to accept residual risk.</div>
-    {% endif %}
-    {% endif %}
-    {% endif %}
+
+    <!-- Add Risk -->
+    <details style="margin-top:4px">
+      <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink);padding:6px 0;border-top:1px solid var(--border)">+ Add Risk Assessment Entry</summary>
+      <form method="POST" action="/hazard-log/{{ h.id }}/add-risk" style="margin-top:10px;padding:12px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
+        <div class="fg"><label>Risk Description *</label><textarea name="description" required rows="2"></textarea></div>
+        <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:6px;margin-top:2px">Initial Risk</div>
+        <div class="g2">
+          <div class="fg"><label>Likelihood (1-5)</label><select name="likelihood">{% for v in [5,4,3,2,1] %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
+          <div class="fg"><label>Severity (A-E)</label><select name="severity">{% for v in ['A','B','C','D','E'] %}<option>{{ v }}</option>{% endfor %}</select></div>
+        </div>
+        <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:6px">Residual Risk (optional)</div>
+        <div class="g2">
+          <div class="fg"><label>Res. Likelihood</label><select name="res_likelihood"><option value="">—</option>{% for v in [5,4,3,2,1] %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
+          <div class="fg"><label>Res. Severity</label><select name="res_severity"><option value="">—</option>{% for v in ['A','B','C','D','E'] %}<option>{{ v }}</option>{% endfor %}</select></div>
+        </div>
+        <button type="submit" class="btn btn-nav btn-sm">Add Risk</button>
+      </form>
+    </details>
   </div>
 
+</div>
+<div data-panel="actions">
   <!-- Assign to Responsible Manager — ADMIN / SAFETY MANAGER ONLY, only when hazard is still open -->
   {% if may('hazard.assign') and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
   <div class="card" style="padding:0;overflow:hidden">
-    <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
+    <div style="background:var(--navy);border-bottom:2px solid var(--cy);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
       <div>
         <div style="font-size:12px;font-weight:800;color:#fff">Assign Responsible Manager</div>
-        <div style="font-size:10px;color:rgba(255,255,255,.5);margin-top:1px">Assign this hazard to a manager — creates a linked action automatically</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:1px">Assign this hazard to a manager — creates a linked action automatically</div>
       </div>
-      {% if h.owner %}<span style="font-size:10px;padding:3px 10px;border-radius:99px;background:rgba(201,168,76,.2);color:var(--gold);border:1px solid rgba(201,168,76,.3);font-weight:700">Owner: {{ h.owner }}</span>{% endif %}
+      {% if h.owner %}<span style="font-size:12px;padding:3px 10px;border-radius:99px;background:rgba(201,168,76,.2);color:var(--cy);border:1px solid rgba(201,168,76,.3);font-weight:700">Owner: {{ h.owner }}</span>{% endif %}
     </div>
     <div style="padding:16px">
       <form method="POST" action="/hazard-log/{{ h.id }}/assign">
@@ -205,10 +291,10 @@
           </div>
         </div>
         <div class="fg" style="margin-bottom:10px">
-          <label>Task Note <span style="font-weight:400;color:var(--muted);font-size:10px">(optional — describes what action is required)</span></label>
+          <label>Task Note <span style="font-weight:400;color:var(--muted);font-size:12px">(optional — describes what action is required)</span></label>
           <input type="text" name="assign_note" placeholder="e.g. Investigate FOD source, implement mitigation and report back within due date"/>
         </div>
-        <button type="submit" class="btn btn-nav" style="background:#7c3aed;border-color:#7c3aed">Assign →</button>
+        <button type="submit" class="btn btn-nav" style="background:var(--fill-vio);border-color:var(--vio)">Assign →</button>
       </form>
     </div>
   </div>
@@ -221,14 +307,14 @@
     <div style="border:1px solid var(--border);border-left:3px solid {% if a.status=='Overdue' %}var(--red){% elif a.status=='Closed' %}var(--green){% elif a.status=='In Progress' %}var(--blue){% else %}var(--amber){% endif %};
                 border-radius:var(--r2);padding:9px 12px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-        <a href="/actions/{{ a.id }}" class="ctrl-num" style="font-size:10px">{{ a.id }}</a>
-        {% if a.status=='Overdue' %}<span class="badge b-red" style="font-size:9.5px">Overdue</span>
-        {% elif a.status=='Closed' %}<span class="badge b-green" style="font-size:9.5px">Closed</span>
-        {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:9.5px">In Progress</span>
-        {% else %}<span class="badge b-yellow" style="font-size:9.5px">Open</span>{% endif %}
+        <a href="/actions/{{ a.id }}" class="ctrl-num" style="font-size:12px">{{ a.id }}</a>
+        {% if a.status=='Overdue' %}<span class="badge b-red" style="font-size:12px">Overdue</span>
+        {% elif a.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
+        {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+        {% else %}<span class="badge b-yellow" style="font-size:12px">Open</span>{% endif %}
       </div>
       <div style="font-size:12px;color:var(--text)">{{ (a.description or '—')[:120] }}</div>
-      <div style="color:var(--muted);font-size:10px;margin-top:3px">
+      <div style="color:var(--muted);font-size:12px;margin-top:3px">
         <strong>Assigned to:</strong> {{ a.owner or '—' }} · <strong>Due:</strong> {{ a.due_date or '—' }}
       </div>
     </div>
@@ -243,113 +329,39 @@
   </div>
 
 </div>
-
-<!-- ── RIGHT COLUMN ─────────────────────────────────────────────── -->
-<div>
-
-  <!-- Risk Register -->
-  <div class="card">
-    <div class="card-title">Risk Register ({{ h.risks|length }} risk{{ 's' if h.risks|length!=1 else '' }})</div>
-
-    {% for r in h.risks %}
-    <div style="border:1px solid var(--border);border-radius:var(--r2);padding:12px;margin-bottom:12px">
-
-      <!-- Risk header: ID + risk index comparison -->
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px">
-        <span class="ctrl-num" style="font-size:10px">{{ r.id }}</span>
-        <div style="display:flex;align-items:center;gap:12px;background:var(--surface);border-radius:var(--r2);padding:8px 14px;border:1px solid var(--border)">
-          <div style="text-align:center">
-            <div style="font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:3px">Initial</div>
-            <div style="font-size:26px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-              color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
-              {{ r.initial_risk_index }}
-            </div>
-            <div style="margin-top:3px">
-              {% if r.initial_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:8.5px">INTOL</span>
-              {% elif r.initial_tolerance=='TOLERABLE' %}<span class="badge b-yellow" style="font-size:8.5px">TOL</span>
-              {% else %}<span class="badge b-green" style="font-size:8.5px">ACC</span>{% endif %}
-            </div>
-          </div>
-          <div style="font-size:16px;color:var(--muted2)">→</div>
-          <div style="text-align:center">
-            <div style="font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:3px">Residual</div>
-            <div style="font-size:26px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-              color:{% if r.residual_tolerance=='INTOLERABLE' %}var(--red){% elif r.residual_tolerance=='TOLERABLE' %}var(--amber){% elif r.residual_tolerance=='ACCEPTABLE' %}var(--green){% else %}var(--muted2){% endif %}">
-              {{ r.residual_risk_index or '?' }}
-            </div>
-            <div style="margin-top:3px">
-              {% if r.residual_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:8.5px">INTOL</span>
-              {% elif r.residual_tolerance=='TOLERABLE' %}<span class="badge b-yellow" style="font-size:8.5px">TOL</span>
-              {% elif r.residual_tolerance=='ACCEPTABLE' %}<span class="badge b-green" style="font-size:8.5px">ACC</span>
-              {% else %}<span style="font-size:10px;color:var(--muted2)">TBD</span>{% endif %}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p style="font-size:12.5px;color:var(--text);margin-bottom:10px;line-height:1.6">{{ r.description }}</p>
-
-      <!-- Controls -->
-      <div style="margin-bottom:8px">
-        <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px">
-          Control Measures ({{ r.controls|length }})
-        </div>
-        {% for c in r.controls %}
-        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:8px 10px;margin-bottom:5px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-            {% if c.control_type=='Preventive' %}<span class="badge b-blue" style="font-size:9.5px">Preventive</span>
-            {% else %}<span class="badge b-purple" style="font-size:9.5px">Detective</span>{% endif %}
-            {% if c.effectiveness=='Effective' %}<span class="badge b-green" style="font-size:9.5px">✓ Effective</span>
-            {% elif c.effectiveness=='Partially Effective' %}<span class="badge b-yellow" style="font-size:9.5px">~ Partial</span>
-            {% elif c.effectiveness=='Ineffective' %}<span class="badge b-red" style="font-size:9.5px">✗ Ineffective</span>{% endif %}
-          </div>
-          <div style="font-size:12px;color:var(--text)">{{ c.description }}</div>
-          <div style="color:var(--muted2);font-size:10px;margin-top:2px">Owner: {{ c.owner or '—' }} · Review: {{ c.review_date or '—' }}</div>
-        </div>
-        {% endfor %}
-      </div>
-
-      <!-- Add Control -->
-      <details style="margin-top:7px">
-        <summary style="font-size:11.5px;font-weight:700;cursor:pointer;color:var(--navy);padding:4px 0">+ Add Control Measure</summary>
-        <form method="POST" action="/risk/{{ r.id }}/add-control" style="margin-top:8px;padding:10px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
-          <div class="g2">
-            <div class="fg"><label>Type</label><select name="control_type"><option>Preventive</option><option>Detective</option></select></div>
-            <div class="fg"><label>Effectiveness</label><select name="effectiveness"><option>Effective</option><option>Partially Effective</option><option>Ineffective</option></select></div>
-          </div>
-          <div class="fg"><label>Description *</label><textarea name="description" required rows="2"></textarea></div>
-          <div class="g2">
-            <div class="fg"><label>Owner</label><input type="text" name="owner"/></div>
-            <div class="fg"><label>Review Date</label><input type="date" name="review_date"/></div>
-          </div>
-          <button type="submit" class="btn btn-nav btn-sm">Add Control</button>
-        </form>
-      </details>
+<div data-panel="closure">
+  <!-- Closure requirements & residual risk acceptance -->
+  <div class="card" style="border-left:4px solid {% if h.status=='Closed' %}var(--green){% else %}var(--cy){% endif %}">
+    <div class="card-title">Closure &amp; Risk Acceptance</div>
+    {% if h.status=='Closed' %}
+    <div style="font-size:12px;line-height:1.7">
+      <div><strong>Residual risk accepted by:</strong> {{ h.risk_accepted_by or '—' }} · {{ h.risk_accepted_date or '—' }}</div>
+      {% if h.acceptance_notes %}<div><strong>Acceptance notes:</strong> {{ h.acceptance_notes }}</div>{% endif %}
+      {% if h.monitoring_plan %}<div><strong>Monitoring plan:</strong> {{ h.monitoring_plan }}</div>{% endif %}
+      {% if closure_blockers %}<div style="color:var(--red);margin-top:6px">⚠ Closed without: {{ closure_blockers|join('; ') }}</div>{% endif %}
     </div>
+    {% else %}
+    <div style="font-size:12px;margin-bottom:8px;color:var(--muted)">A hazard closes only after: risk assessed, residual risk recorded, all actions closed, and residual risk accepted by the Safety Manager.</div>
+    {% for t in closure_blockers_pre_acceptance %}
+    <div style="font-size:12px;color:var(--red);padding:2px 0">✗ {{ t[0]|upper }}{{ t[1:] }}</div>
     {% endfor %}
-
-    <!-- Add Risk -->
-    <details style="margin-top:4px">
-      <summary style="font-size:11.5px;font-weight:700;cursor:pointer;color:var(--navy);padding:6px 0;border-top:1px solid var(--border)">+ Add Risk Assessment Entry</summary>
-      <form method="POST" action="/hazard-log/{{ h.id }}/add-risk" style="margin-top:10px;padding:12px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
-        <div class="fg"><label>Risk Description *</label><textarea name="description" required rows="2"></textarea></div>
-        <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px;margin-top:2px">Initial Risk</div>
-        <div class="g2">
-          <div class="fg"><label>Likelihood (1-5)</label><select name="likelihood">{% for v in [5,4,3,2,1] %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
-          <div class="fg"><label>Severity (A-E)</label><select name="severity">{% for v in ['A','B','C','D','E'] %}<option>{{ v }}</option>{% endfor %}</select></div>
-        </div>
-        <div style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px">Residual Risk (optional)</div>
-        <div class="g2">
-          <div class="fg"><label>Res. Likelihood</label><select name="res_likelihood"><option value="">—</option>{% for v in [5,4,3,2,1] %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
-          <div class="fg"><label>Res. Severity</label><select name="res_severity"><option value="">—</option>{% for v in ['A','B','C','D','E'] %}<option>{{ v }}</option>{% endfor %}</select></div>
-        </div>
-        <button type="submit" class="btn btn-nav btn-sm">Add Risk</button>
-      </form>
-    </details>
+    {% if not closure_blockers_pre_acceptance %}
+    <div style="font-size:12px;color:var(--green);padding:2px 0">✓ Risk assessed, mitigations complete, actions closed</div>
+    {% if may('hazard.assign') %}
+    <form method="POST" action="/hazard-log/{{ h.id }}/accept-risk" style="margin-top:10px">
+      <div class="fg"><label>Acceptance notes</label><input type="text" name="acceptance_notes" placeholder="Basis for accepting the residual risk"/></div>
+      <div class="fg"><label>Monitoring plan</label><input type="text" name="monitoring_plan" placeholder="How you will confirm the controls keep working (SPI, review date)"/></div>
+      <button type="submit" class="btn btn-nav" style="background:var(--fill-grn);border-color:var(--grn)">Accept Residual Risk &amp; Close Hazard</button>
+    </form>
+    {% else %}
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">Waiting for the Safety Manager to accept residual risk.</div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
   </div>
 
 </div>
-</div><!-- /grid -->
+</div>
 
 {% include 'spi/_spi_link_modal.html' %}
 {% endblock %}

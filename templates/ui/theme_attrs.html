@@ -1,0 +1,1 @@
+{% set _tkey = 'av_theme_' ~ ((session.get('admin_user') or 'guest')|string|lower|urlencode|replace('/','_')) %}lang="en" data-t="{{ 'light' if request.cookies.get(_tkey) == 'light' else 'dark' }}" data-key="{{ _tkey }}"

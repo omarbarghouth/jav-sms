@@ -3,14 +3,14 @@
 {% block content %}
 
 <!-- Step Progress Bar -->
-<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px 24px;margin-bottom:22px;box-shadow:var(--shadow)">
+<div style="background:var(--pn);border:1px solid var(--border);border-radius:2px;padding:20px 24px;margin-bottom:22px;box-shadow:none">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
     <div>
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Risk Assessment Wizard</div>
-      <div style="font-size:16px;font-weight:700;color:var(--navy)">{{ ra.control_number }}</div>
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Risk Assessment Wizard</div>
+      <div style="font-size:16px;font-weight:700;color:var(--ink)">{{ ra.control_number }}</div>
     </div>
     <div style="text-align:right;font-size:12px;color:var(--muted)">
-      <div>Hazard: <span class="mono" style="color:var(--navy)">{{ hazard.id }}</span></div>
+      <div>Hazard: <span class="mono" style="color:var(--ink)">{{ hazard.id }}</span></div>
       <div>{{ hazard.department.name if hazard.department else '—' }}</div>
     </div>
   </div>
@@ -30,14 +30,14 @@
       <!-- Circle -->
       <div style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
         font-size:13px;font-weight:800;z-index:1;border:2px solid;
-        {% if is_active %}background:var(--navy);color:#fff;border-color:var(--navy)
-        {% elif is_done %}background:#dcfce7;color:#15803d;border-color:#15803d
-        {% else %}background:#f8f9fc;color:#9ca3af;border-color:#d1d5db{% endif %}">
+        {% if is_active %}background:var(--navy);color:#fff;border-color:var(--ct)
+        {% elif is_done %}background:var(--grn);color:#15803d;border-color:var(--grn)
+        {% else %}background:var(--ln);color:#9ca3af;border-color:var(--cy){% endif %}">
         {% if is_done %}✓{% else %}{{ s_num }}{% endif %}
       </div>
       <!-- Label -->
-      <div style="font-size:10px;font-weight:{% if is_active %}800{% else %}500{% endif %};
-        color:{% if is_active %}var(--navy){% elif is_done %}#15803d{% else %}#9ca3af{% endif %};
+      <div style="font-size:12px;font-weight:{% if is_active %}800{% else %}500{% endif %};
+        color:{% if is_active %}var(--ink){% elif is_done %}var(--grn){% else %}var(--sub){% endif %};
         text-align:center;margin-top:5px;line-height:1.3;max-width:80px">{{ s_name }}</div>
     </div>
     {% endfor %}
@@ -45,22 +45,22 @@
 </div>
 
 <!-- Hazard Summary Banner (always visible) -->
-<div style="background:var(--navy);color:#fff;border-radius:10px;padding:14px 20px;margin-bottom:20px;display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+<div style="background:var(--navy);color:#fff;border-radius:2px;padding:14px 20px;margin-bottom:20px;display:flex;gap:20px;flex-wrap:wrap;align-items:center">
   <div>
-    <div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:700;text-transform:uppercase;margin-bottom:2px">Hazard</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.5);font-weight:700;text-transform:none;margin-bottom:2px">Hazard</div>
     <div style="font-weight:700">{{ hazard.generic_hazard or (hazard.specific_components or "")[:60] }}</div>
   </div>
   <div style="border-left:1px solid rgba(255,255,255,.15);padding-left:20px">
-    <div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:700;text-transform:uppercase;margin-bottom:2px">Source</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.5);font-weight:700;text-transform:none;margin-bottom:2px">Source</div>
     <div>{{ hazard.source }}</div>
   </div>
   <div style="border-left:1px solid rgba(255,255,255,.15);padding-left:20px">
-    <div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:700;text-transform:uppercase;margin-bottom:2px">Classification</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.5);font-weight:700;text-transform:none;margin-bottom:2px">Classification</div>
     <div>{{ hazard.classification or '—' }}</div>
   </div>
   <div style="border-left:1px solid rgba(255,255,255,.15);padding-left:20px">
-    <div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:700;text-transform:uppercase;margin-bottom:2px">Status</div>
-    <div style="color:#c9a84c;font-weight:700">{{ hazard.status }}</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.5);font-weight:700;text-transform:none;margin-bottom:2px">Status</div>
+    <div style="color:var(--cy);font-weight:700">{{ hazard.status }}</div>
   </div>
   <div style="margin-left:auto">
     <a href="/hazard-log/{{ hazard.id }}" style="color:rgba(255,255,255,.5);font-size:12px">Exit & resume later →</a>
@@ -75,19 +75,19 @@
 {% if step == 1 %}
 <div class="card" style="max-width:860px">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <div style="width:44px;height:44px;background:#1e40af10;border:2px solid #1e40af30;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">📋</div>
-    <div><div style="font-size:18px;font-weight:700;color:var(--navy)">Step 1 — Hazard Review</div>
+    <div style="width:44px;height:44px;background:var(--fill-cy);border:2px solid var(--cy);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px">📋</div>
+    <div><div style="font-size:18px;font-weight:700;color:var(--ink)">Step 1 — Hazard Review</div>
     <div style="font-size:13px;color:var(--muted)">Confirm the hazard details and set assessment administrator information</div></div>
   </div>
 
   <!-- Hazard details (read-only display) -->
-  <div style="background:#f8f9fc;border-radius:10px;padding:16px;margin-bottom:20px;border:1px solid var(--border)">
-    <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Reported Hazard</div>
+  <div style="background:var(--p2);border-radius:2px;padding:16px;margin-bottom:20px;border:1px solid var(--border)">
+    <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:10px">Reported Hazard</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:13px">
-      <div><strong style="color:var(--muted);font-size:11px;display:block;margin-bottom:3px">HAZARD DESCRIPTION</strong>{{ hazard.specific_components or '—' }}</div>
-      <div><strong style="color:var(--muted);font-size:11px;display:block;margin-bottom:3px">CONSEQUENCES NOTED</strong>{{ hazard.consequences or 'To be assessed' }}</div>
-      <div><strong style="color:var(--muted);font-size:11px;display:block;margin-bottom:3px">DEPARTMENT</strong>{{ hazard.department.name if hazard.department else '—' }}</div>
-      <div><strong style="color:var(--muted);font-size:11px;display:block;margin-bottom:3px">SOURCE</strong>{{ hazard.source }}{% if hazard.linked_report_id %} — <span class="mono">{{ hazard.linked_report_id }}</span>{% endif %}</div>
+      <div><strong style="color:var(--muted);font-size:12px;display:block;margin-bottom:3px">HAZARD DESCRIPTION</strong>{{ hazard.specific_components or '—' }}</div>
+      <div><strong style="color:var(--muted);font-size:12px;display:block;margin-bottom:3px">CONSEQUENCES NOTED</strong>{{ hazard.consequences or 'To be assessed' }}</div>
+      <div><strong style="color:var(--muted);font-size:12px;display:block;margin-bottom:3px">DEPARTMENT</strong>{{ hazard.department.name if hazard.department else '—' }}</div>
+      <div><strong style="color:var(--muted);font-size:12px;display:block;margin-bottom:3px">SOURCE</strong>{{ hazard.source }}{% if hazard.linked_report_id %} — <span class="mono">{{ hazard.linked_report_id }}</span>{% endif %}</div>
     </div>
   </div>
 
@@ -117,32 +117,32 @@
       <th style="background:var(--navy);color:#fff;padding:9px 12px;text-align:left">Position / Title</th>
     </tr></thead>
     <tbody>
-      <tr style="background:#fafbfe">
-        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Prepared By</td>
+      <tr style="background:var(--p2)">
+        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Prepared By</td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="prepared_by_name" value="{{ ra.prepared_by_name or '' }}" placeholder="Full name"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="prepared_by_position" value="{{ ra.prepared_by_position or '' }}" placeholder="e.g. Safety Officer"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
       </tr>
       <tr>
-        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Review By</td>
+        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Review By</td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="reviewed_by_name" value="{{ ra.reviewed_by_name or '' }}" placeholder="Full name"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="reviewed_by_position" value="{{ ra.reviewed_by_position or '' }}" placeholder="e.g. Safety Manager"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
       </tr>
-      <tr style="background:#fafbfe">
-        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Approval By</td>
+      <tr style="background:var(--p2)">
+        <td style="padding:8px 12px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Approval By</td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="approved_by_name" value="{{ ra.approved_by_name or '' }}" placeholder="Full name"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
         <td style="padding:5px 8px;border:1px solid var(--border)">
           <input type="text" name="approved_by_position" value="{{ ra.approved_by_position or '' }}" placeholder="e.g. Accountable Manager"
-                 style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/></td>
+                 style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/></td>
       </tr>
     </tbody>
   </table>
@@ -154,21 +154,21 @@
 {% elif step == 2 %}
 <div class="card" style="max-width:900px">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <div style="width:44px;height:44px;background:#dc262610;border:2px solid #dc262630;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">⚠️</div>
-    <div><div style="font-size:18px;font-weight:700;color:var(--navy)">Step 2 — Risk Identification</div>
+    <div style="width:44px;height:44px;background:var(--fill-red);border:2px solid var(--red);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px">⚠️</div>
+    <div><div style="font-size:18px;font-weight:700;color:var(--ink)">Step 2 — Risk Identification</div>
     <div style="font-size:13px;color:var(--muted)">Identify all risk scenarios arising from this hazard. Add one row per consequence.</div></div>
   </div>
 
   {% if ra.rows %}
-  <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12.5px;color:#15803d">
+  <div style="background:var(--bgrn);border:1px solid var(--grn);border-radius:2px;padding:12px;margin-bottom:16px;font-size:12.5px;color:var(--grn)">
     ✓ {{ ra.rows|length }} risk scenario{{ 's' if ra.rows|length > 1 }} already identified. You can add more below.
     {% for row in ra.rows %}<div style="margin-top:4px;padding-left:12px">→ Seq {{ row.seq_num }}: {{ (row.consequences or "—")[:80] }}</div>{% endfor %}
   </div>
   {% endif %}
 
   <div id="risk-rows">
-    <div class="risk-row" style="border:1.5px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;background:#fafbfe">
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Risk Scenario 1</div>
+    <div class="risk-row" style="border:1.5px solid var(--border);border-radius:2px;padding:16px;margin-bottom:12px;background:var(--p2)">
+      <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:10px">Risk Scenario 1</div>
       <div class="g2">
         <div class="fg"><label>Type of Activity *</label>
           <input type="text" name="type_of_activity[]" required placeholder="e.g. Flight Operations, Ground Handling…"/></div>
@@ -184,7 +184,7 @@
 
   <button type="button" class="btn btn-outline btn-sm" onclick="addRow()" style="margin-bottom:16px">+ Add Another Risk Scenario</button>
 
-  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;font-size:12px;color:#1e40af">
+  <div style="background:var(--p2);border:1px solid var(--cy);border-radius:2px;padding:12px;font-size:12px;color:var(--cy)">
     💡 <strong>Tip:</strong> List every credible consequence separately. One hazard can have multiple risk scenarios (e.g. injury, equipment damage, delay).
   </div>
 </div>
@@ -195,23 +195,23 @@
 {% elif step == 3 %}
 <div class="card" style="max-width:900px">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <div style="width:44px;height:44px;background:#d9770610;border:2px solid #d9770630;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">📊</div>
-    <div><div style="font-size:18px;font-weight:700;color:var(--navy)">Step 3 — Initial Risk Rating</div>
+    <div style="width:44px;height:44px;background:var(--fill-amb);border:2px solid var(--amb);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px">📊</div>
+    <div><div style="font-size:18px;font-weight:700;color:var(--ink)">Step 3 — Initial Risk Rating</div>
     <div style="font-size:13px;color:var(--muted)">Rate each risk scenario BEFORE controls. Select Likelihood × Severity.</div></div>
   </div>
 
   <!-- Mini risk matrix reference -->
-  <div style="background:#f8f9fc;border-radius:8px;padding:12px;margin-bottom:20px;font-size:11px">
-    <strong style="color:var(--navy)">Quick Reference:</strong>&nbsp;
-    <span style="color:#dc2626;font-weight:700">■ INTOLERABLE</span>: 5A,5B,5C,4A,4B,3A&nbsp;·&nbsp;
-    <span style="color:#d97706;font-weight:700">■ TOLERABLE</span>: 5D,5E,4C,4D,4E,3B,3C,3D,2A,2B,2C,1A&nbsp;·&nbsp;
-    <span style="color:#15803d;font-weight:700">■ ACCEPTABLE</span>: 3E,2D,2E,1B,1C,1D,1E
+  <div style="background:var(--p2);border-radius:2px;padding:12px;margin-bottom:20px;font-size:12px">
+    <strong style="color:var(--ink)">Quick Reference:</strong>&nbsp;
+    <span style="color:var(--red);font-weight:700">■ INTOLERABLE</span>: 5A,5B,5C,4A,4B,3A&nbsp;·&nbsp;
+    <span style="color:var(--amb);font-weight:700">■ TOLERABLE</span>: 5D,5E,4C,4D,4E,3B,3C,3D,2A,2B,2C,1A&nbsp;·&nbsp;
+    <span style="color:var(--grn);font-weight:700">■ ACCEPTABLE</span>: 3E,2D,2E,1B,1C,1D,1E
   </div>
 
   {% for row in ra.rows %}
-  <div style="border:1.5px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
-    <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:4px">SEQ {{ row.seq_num }}</div>
-    <div style="font-size:13px;color:#374151;margin-bottom:12px"><strong>Consequence:</strong> {{ row.consequences }}</div>
+  <div style="border:1.5px solid var(--border);border-radius:2px;padding:16px;margin-bottom:14px">
+    <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:4px">SEQ {{ row.seq_num }}</div>
+    <div style="font-size:13px;color:var(--ink);margin-bottom:12px"><strong>Consequence:</strong> {{ row.consequences }}</div>
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:14px;align-items:end">
       <div class="fg" style="margin:0"><label>Likelihood (1–5) *</label>
@@ -229,19 +229,19 @@
       <div class="fg" style="margin:0"><label>Current Defences</label>
         <input type="text" name="def_{{ row.seq_num }}" value="{{ row.current_defenses or '' }}" placeholder="Existing controls…"/></div>
       <div style="text-align:center;min-width:80px">
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Risk Index</div>
-        <div id="ri{{ row.seq_num }}" style="font-size:32px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:4px">Risk Index</div>
+        <div id="ri{{ row.seq_num }}" style="font-size:32px;font-weight:800;font-family:'B612 Mono',monospace;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
           {{ row.risk_index_initial or '?' }}
         </div>
-        <div id="tol{{ row.seq_num }}" style="font-size:10px;font-weight:700;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+        <div id="tol{{ row.seq_num }}" style="font-size:12px;font-weight:700;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
           {{ row.risk_tolerance_initial or '' }}
         </div>
       </div>
     </div>
   </div>
   {% else %}
-  <div style="background:#fff8f8;border:1.5px solid #fca5a5;border-radius:8px;padding:16px;text-align:center;color:#dc2626">
-    ⚠ No risk scenarios found. <a href="/ra-wizard/{{ hazard.id }}/step/2" style="color:#dc2626;font-weight:700">Go back to Step 2 →</a>
+  <div style="background:var(--bred);border:1.5px solid var(--red);border-radius:2px;padding:16px;text-align:center;color:var(--red)">
+    ⚠ No risk scenarios found. <a href="/ra-wizard/{{ hazard.id }}/step/2" style="color:var(--red);font-weight:700">Go back to Step 2 →</a>
   </div>
   {% endfor %}
 </div>
@@ -255,20 +255,20 @@
   <!-- Header -->
   <div class="card" style="margin-bottom:16px">
     <div style="display:flex;align-items:center;gap:14px">
-      <div style="width:44px;height:44px;background:#0a162810;border:2px solid #0a162830;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🛡</div>
+      <div style="width:44px;height:44px;background:var(--solid);border:2px solid var(--ct);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🛡</div>
       <div>
-        <div style="font-size:18px;font-weight:700;color:var(--navy)">Step 4 — Existing Controls / Current Defences</div>
+        <div style="font-size:18px;font-weight:700;color:var(--ink)">Step 4 — Existing Controls / Current Defences</div>
         <div style="font-size:13px;color:var(--muted)">Document all existing safety barriers and controls already in place for each risk scenario. Follow ICAO Doc 9859 §6.3.</div>
       </div>
     </div>
-    <div style="margin-top:12px;padding:10px 14px;background:#f8f9fc;border-radius:8px;border-left:3px solid var(--gold);font-size:12px;color:#374151">
+    <div style="margin-top:12px;padding:10px 14px;background:var(--p2);border-radius:2px;border-left:3px solid var(--cy);font-size:12px;color:var(--ink)">
       Add controls individually using the form under each risk row. Include the category, a professional description, effectiveness rating, and a reference document or evidence.
       When you have documented all controls, click <strong>Next → Step 5</strong> below.
     </div>
   </div>
 
   {% if not ra.rows %}
-  <div class="card" style="text-align:center;color:#b45309;background:#fef9c3;border:1.5px solid #fde68a">
+  <div class="card" style="text-align:center;color:var(--amb);background:var(--byel);border:1.5px solid var(--yel)">
     ⚠ No risk scenarios added yet. Go back to Step 2 and add at least one risk scenario first.
     <br><br><a href="/ra-wizard/{{ hazard.id }}/step/2" class="btn btn-nav btn-sm">← Back to Step 2</a>
   </div>
@@ -282,20 +282,20 @@
     <!-- Row banner -->
     <div style="background:var(--navy);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px">
       <div style="display:flex;align-items:center;gap:12px">
-        <span style="background:var(--gold);color:#0a1628;font-weight:800;font-size:11px;padding:3px 10px;border-radius:5px">SEQ {{ row.seq_num }}</span>
+        <span style="background:var(--cy);color:var(--oncy);font-weight:800;font-size:12px;padding:3px 10px;border-radius:2px">SEQ {{ row.seq_num }}</span>
         <div>
           <div style="font-weight:700;font-size:13px">{{ row.type_of_activity or row.generic_hazard or '—' }}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.6)">{{ row.generic_hazard or '' }}</div>
+          <div style="font-size:12px;color:rgba(255,255,255,.6)">{{ row.generic_hazard or '' }}</div>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         {% if row.risk_index_initial %}
-        <span style="padding:4px 12px;border-radius:6px;font-weight:800;font-size:13px;
-          background:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %};color:#fff">
+        <span style="padding:4px 12px;border-radius:2px;font-weight:800;font-size:13px;
+          background:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--fill-red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--fill-amb){% else %}var(--fill-grn){% endif %};color:#fff">
           {{ row.risk_index_initial }} — {{ row.risk_tolerance_initial or '' }}
         </span>
         {% endif %}
-        <span style="font-size:11px;color:rgba(255,255,255,.5)">{{ (row.controls|length) }} control{{ 's' if (row.controls|length) != 1 }}</span>
+        <span style="font-size:12px;color:rgba(255,255,255,.5)">{{ (row.controls|length) }} control{{ 's' if (row.controls|length) != 1 }}</span>
       </div>
     </div>
 
@@ -303,49 +303,49 @@
     {% if row.controls %}
     <div style="padding:0 18px">
       {% for ctrl in row.controls %}
-      <div style="padding:12px 0;border-bottom:1px solid #f3f4f6;display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <div style="padding:12px 0;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap">
-            <span style="font-size:9.5px;font-weight:800;text-transform:uppercase;padding:3px 9px;border-radius:4px;
-              background:{% if ctrl.category=='SOP' %}#dbeafe{% elif ctrl.category=='Training' %}#dcfce7{% elif ctrl.category=='Monitoring' %}#f3e8ff{% elif ctrl.category=='Equipment' %}#fef3c7{% elif ctrl.category=='Engineering' %}#cffafe{% elif ctrl.category=='PPE' %}#ffe4e6{% else %}#f3f4f6{% endif %};
-              color:{% if ctrl.category=='SOP' %}#1e40af{% elif ctrl.category=='Training' %}#065f46{% elif ctrl.category=='Monitoring' %}#6b21a8{% elif ctrl.category=='Equipment' %}#92400e{% elif ctrl.category=='Engineering' %}#0e7490{% elif ctrl.category=='PPE' %}#be123c{% else %}#374151{% endif %}">
+            <span style="font-size:12px;font-weight:800;text-transform:none;padding:3px 9px;border-radius:2px;
+              background:{% if ctrl.category=='SOP' %}var(--bcy){% elif ctrl.category=='Training' %}var(--bgrn){% elif ctrl.category=='Monitoring' %}var(--bvio){% elif ctrl.category=='Equipment' %}var(--byel){% elif ctrl.category=='Engineering' %}var(--bcy){% elif ctrl.category=='PPE' %}var(--bred){% else %}var(--p2){% endif %};
+              color:{% if ctrl.category=='SOP' %}var(--cy){% elif ctrl.category=='Training' %}var(--grn){% elif ctrl.category=='Monitoring' %}var(--vio){% elif ctrl.category=='Equipment' %}var(--amb){% elif ctrl.category=='Engineering' %}var(--cy){% elif ctrl.category=='PPE' %}var(--red){% else %}var(--ink){% endif %}">
               {{ ctrl.category or 'Other' }}
             </span>
             {% if ctrl.effectiveness %}
-            <span style="font-size:9.5px;font-weight:700;padding:3px 9px;border-radius:4px;
-              background:{% if ctrl.effectiveness=='Effective' %}#dcfce7{% elif ctrl.effectiveness=='Partially Effective' %}#fef3c7{% elif ctrl.effectiveness=='Ineffective' %}#fee2e2{% else %}#f3f4f6{% endif %};
-              color:{% if ctrl.effectiveness=='Effective' %}#15803d{% elif ctrl.effectiveness=='Partially Effective' %}#b45309{% elif ctrl.effectiveness=='Ineffective' %}#dc2626{% else %}#6b7280{% endif %}">
+            <span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:2px;
+              background:{% if ctrl.effectiveness=='Effective' %}var(--bgrn){% elif ctrl.effectiveness=='Partially Effective' %}var(--byel){% elif ctrl.effectiveness=='Ineffective' %}var(--bred){% else %}var(--p2){% endif %};
+              color:{% if ctrl.effectiveness=='Effective' %}var(--grn){% elif ctrl.effectiveness=='Partially Effective' %}var(--amb){% elif ctrl.effectiveness=='Ineffective' %}var(--red){% else %}var(--sub){% endif %}">
               {{ ctrl.effectiveness }}
             </span>
             {% endif %}
           </div>
-          <div style="font-size:13px;color:#111827;line-height:1.5;margin-bottom:4px">{{ ctrl.description or '—' }}</div>
-          {% if ctrl.evidence %}<div style="font-size:11px;color:#6b7280"><strong style="color:#374151">Evidence:</strong> {{ ctrl.evidence }}</div>{% endif %}
-          {% if ctrl.owner %}<div style="font-size:11px;color:#6b7280"><strong style="color:#374151">Owner:</strong> {{ ctrl.owner }}</div>{% endif %}
-          {% if ctrl.notes %}<div style="font-size:11px;color:#9ca3af;font-style:italic;margin-top:3px">{{ ctrl.notes }}</div>{% endif %}
+          <div style="font-size:13px;color:var(--ink);line-height:1.5;margin-bottom:4px">{{ ctrl.description or '—' }}</div>
+          {% if ctrl.evidence %}<div style="font-size:12px;color:var(--sub)"><strong style="color:var(--ink)">Evidence:</strong> {{ ctrl.evidence }}</div>{% endif %}
+          {% if ctrl.owner %}<div style="font-size:12px;color:var(--sub)"><strong style="color:var(--ink)">Owner:</strong> {{ ctrl.owner }}</div>{% endif %}
+          {% if ctrl.notes %}<div style="font-size:12px;color:var(--sub);font-style:italic;margin-top:3px">{{ ctrl.notes }}</div>{% endif %}
         </div>
         <form method="POST" action="/risk-assessments/{{ ra.id }}/controls/{{ ctrl.id }}/delete"
               onsubmit="return confirm('Remove this control?')" style="margin:0;flex-shrink:0">
           <input type="hidden" name="_next" value="{{ wizard_next }}">
-          <button type="submit" style="background:none;border:1px solid #fca5a5;color:#dc2626;border-radius:5px;padding:4px 10px;font-size:11px;cursor:pointer;white-space:nowrap">✕ Remove</button>
+          <button type="submit" style="background:none;border:1px solid var(--red);color:var(--red);border-radius:2px;padding:4px 10px;font-size:12px;cursor:pointer;white-space:nowrap">✕ Remove</button>
         </form>
       </div>
       {% endfor %}
     </div>
     {% else %}
-    <div style="padding:14px 18px;background:#fafbfc;color:#9ca3af;font-size:12px;font-style:italic">
+    <div style="padding:14px 18px;background:var(--p2);color:var(--sub);font-size:12px;font-style:italic">
       No existing controls documented yet for this scenario. Add the first one below.
     </div>
     {% endif %}
 
     <!-- Add control form -->
-    <div style="padding:14px 18px;background:#fffbf0;border-top:1.5px dashed #c9a84c">
-      <div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:10px">+ Add Existing Control to Row {{ row.seq_num }}</div>
+    <div style="padding:14px 18px;background:var(--bamb);border-top:1.5px dashed var(--cy)">
+      <div style="font-size:12px;font-weight:700;color:var(--amb);margin-bottom:10px">+ Add Existing Control to Row {{ row.seq_num }}</div>
       <form method="POST" action="/risk-assessments/{{ ra.id }}/rows/{{ row.id }}/add-control">
         <input type="hidden" name="_next" value="{{ wizard_next }}">
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
           <div>
-            <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Category *</label>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Category *</label>
             <select name="category" required style="width:100%;font-size:12px">
               <option value="">— Select —</option>
               <option value="SOP">SOP</option>
@@ -359,7 +359,7 @@
             </select>
           </div>
           <div>
-            <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Effectiveness *</label>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Effectiveness *</label>
             <select name="effectiveness" required style="width:100%;font-size:12px">
               <option value="">— Select —</option>
               <option value="Effective">Effective</option>
@@ -369,27 +369,27 @@
             </select>
           </div>
           <div>
-            <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Evidence / Reference</label>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Evidence / Reference</label>
             <input type="text" name="evidence" placeholder="e.g. SOP-OPS-001 Rev.5" style="width:100%;font-size:12px"/>
           </div>
         </div>
         <div style="margin-bottom:10px">
-          <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Control Description *</label>
+          <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Control Description *</label>
           <textarea name="description" required rows="2"
             placeholder="Describe the existing control professionally. E.g.: SOP-OPS-001 FOD Prevention Programme implemented across all operating stations with daily apron inspections conducted before first departure."
             style="width:100%;font-size:12px;resize:vertical"></textarea>
         </div>
         <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:12px">
           <div>
-            <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Owner (optional)</label>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Owner (optional)</label>
             <input type="text" name="owner" placeholder="Department or person" style="width:100%;font-size:12px"/>
           </div>
           <div>
-            <label style="font-size:11px;font-weight:700;color:#374151;display:block;margin-bottom:4px">Notes (optional)</label>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:4px">Notes (optional)</label>
             <input type="text" name="notes" placeholder="Limitations, caveats, or additional context" style="width:100%;font-size:12px"/>
           </div>
         </div>
-        <button type="submit" class="btn btn-nav btn-sm" style="background:#0a1628;color:#c9a84c;border:1px solid #c9a84c">
+        <button type="submit" class="btn btn-nav btn-sm" style="background:var(--solid);color:#c9a84c;border:1px solid var(--cy)">
           ✓ Save Control
         </button>
       </form>
@@ -407,36 +407,36 @@
 {% elif step == 5 %}
 <div class="card" style="max-width:900px">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <div style="width:44px;height:44px;background:#7c3aed10;border:2px solid #7c3aed30;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">✅</div>
-    <div><div style="font-size:18px;font-weight:700;color:var(--navy)">Step 5 — Further Mitigation Measures</div>
+    <div style="width:44px;height:44px;background:var(--fill-vio);border:2px solid var(--vio);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px">✅</div>
+    <div><div style="font-size:18px;font-weight:700;color:var(--ink)">Step 5 — Further Mitigation Measures</div>
     <div style="font-size:13px;color:var(--muted)">Define additional actions required. Each will automatically create an Action in the system.</div></div>
   </div>
 
-  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px;color:#1e40af">
+  <div style="background:var(--p2);border:1px solid var(--cy);border-radius:2px;padding:12px;margin-bottom:18px;font-size:12px;color:var(--cy)">
     ⚡ <strong>Auto-action:</strong> Each mitigation entered here will automatically create a tracked Action with owner and due date. Actions appear in the main Actions Dashboard.
   </div>
 
   {% for row in ra.rows %}
   {% set existing_mit = ra.mitigations | selectattr('hazard_seq', 'equalto', row.seq_num|string) | list | first %}
-  <div style="border:1.5px solid {% if row.risk_tolerance_initial=='INTOLERABLE' %}#fca5a5{% else %}var(--border){% endif %};border-radius:10px;padding:16px;margin-bottom:14px">
+  <div style="border:1.5px solid {% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% else %}var(--border){% endif %};border-radius:2px;padding:16px;margin-bottom:14px">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-      <span style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted)">SEQ {{ row.seq_num }}</span>
-      <span style="font-size:13px;color:#374151">{{ (row.consequences or "—")[:70] }}</span>
+      <span style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted)">SEQ {{ row.seq_num }}</span>
+      <span style="font-size:13px;color:var(--ink)">{{ (row.consequences or "—")[:70] }}</span>
       {% if row.risk_index_initial %}
-      <span style="margin-left:auto;font-weight:800;font-size:16px;font-family:monospace;
-        color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+      <span style="margin-left:auto;font-weight:800;font-size:16px;font-family:'B612 Mono',monospace;
+        color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
         {{ row.risk_index_initial }}
-        <span style="font-size:10px;font-family:sans-serif">{{ row.risk_tolerance_initial }}</span>
+        <span style="font-size:12px;font-family:B612,Verdana,sans-serif">{{ row.risk_tolerance_initial }}</span>
       </span>
       {% endif %}
     </div>
 
     {% if existing_mit %}
-    <div style="background:#dcfce7;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:#15803d">
+    <div style="background:var(--bgrn);border:1px solid var(--grn);border-radius:2px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:var(--grn)">
       ✓ Mitigation already saved: {{ existing_mit.mitigation[:80] }}
     </div>
     {% else %}
-    <div class="fg" style="margin-bottom:10px"><label>Further Mitigation Measures {% if row.risk_tolerance_initial=='INTOLERABLE' %}<span style="color:#dc2626">* Required (Intolerable Risk)</span>{% endif %}</label>
+    <div class="fg" style="margin-bottom:10px"><label>Further Mitigation Measures {% if row.risk_tolerance_initial=='INTOLERABLE' %}<span style="color:var(--red)">* Required (Intolerable Risk)</span>{% endif %}</label>
       <textarea name="mitigation_{{ row.seq_num }}" rows="3"
         {% if row.risk_tolerance_initial=='INTOLERABLE' %}required{% endif %}
         placeholder="Describe additional control measures, actions, or safeguards to reduce this risk…"></textarea></div>
@@ -457,38 +457,38 @@
 {% elif step == 6 %}
 <div class="card" style="max-width:900px">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
-    <div style="width:44px;height:44px;background:#15803d10;border:2px solid #15803d30;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px">📉</div>
-    <div><div style="font-size:18px;font-weight:700;color:var(--navy)">Step 6 — Residual Risk Assessment</div>
+    <div style="width:44px;height:44px;background:var(--fill-grn);border:2px solid var(--grn);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:22px">📉</div>
+    <div><div style="font-size:18px;font-weight:700;color:var(--ink)">Step 6 — Residual Risk Assessment</div>
     <div style="font-size:13px;color:var(--muted)">Re-rate likelihood and severity AFTER applying controls and mitigations.</div></div>
   </div>
 
-  <div style="background:#f8f9fc;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:18px;font-size:12px">
+  <div style="background:var(--p2);border:1px solid var(--border);border-radius:2px;padding:12px;margin-bottom:18px;font-size:12px">
     ℹ The residual risk should be <strong>lower</strong> than the initial risk. If not, more controls are needed.
     The Risk Index must reach <strong>TOLERABLE or ACCEPTABLE</strong> for the assessment to be approved.
   </div>
 
   {% for row in ra.rows %}
-  <div style="border:1.5px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px">
-    <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:8px">SEQ {{ row.seq_num }} — {{ (row.consequences or "—")[:60] }}</div>
+  <div style="border:1.5px solid var(--border);border-radius:2px;padding:16px;margin-bottom:14px">
+    <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:8px">SEQ {{ row.seq_num }} — {{ (row.consequences or "—")[:60] }}</div>
 
     <div style="display:grid;grid-template-columns:auto auto auto 1fr;gap:20px;align-items:center">
       <!-- Initial -->
-      <div style="text-align:center;padding:12px;background:#f8f9fc;border-radius:8px;min-width:90px">
-        <div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:4px">INITIAL</div>
-        <div style="font-size:36px;font-weight:800;font-family:monospace;
-          color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+      <div style="text-align:center;padding:12px;background:var(--p2);border-radius:2px;min-width:90px">
+        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">INITIAL</div>
+        <div style="font-size:36px;font-weight:800;font-family:'B612 Mono',monospace;
+          color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
           {{ row.risk_index_initial or '?' }}
         </div>
-        <div style="font-size:10px;font-weight:700;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+        <div style="font-size:12px;font-weight:700;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
           {{ row.risk_tolerance_initial or '' }}
         </div>
       </div>
 
-      <div style="font-size:24px;color:#9ca3af">→</div>
+      <div style="font-size:24px;color:var(--sub)">→</div>
 
       <!-- Residual selectors -->
       <div>
-        <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:8px">RESIDUAL RISK</div>
+        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:8px">RESIDUAL RISK</div>
         <div style="display:flex;gap:10px;align-items:flex-end">
           <div class="fg" style="margin:0;min-width:120px"><label>Likelihood</label>
             <select name="res_lik_{{ row.seq_num }}" id="rlik{{ row.seq_num }}" required onchange="calcResRI({{ row.seq_num }})">
@@ -506,12 +506,12 @@
       </div>
 
       <!-- Residual result -->
-      <div style="text-align:center;padding:12px;border-radius:8px;border:2px solid var(--border);min-width:90px" id="res_box_{{ row.seq_num }}">
-        <div style="font-size:10px;font-weight:700;color:var(--muted);margin-bottom:4px">RESIDUAL</div>
-        <div id="rri{{ row.seq_num }}" style="font-size:36px;font-weight:800;font-family:monospace;color:{% if row.risk_tolerance_residual=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_residual=='TOLERABLE' %}#d97706{% elif row.risk_tolerance_residual=='ACCEPTABLE' %}#15803d{% else %}#9ca3af{% endif %}">
+      <div style="text-align:center;padding:12px;border-radius:2px;border:2px solid var(--border);min-width:90px" id="res_box_{{ row.seq_num }}">
+        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">RESIDUAL</div>
+        <div id="rri{{ row.seq_num }}" style="font-size:36px;font-weight:800;font-family:'B612 Mono',monospace;color:{% if row.risk_tolerance_residual=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_residual=='TOLERABLE' %}var(--amb){% elif row.risk_tolerance_residual=='ACCEPTABLE' %}var(--grn){% else %}var(--sub){% endif %}">
           {{ row.risk_index_residual or '?' }}
         </div>
-        <div id="rtol{{ row.seq_num }}" style="font-size:10px;font-weight:700">{{ row.risk_tolerance_residual or '' }}</div>
+        <div id="rtol{{ row.seq_num }}" style="font-size:12px;font-weight:700">{{ row.risk_tolerance_residual or '' }}</div>
       </div>
     </div>
   </div>
@@ -543,7 +543,7 @@
   {% if step == 4 %}
   <a href="/ra-wizard/{{ hazard.id }}/step/5" class="btn btn-nav">Next → Step 5</a>
   {% else %}
-  <button type="submit" class="btn btn-nav" style="{% if step==6 %}background:#15803d{% endif %}">
+  <button type="submit" class="btn btn-nav" style="{% if step==6 %}background:var(--fill-grn){% endif %}">
     {% if step == 6 %}✓ Complete Assessment{% elif step == 5 %}Save Mitigations → Step 6{% else %}Save & Continue → Step {{ step + 1 }}{% endif %}
   </button>
   {% endif %}
@@ -595,11 +595,11 @@ function addRow(){
   const container = document.getElementById('risk-rows');
   const div = document.createElement('div');
   div.className='risk-row';
-  div.style.cssText='border:1.5px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;background:#fafbfe';
+  div.style.cssText='border:1.5px solid var(--border);border-radius:2px;padding:16px;margin-bottom:12px;background:var(--p2)';
   div.innerHTML=`
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--muted)">Risk Scenario ${rowCount}</div>
-      <button type="button" onclick="this.closest('.risk-row').remove()" style="background:none;border:none;color:#dc2626;cursor:pointer;font-size:12px">✕ Remove</button>
+      <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted)">Risk Scenario ${rowCount}</div>
+      <button type="button" onclick="this.closest('.risk-row').remove()" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:12px">✕ Remove</button>
     </div>
     <div class="g2">
       <div class="fg"><label>Type of Activity *</label><input type="text" name="type_of_activity[]" required placeholder="e.g. Maintenance, Ramp Operations…"/></div>

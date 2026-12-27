@@ -1,35 +1,58 @@
 {# One dashboard block for everyone; what appears depends on permissions and scope. #}
 {% set w = task_workspace() %}
 {% if w %}
-{% include "auditm/_style.html" %}
-<div class="au-card"><h3>My assignments</h3><div class="au-body">
-  <div class="au-kpis" style="margin-bottom:0">
-  {% for key,label in [('all','My Assigned Tasks'),('open','Open'),('progress','In Progress'),('pending','Pending Review'),('returned','Returned'),('overdue','Overdue'),('completed','Completed')] %}
-    <a class="au-kpi" href="/tasks?f={{ key }}"><b>{{ w.mine[key] }}</b><span>{{ label }}</span></a>{% endfor %}
-    {% if w.to_review is not none %}<a class="au-kpi" href="/tasks/team?f=pending" style="border-top-color:var(--gold)"><b>{{ w.to_review }}</b><span>Waiting for my review</span></a>{% endif %}
-  </div>
-</div></div>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 14px">
-  <div class="au-card"><h3>Upcoming deadlines</h3><div class="au-body">
-    {% for t in w.upcoming %}<div style="font-size:12.5px;margin-bottom:6px"><a href="/tasks/{{ t.id }}"><strong>{{ t.ref }}</strong></a> {{ t.title|truncate(60) }}<div class="au-muted">{{ t.module }} · due {{ t.due_date }}</div></div>
-    {% else %}<div class="au-muted">No open deadlines.</div>{% endfor %}</div></div>
-  <div class="au-card"><h3>My notifications ({{ w.unread }})</h3><div class="au-body">
-    {% for n in w.notices %}<div style="font-size:12.5px;margin-bottom:6px"><a href="{{ n.link }}"><strong>{{ n.title }}</strong></a><div class="au-muted">{{ n.body|truncate(90) }}</div></div>
-    {% else %}<div class="au-muted">Nothing new.</div>{% endfor %}</div></div>
-  <div class="au-card"><h3>My recent activity</h3><div class="au-body">
-    {% for e, t in w.activity %}<div style="font-size:12.5px;margin-bottom:6px"><a href="/tasks/{{ t.id }}">{{ t.ref }}</a> {{ e.event }}<div class="au-muted">{{ e.at.strftime('%Y-%m-%d %H:%M') }}</div></div>
-    {% else %}<div class="au-muted">No activity yet.</div>{% endfor %}</div></div>
+<div class="mc-ph"><h2>My assignments</h2></div>
+<div class="tiles">
+  {% for key,label,kind in [('all','My Assigned Tasks',''),('open','Open',''),('progress','In Progress',''),('pending','Pending Review',''),('returned','Returned','amb'),('overdue','Overdue','red'),('completed','Completed','')] %}
+  <a class="tile {{ kind if w.mine[key] }}" href="/tasks?f={{ key }}"><span>{{ label }}</span><b>{{ w.mine[key] }}</b></a>{% endfor %}
+  {% if w.to_review is not none %}<a class="tile {{ 'amb' if w.to_review }}" href="/tasks/team?f=pending"><span>Waiting for my review</span><b>{{ w.to_review }}</b></a>{% endif %}
 </div>
-{% if w.team %}
-<div class="au-card"><h3>{{ w.team.title }}</h3><div class="au-body">
-  <div class="au-kpis">
-  {% for key,label in [('all','Total Assignments'),('open','Open'),('progress','In Progress'),('pending','Pending Review'),('overdue','Overdue'),('completed','Completed')] %}
-    <a class="au-kpi" href="/tasks/team?f={{ key }}"><b>{{ w.team.counts[key] }}</b><span>{{ label }}</span></a>{% endfor %}
-  </div>
-  <div class="au-scroll"><table style="width:100%;font-size:12.5px;border-collapse:collapse">
-    <thead><tr style="text-align:left"><th>Employee</th><th>Total</th><th>Open</th><th>Pending review</th><th>Overdue</th><th>Completed</th><th>Completion</th></tr></thead>
-    <tbody>{% for p in w.team.people %}<tr style="border-top:1px solid var(--border)"><td style="padding:6px 0"><a href="/tasks/team?who={{ p.id }}&f=all">{{ p.name }}</a></td><td>{{ p.all }}</td><td>{{ p.open }}</td><td>{{ p.pending }}</td><td{% if p.overdue %} style="color:var(--red);font-weight:800"{% endif %}>{{ p.overdue }}</td><td>{{ p.completed }}</td><td>{{ (100 * p.completed / p.all)|round|int if p.all else 0 }}%</td></tr>
-    {% else %}<tr><td colspan="7" class="au-muted">No team assignments yet.</td></tr>{% endfor %}</tbody></table></div>
-</div></div>
-{% endif %}
+
+<div class="mc-ph"><h2>My assigned tasks</h2><a href="/tasks?f=all" style="color:var(--cy);font-size:12px">All my tasks</a></div>
+<div class="lanes">
+  {% for lane in w.lanes %}
+  <section>
+    <div class="lane-h" style="border-color:var(--{{ lane.kind }});color:var(--{{ lane.kind }})"><h3>{{ lane.title }}</h3><b>{{ lane.total }}</b></div>
+    {% for row in lane.rows %}{% set t = row.t %}
+    <a class="tcard" href="/tasks/{{ t.id }}">
+      <span class="tc-code"><b>{{ (t.module or 'TS')[:2]|upper }}</b><span class="mono">{{ t.ref[-3:] }}</span></span>
+      <span class="tc-body"><span class="tc-title">{{ t.title|truncate(70) }}</span><span class="tc-foot"><span>{{ t.status }}</span>
+        {% if row.days is not none %}<b style="color:var(--{{ 'red' if row.days < 0 else 'amb' if row.days <= 3 else 'sub' }})">{{ (-row.days)|string ~ ' days overdue' if row.days < 0 else 'due today' if row.days == 0 else row.days|string ~ ' days left' }}</b>{% endif %}</span></span>
+    </a>
+    {% else %}<div class="mc-muted">Nothing here.</div>{% endfor %}
+    {% if lane.total > lane.rows|length %}<a class="mc-muted" href="/tasks?f=all">{{ lane.total - lane.rows|length }} more</a>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+<div class="mc-grid">
+  <section class="c4"><div class="mc-ph"><h2>Upcoming deadlines</h2></div>
+    {% for t in w.upcoming %}<a class="line" href="/tasks/{{ t.id }}"><span class="mono">{{ t.ref }}</span> {{ t.title|truncate(60) }}<small>{{ t.module }} · due {{ t.due_date }}</small></a>
+    {% else %}<div class="mc-muted">No open deadlines.</div>{% endfor %}</section>
+  <section class="c4"><div class="mc-ph"><h2>My notifications ({{ w.unread }})</h2></div>
+    {% for n in w.notices %}<a class="line" href="{{ n.link }}"><b>{{ n.title }}</b><small>{{ n.body|truncate(90) }}</small></a>
+    {% else %}<div class="mc-muted">Nothing new.</div>{% endfor %}</section>
+  <section class="c4"><div class="mc-ph"><h2>My recent activity</h2></div>
+    {% for e, t in w.activity %}<a class="line" href="/tasks/{{ t.id }}"><span class="mono">{{ t.ref }}</span> {{ e.event }}<small>{{ e.at.strftime('%Y-%m-%d %H:%M') }}</small></a>
+    {% else %}<div class="mc-muted">No activity yet.</div>{% endfor %}</section>
+
+  {% if w.team %}
+  <section class="c12">
+    <div class="mc-ph"><h2>{{ w.team.title }}</h2><span class="mc-muted">Red squares are late</span></div>
+    <div class="tiles">
+    {% for key,label,kind in [('all','Total Assignments',''),('open','Open',''),('progress','In Progress',''),('pending','Pending Review','amb'),('overdue','Overdue','red'),('completed','Completed','')] %}
+      <a class="tile {{ kind if w.team.counts[key] }}" href="/tasks/team?f={{ key }}"><span>{{ label }}</span><b>{{ w.team.counts[key] }}</b></a>{% endfor %}
+    </div>
+    <table>
+      <thead><tr><th>Employee</th><th>Open tasks</th><th>Late</th><th>In review</th><th>Completed</th><th>Completion</th></tr></thead>
+      <tbody>{% for p in w.team.people %}<tr>
+        <td><a href="/tasks/team?who={{ p.id }}&f=all"><b>{{ p.name }}</b></a></td>
+        <td><span class="sq">{% for i in range([p.overdue, 8]|min) %}<i class="late"></i>{% endfor %}{% for i in range([[p.open - p.overdue, 0]|max, 12]|min) %}<i></i>{% endfor %}<span>{{ p.open }}</span></span></td>
+        <td{% if p.overdue %} style="color:var(--red);font-weight:700"{% endif %}>{{ p.overdue }}</td><td>{{ p.pending }}</td><td>{{ p.completed }}</td>
+        <td>{{ (100 * p.completed / p.all)|round|int if p.all else 0 }}%</td></tr>
+      {% else %}<tr><td colspan="6" class="mc-muted">No team assignments yet.</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
 {% endif %}

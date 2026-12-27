@@ -1,177 +1,62 @@
 {% extends "base.html" %}
 {% from "_pagination.html" import render_pagination %}
+{% import "ui/register.html" as reg %}
 {% block title %}Hazard & Risk Log{% endblock %}
 {% block content %}
-
-<!-- Page header -->
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-  <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Reporting · ICAO Annex 19 §5</div>
-    <div class="page-title">Hazard &amp; Risk Log</div>
-    <div class="page-sub" style="margin-bottom:0">All hazards from all sources — voluntary, ASR, audit, investigation</div>
-  </div>
-  <div style="display:flex;gap:7px;flex-wrap:wrap">
-    <a href="/hazard-log/export-excel" class="btn btn-sm" style="background:#065f46;color:#fff">⬇ Export</a>
-    <a href="/hazard-report" class="btn btn-gold btn-sm">+ New Hazard Report</a>
+<div class="mc-ph">
+  <div><h2>Hazard &amp; Risk Log</h2><div class="mc-muted">All hazards from all sources — voluntary, ASR, audit, investigation</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="/hazard-log/export-excel" class="btn btn-sm">Export</a>
+    <a href="/hazard-report" class="btn p btn-sm">New hazard report</a>
   </div>
 </div>
 
-<!-- KPI strip -->
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px">
-  {% set haz_open    = hazards|selectattr('status','eq','Open')|list|length %}
-  {% set haz_assess  = hazards|selectattr('status','eq','Under Assessment')|list|length %}
-  {% set haz_ctrl    = hazards|selectattr('status','eq','Controlled')|list|length %}
-  {% set haz_closed  = hazards|selectattr('status','eq','Closed')|list|length %}
-  {% for label, val, col in [
-    ('Total Hazards',     hazards|length, '#374151'),
-    ('Open',             haz_open,       '#dc2626'),
-    ('Under Assessment', haz_assess,     '#c2610a'),
-    ('Controlled',       haz_ctrl,       '#1d4ed8'),
-    ('Closed',           haz_closed,     '#15803d'),
-  ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);padding:11px 14px;box-shadow:var(--shadow)">
-    <div style="font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
-  </div>
+<div class="tiles">
+  {% for label, val, kind in [
+    ('Total Hazards', hazards|length, ''),
+    ('Open', hazards|selectattr('status','eq','Open')|list|length, 'red'),
+    ('Under Assessment', hazards|selectattr('status','eq','Under Assessment')|list|length, 'amb'),
+    ('Controlled', hazards|selectattr('status','eq','Controlled')|list|length, ''),
+    ('Closed', hazards|selectattr('status','eq','Closed')|list|length, '')] %}
+  <div class="tile {{ kind if val }}"><span>{{ label }}</span><b>{{ val }}</b></div>
   {% endfor %}
 </div>
 
-<!-- Filter bar -->
 <form method="GET" class="fbar">
-  <select name="dept" onchange="this.form.submit()" style="min-width:140px">
-    <option value="">All Departments</option>
-    {% for d in all_departments %}
-    <option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>
-    {% endfor %}
-  </select>
-  <select name="status" onchange="this.form.submit()">
-    <option value="">All Statuses</option>
-    {% for s in ['Open','Under Assessment','Controlled','Closed'] %}
-    <option {% if stat_f==s %}selected{% endif %}>{{ s }}</option>
-    {% endfor %}
-  </select>
-  <select name="classification" onchange="this.form.submit()">
-    <option value="">All Classifications</option>
-    {% for c in ['Operational','Technical','Human Factors','Environmental','Organizational'] %}
-    <option {% if cls_f==c %}selected{% endif %}>{{ c }}</option>
-    {% endfor %}
-  </select>
-  <a href="/hazard-log" class="btn btn-outline btn-sm">Clear</a>
-  <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);border-left:1px solid var(--border);padding-left:10px;margin-left:2px">
-    {{ hazards|length }} hazard(s)
-  </span>
+  <select name="dept" onchange="this.form.submit()"><option value="">All Departments</option>
+    {% for d in all_departments %}<option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  <select name="status" onchange="this.form.submit()"><option value="">All Statuses</option>
+    {% for s in ['Open','Under Assessment','Controlled','Closed'] %}<option {% if stat_f==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <select name="classification" onchange="this.form.submit()"><option value="">All Classifications</option>
+    {% for c in ['Operational','Technical','Human Factors','Environmental','Organizational'] %}<option {% if cls_f==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <a href="/hazard-log" class="btn btn-sm">Clear</a>
 </form>
 
-<!-- Hazard table -->
-<div class="card" style="padding:0">
-  <div class="tbl-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th style="width:110px">Hazard Ref</th>
-          <th style="width:90px">Source</th>
-          <th style="width:80px">Dept</th>
-          <th>Generic Hazard / Description</th>
-          <th>Classification</th>
-          <th style="width:80px;text-align:center">Initial Risk</th>
-          <th style="width:80px;text-align:center">Residual</th>
-          <th style="width:60px;text-align:center">Actions</th>
-          <th style="width:100px">Status</th>
-          <th style="width:130px"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for h in hazards %}
-        {% set open_act = h.actions|selectattr('status','ne','Closed')|list|length %}
-        {% set is_intol = h.risks and h.risks[0].initial_tolerance=='INTOLERABLE' and h.status=='Open' %}
-        <tr class="{% if is_intol %}row-danger{% endif %}">
-          <td>
-            <span class="ctrl-num">{{ h.id }}</span>
-            <div style="font-size:9px;color:var(--muted2);margin-top:2px;font-family:'IBM Plex Mono',monospace">{{ h.created_at.strftime('%d %b %Y') }}</div>
-          </td>
-          <td>
-            <span class="badge b-gray" style="font-size:9.5px">{{ h.source }}</span>
-          </td>
-          <td style="font-size:11px;font-weight:700;color:var(--navy)">{{ h.department.code if h.department else '—' }}</td>
-          <td style="max-width:220px">
-            <div style="font-size:12.5px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-              {{ (h.generic_hazard or h.specific_components or '—')[:70] }}
-            </div>
-            {% if h.consequences %}
-            <div style="font-size:10px;color:var(--muted);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ h.consequences[:55] }}</div>
-            {% endif %}
-          </td>
-          <td>
-            {% if h.classification %}
-            {% set cls_colors = {'Operational':'b-blue','Technical':'b-navy','Human Factors':'b-purple','Environmental':'b-green','Organizational':'b-gray'} %}
-            <span class="badge {{ cls_colors.get(h.classification,'b-gray') }}" style="font-size:9.5px">{{ h.classification }}</span>
-            {% else %}<span style="color:var(--muted2);font-size:11px">—</span>{% endif %}
-          </td>
-          <td style="text-align:center">
-            {% if h.risks %}
-            {% set r = h.risks[0] %}
-            <a href="/risk/{{ r.id }}" style="text-decoration:none;display:inline-block">
-              <div style="font-size:20px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-                color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
-                {{ r.initial_risk_index }}
-              </div>
-              <div style="margin-top:2px">
-                <span class="badge {% if r.initial_tolerance=='INTOLERABLE' %}b-red{% elif r.initial_tolerance=='TOLERABLE' %}b-yellow{% else %}b-green{% endif %}" style="font-size:8.5px">
-                  {% if r.initial_tolerance=='INTOLERABLE' %}INTOL{% elif r.initial_tolerance=='TOLERABLE' %}TOL{% else %}ACC{% endif %}
-                </span>
-              </div>
-            </a>
-            {% else %}
-            <span style="color:var(--muted2);font-size:10.5px">No RA</span>
-            {% endif %}
-          </td>
-          <td style="text-align:center">
-            {% if h.risks and h.risks[0].residual_risk_index %}
-            {% set r = h.risks[0] %}
-            <div style="font-size:18px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-              color:{% if r.residual_tolerance=='INTOLERABLE' %}var(--red){% elif r.residual_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
-              {{ r.residual_risk_index }}
-            </div>
-            {% else %}
-            <span style="color:var(--muted2);font-size:10.5px">Pending</span>
-            {% endif %}
-          </td>
-          <td style="text-align:center">
-            {% if open_act > 0 %}
-            <span class="badge b-yellow" style="font-size:10px">{{ open_act }}</span>
-            {% else %}
-            <span style="color:var(--muted2);font-size:11px">—</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if h.status=='Open' %}<span class="badge b-red">Open</span>
-            {% elif h.status=='Under Assessment' %}<span class="badge b-yellow">Assessment</span>
-            {% elif h.status in ('Actioned','Awaiting Safety Approval') %}<span class="badge b-blue">Actioned</span>
-            {% elif h.status=='Controlled' or h.status=='Closed' %}<span class="badge b-green">{{ h.status }}</span>
-            {% else %}<span class="badge b-gray">{{ h.status }}</span>{% endif %}
-          </td>
-          <td style="white-space:nowrap">
-            <a href="/hazard-log/{{ h.id }}" class="btn btn-nav btn-sm">Open →</a>
-            {% if h.linked_report_id %}
-            <a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank"
-               class="btn btn-sm" style="background:var(--navy3);color:var(--gold);border:1px solid var(--gold)" title="ICAO PDF">PDF</a>
-            {% endif %}
-            <form method="POST" action="/delete/hazard/{{ h.id }}" style="display:inline"
-                  onsubmit="return confirm('Delete Hazard {{ h.id }}?\nLinked Risks, Controls and Actions will also be removed.')">
-              <button type="submit" class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
-            </form>
-          </td>
-        </tr>
-        {% else %}
-        <tr>
-          <td colspan="10" style="text-align:center;color:var(--muted);padding:36px;font-size:13px">
-            No hazards recorded. <a href="/hazard-report" style="color:var(--navy);font-weight:700">Submit a report →</a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+<div class="reg reg-panel">
+  {{ reg.bar([('source','All sources')], 'Search this page') }}
+  <div class="reg-scroll"><table class="reg-tb">
+    <thead><tr><th data-sort style="width:32%">Hazard</th><th data-sort data-col>Source</th><th data-sort data-col>Department</th><th data-sort data-col>Classification</th>
+      <th data-sort data-col>Initial risk</th><th data-sort data-col>Residual</th><th data-sort data-col>Open actions</th><th data-sort data-col>Status</th><th data-nodrawer></th></tr></thead>
+    <tbody>
+    {% for h in hazards %}
+    {% set open_act = h.actions|selectattr('status','ne','Closed')|list|length %}{% set r = h.risks[0] if h.risks else None %}
+    <tr data-href="/hazard-log/{{ h.id }}" data-f-source="{{ h.source or '' }}">
+      <td class="t"><a href="/hazard-log/{{ h.id }}">{{ (h.generic_hazard or h.specific_components or '—')|truncate(80) }}</a><span class="ref">{{ h.id }} · {{ h.created_at.strftime('%d %b %Y') }}</span></td>
+      <td>{{ h.source or '—' }}</td>
+      <td>{{ h.department.code if h.department else '—' }}</td>
+      <td>{{ h.classification or '—' }}</td>
+      <td>{% if r %}<a href="/risk/{{ r.id }}">{{ reg.risk(r.initial_risk_index, r.initial_tolerance) }}</a>{% else %}<span class="mc-muted">No RA</span>{% endif %}</td>
+      <td>{{ reg.risk(r.residual_risk_index if r else None, r.residual_tolerance if r else None) }}</td>
+      <td>{{ open_act or '—' }}</td>
+      <td><span class="badge {{ 'b-red' if h.status=='Open' else 'b-yellow' if h.status=='Under Assessment' else 'b-blue' if h.status in ('Actioned','Awaiting Safety Approval') else 'b-green' if h.status in ('Controlled','Closed') else 'b-gray' }}">{{ h.status }}</span></td>
+      <td style="white-space:nowrap">
+        {% if h.linked_report_id %}<a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank" class="btn btn-xs" title="ICAO PDF">PDF</a>{% endif %}
+        <form method="POST" action="/delete/hazard/{{ h.id }}" style="display:inline" onsubmit="return confirm('Delete Hazard {{ h.id }}?\nLinked Risks, Controls and Actions will also be removed.')">
+          <button type="submit" class="btn btn-xs btn-danger" aria-label="Delete {{ h.id }}">Delete</button></form></td>
+    </tr>
+    {% else %}<tr><td colspan="9" class="reg-empty">No hazards recorded. <a href="/hazard-report">Submit a report</a></td></tr>{% endfor %}
+    </tbody></table></div>
+  {{ reg.foot() }}
 </div>
 {{ render_pagination(pagination) }}
 {% endblock %}

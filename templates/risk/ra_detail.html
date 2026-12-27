@@ -4,48 +4,48 @@
 <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
   <a href="/risk-assessments" style="color:var(--muted);font-size:13px">← Risk Assessments</a>
   <div style="display:flex;gap:8px;align-items:center">
-    <a href="/risk-assessments/{{ ra.id }}/print" target="_blank" class="btn btn-nav" style="background:#065f46">🖨 Print / Export PDF</a>
-    <a href="/pdf/risk-assessment/{{ ra.id }}" target="_blank" class="btn btn-sm" style="background:#0a1628;color:#c9a84c;border:1.5px solid #c9a84c" title="ICAO/IOSA Controlled Document PDF">📄 ICAO PDF</a>
+    <a href="/risk-assessments/{{ ra.id }}/print" target="_blank" class="btn btn-nav" style="background:var(--fill-grn)">Print / Export PDF</a>
+    <a href="/pdf/risk-assessment/{{ ra.id }}" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="ICAO/IOSA Controlled Document PDF">ICAO PDF</a>
     {% if ra.hazard %}<a href="/hazard-log/{{ ra.hazard.id }}" style="color:var(--muted);font-size:13px">Hazard: {{ ra.hazard.id }}</a>{% endif %}
   </div>
 </div>
 
 <!-- Header banner -->
-<div style="background:var(--navy);color:#fff;border-radius:12px;padding:20px 28px;margin-bottom:20px">
+<div style="background:var(--navy);color:#fff;border-radius:2px;padding:20px 28px;margin-bottom:20px">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
     <div>
-      <div style="font-size:11px;color:rgba(255,255,255,.5);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">
+      <div style="font-size:12px;color:rgba(255,255,255,.5);letter-spacing:0;text-transform:none;margin-bottom:4px">
         AviaS · Safety Department · AviaS/SMS/001 Rev 01
       </div>
       <div style="font-size:22px;font-weight:800;margin-bottom:4px">{{ ra.title }}</div>
       <div style="font-size:13px;color:rgba(255,255,255,.7)">
-        Control No: <strong style="color:var(--gold)">{{ ra.control_number }}</strong> ·
+        Control No: <strong style="color:var(--cy)">{{ ra.control_number }}</strong> ·
         Assessed: {{ ra.assessment_date }} ·
         Review: {{ ra.next_review_date or '—' }}
       </div>
     </div>
     <div style="text-align:right">
       <div style="display:flex;gap:10px;align-items:center">
-        {% if worst_initial=='INTOLERABLE' %}<span style="background:#dc2626;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">INTOLERABLE BEFORE</span>
-        {% elif worst_initial=='TOLERABLE' %}<span style="background:#d97706;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">TOLERABLE BEFORE</span>
-        {% elif worst_initial=='ACCEPTABLE' %}<span style="background:#15803d;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">ACCEPTABLE BEFORE</span>{% endif %}
+        {% if worst_initial=='INTOLERABLE' %}<span style="background:var(--fill-red);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">INTOLERABLE BEFORE</span>
+        {% elif worst_initial=='TOLERABLE' %}<span style="background:var(--fill-amb);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">TOLERABLE BEFORE</span>
+        {% elif worst_initial=='ACCEPTABLE' %}<span style="background:var(--fill-grn);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">ACCEPTABLE BEFORE</span>{% endif %}
 
         <span style="color:rgba(255,255,255,.5);font-size:18px">→</span>
 
-        {% if worst_residual=='INTOLERABLE' %}<span style="background:#dc2626;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">INTOLERABLE AFTER</span>
-        {% elif worst_residual=='TOLERABLE' %}<span style="background:#d97706;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">TOLERABLE AFTER</span>
-        {% elif worst_residual=='ACCEPTABLE' %}<span style="background:#15803d;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px;font-weight:800">ACCEPTABLE AFTER</span>
-        {% else %}<span style="background:#374151;color:#fff;padding:4px 12px;border-radius:6px;font-size:12px">RESIDUAL PENDING</span>{% endif %}
+        {% if worst_residual=='INTOLERABLE' %}<span style="background:var(--fill-red);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">INTOLERABLE AFTER</span>
+        {% elif worst_residual=='TOLERABLE' %}<span style="background:var(--fill-amb);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">TOLERABLE AFTER</span>
+        {% elif worst_residual=='ACCEPTABLE' %}<span style="background:var(--fill-grn);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:800">ACCEPTABLE AFTER</span>
+        {% else %}<span style="background:var(--solid);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px">RESIDUAL PENDING</span>{% endif %}
       </div>
       <!-- Lifecycle status indicator -->
       <div style="margin-top:8px">
-        {% if ra.status=='Closed' %}<span style="background:#15803d;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● CLOSED</span>
-        {% elif ra.status=='Active' %}<span style="background:#1e40af;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● ACTIVE</span>
-        {% elif ra.status=='Submitted' %}<span style="background:#0891b2;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● SUBMITTED</span>
-        {% elif ra.status=='Under Review' %}<span style="background:#d97706;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● UNDER REVIEW</span>
-        {% elif ra.status=='Archived' %}<span style="background:#6b7280;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● ARCHIVED</span>
-        {% else %}<span style="background:#9ca3af;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:800">● DRAFT</span>{% endif %}
-        {% if ra.revision %}<span style="margin-left:6px;background:rgba(255,255,255,.15);color:#fff;padding:3px 10px;border-radius:20px;font-size:11px">REV{{ ra.revision }}</span>{% endif %}
+        {% if ra.status=='Closed' %}<span style="background:var(--fill-grn);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● CLOSED</span>
+        {% elif ra.status=='Active' %}<span style="background:var(--fill-cy);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● ACTIVE</span>
+        {% elif ra.status=='Submitted' %}<span style="background:var(--fill-cy);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● SUBMITTED</span>
+        {% elif ra.status=='Under Review' %}<span style="background:var(--fill-amb);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● UNDER REVIEW</span>
+        {% elif ra.status=='Archived' %}<span style="background:var(--fill-gry);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● ARCHIVED</span>
+        {% else %}<span style="background:var(--ct);color:#fff;padding:5px 14px;border-radius:2px;font-size:12px;font-weight:800">● DRAFT</span>{% endif %}
+        {% if ra.revision %}<span style="margin-left:6px;background:rgba(255,255,255,.15);color:#fff;padding:3px 10px;border-radius:2px;font-size:12px">REV{{ ra.revision }}</span>{% endif %}
         {% if ra.management_acceptance %}<span class="badge {% if ra.management_acceptance=='Accepted' %}b-green{% elif ra.management_acceptance=='Not Accepted' %}b-red{% else %}b-yellow{% endif %}" style="margin-left:6px">{{ ra.management_acceptance }}</span>{% endif %}
       </div>
     </div>
@@ -56,29 +56,29 @@
 <div class="card" style="padding:14px 20px;margin-bottom:18px">
   <!-- Step flow -->
   <div style="display:flex;align-items:center;gap:4px;margin-bottom:14px;flex-wrap:wrap">
-    {% set steps = [('Draft','Draft','#9ca3af'),('Submitted','Submitted','#0891b2'),('Active','Active','#1e40af'),('Under Review','Under Review','#d97706'),('Closed','Closed','#15803d')] %}
+    {% set steps = [('Draft','Draft','var(--sub)'),('Submitted','Submitted','var(--cy)'),('Active','Active','var(--cy)'),('Under Review','Under Review','var(--amb)'),('Closed','Closed','var(--grn)')] %}
     {% set status_order = ['Draft','Submitted','Active','Under Review','Closed','Archived'] %}
     {% set cur_idx = status_order.index(ra.status) if ra.status in status_order else 0 %}
     {% for s_key, s_label, s_color in steps %}
       {% set s_idx = status_order.index(s_key) %}
-      <span style="padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;
+      <span style="padding:5px 14px;border-radius:2px;font-size:12px;font-weight:700;
         {% if ra.status == s_key %}background:{{ s_color }};color:#fff
         {% elif cur_idx > s_idx %}background:{{ s_color }}30;color:{{ s_color }};border:1px solid {{ s_color }}50
-        {% else %}background:#f3f4f6;color:#9ca3af{% endif %}">
+        {% else %}background:var(--ln);color:var(--sub){% endif %}">
         {{ s_label }}
       </span>
       {% if not loop.last %}<span style="color:#d1d5db;font-size:14px">→</span>{% endif %}
     {% endfor %}
-    {% if ra.revision %}<span style="margin-left:8px;font-size:11px;color:var(--muted);font-weight:700">REV{{ ra.revision }}</span>{% endif %}
+    {% if ra.revision %}<span style="margin-left:8px;font-size:12px;color:var(--muted);font-weight:700">REV{{ ra.revision }}</span>{% endif %}
   </div>
 
   <!-- Dates row -->
   <div style="display:flex;gap:24px;font-size:12px;color:var(--muted);margin-bottom:14px;flex-wrap:wrap">
-    <span>📅 Assessed: <strong style="color:#374151">{{ ra.assessment_date or '—' }}</strong></span>
-    {% if ra.submitted_date %}<span>📤 Submitted: <strong style="color:#374151">{{ ra.submitted_date }}</strong></span>{% endif %}
-    {% if ra.activated_date %}<span>▶ Activated: <strong style="color:#374151">{{ ra.activated_date }}</strong></span>{% endif %}
-    {% if ra.next_review_date %}<span>🔁 Next Review: <strong style="color:{% if ra.next_review_date <= now.strftime('%Y-%m-%d') %}#dc2626{% else %}#374151{% endif %}">{{ ra.next_review_date }}</strong></span>{% endif %}
-    {% if ra.closed_date %}<span>✓ Closed: <strong style="color:#15803d">{{ ra.closed_date }}</strong></span>{% endif %}
+    <span>Assessed: <strong style="color:var(--ink)">{{ ra.assessment_date or '—' }}</strong></span>
+    {% if ra.submitted_date %}<span>Submitted: <strong style="color:var(--ink)">{{ ra.submitted_date }}</strong></span>{% endif %}
+    {% if ra.activated_date %}<span>▶ Activated: <strong style="color:var(--ink)">{{ ra.activated_date }}</strong></span>{% endif %}
+    {% if ra.next_review_date %}<span>Next Review: <strong style="color:{% if ra.next_review_date <= now.strftime('%Y-%m-%d') %}var(--red){% else %}var(--ink){% endif %}">{{ ra.next_review_date }}</strong></span>{% endif %}
+    {% if ra.closed_date %}<span>✓ Closed: <strong style="color:var(--grn)">{{ ra.closed_date }}</strong></span>{% endif %}
   </div>
 
   <!-- Action buttons — only show what's valid for current status -->
@@ -87,9 +87,9 @@
     {% if ra.status == 'Draft' %}
       <!-- Submit -->
       <form method="POST" action="/risk-assessments/{{ ra.id }}/submit">
-        <button type="submit" class="btn btn-nav" style="background:#1e40af"
+        <button type="submit" class="btn btn-nav" style="background:var(--fill-cy)"
           {% if not ra.rows %}title="Add risk rows first (Step 2)" disabled style="opacity:.5"{% endif %}>
-          📤 Submit for Review
+          Submit for Review
         </button>
       </form>
       <!-- Continue wizard -->
@@ -101,7 +101,7 @@
     {% if ra.status in ('Submitted', 'Active') %}
       <!-- Send for review -->
       <form method="POST" action="/risk-assessments/{{ ra.id }}/send-review">
-        <button type="submit" class="btn btn-outline" style="border-color:#d97706;color:#d97706">🔁 Send for Review</button>
+        <button type="submit" class="btn btn-outline" style="border-color:var(--amb);color:var(--amb)">Send for Review</button>
       </form>
       <!-- Edit (wizard) -->
       {% if ra.hazard %}
@@ -112,25 +112,25 @@
     {% if ra.status == 'Under Review' %}
       <!-- Reactivate -->
       <form method="POST" action="/risk-assessments/{{ ra.id }}/reactivate">
-        <button type="submit" class="btn btn-nav" style="background:#1e40af">▶ Reactivate</button>
+        <button type="submit" class="btn btn-nav" style="background:var(--fill-cy)">▶ Reactivate</button>
       </form>
       <!-- Reassess (new revision) -->
       <form method="POST" action="/risk-assessments/{{ ra.id }}/reassess">
-        <button type="submit" class="btn btn-outline" style="border-color:#7c3aed;color:#7c3aed">🔄 Reassess (New Revision)</button>
+        <button type="submit" class="btn btn-outline" style="border-color:var(--vio);color:var(--vio)">Reassess (New Revision)</button>
       </form>
     {% endif %}
 
     {% if ra.status in ('Active', 'Under Review') %}
       <!-- Closure check -->
-      <a href="/risk-assessments/{{ ra.id }}/closure-check" class="btn btn-outline" style="border-color:#15803d;color:#15803d">✓ Check Closure Conditions</a>
+      <a href="/risk-assessments/{{ ra.id }}/closure-check" class="btn btn-outline" style="border-color:var(--grn);color:var(--grn)">✓ Check Closure Conditions</a>
     {% endif %}
 
     {% if ra.status == 'Closed' %}
-      <span style="font-size:13px;color:#15803d;font-weight:700">✓ This Risk Assessment is closed. Reassess to create a new revision.</span>
+      <span style="font-size:13px;color:var(--grn);font-weight:700">✓ This Risk Assessment is closed. Reassess to create a new revision.</span>
     {% endif %}
 
     <!-- Print always available -->
-    <a href="/risk-assessments/{{ ra.id }}/print" target="_blank" class="btn btn-outline" style="margin-left:auto">🖨 Print PDF</a>
+    <a href="/risk-assessments/{{ ra.id }}/print" target="_blank" class="btn btn-outline" style="margin-left:auto">Print PDF</a>
 
   </div>
 </div>
@@ -139,7 +139,7 @@
 <div class="card" style="margin-bottom:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
     <div class="card-title" style="margin-bottom:0">General Information & Signatories</div>
-    <span style="font-size:11px;color:var(--muted)">All fields editable — click Save to update</span>
+    <span style="font-size:12px;color:var(--muted)">All fields editable — click Save to update</span>
   </div>
 
   <form method="POST" action="/risk-assessments/{{ ra.id }}/update">
@@ -234,66 +234,66 @@
 
     <!-- Signatories — editable table -->
     <div style="margin-bottom:16px">
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:10px">Signatories</div>
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Signatories</div>
       <table style="width:100%;font-size:13px;border-collapse:collapse">
         <thead>
           <tr>
-            <th style="background:var(--navy);color:#fff;padding:10px 14px;text-align:left;width:140px;border-radius:6px 0 0 0"></th>
+            <th style="background:var(--navy);color:#fff;padding:10px 14px;text-align:left;width:140px;border-radius:2px 0 0 0"></th>
             <th style="background:var(--navy);color:#fff;padding:10px 14px;text-align:left">Name</th>
-            <th style="background:var(--navy);color:#fff;padding:10px 14px;text-align:left;border-radius:0 6px 0 0">Position / Title</th>
+            <th style="background:var(--navy);color:#fff;padding:10px 14px;text-align:left;border-radius:0 2px 0 0">Position / Title</th>
           </tr>
         </thead>
         <tbody>
-          <tr style="background:#fafbfe">
-            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Prepared By</td>
+          <tr style="background:var(--p2)">
+            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Prepared By</td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="prepared_by_name"
                      value="{{ ra.prepared_by_name or '' }}"
                      placeholder="Full name"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="prepared_by_position"
                      value="{{ ra.prepared_by_position or '' }}"
                      placeholder="e.g. Safety Officer"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
           </tr>
           <tr>
-            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Review By</td>
+            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Review By</td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="reviewed_by_name"
                      value="{{ ra.reviewed_by_name or '' }}"
                      placeholder="Full name"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="reviewed_by_position"
                      value="{{ ra.reviewed_by_position or '' }}"
                      placeholder="e.g. Safety Manager"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
           </tr>
-          <tr style="background:#fafbfe">
-            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--navy)">Approval By</td>
+          <tr style="background:var(--p2)">
+            <td style="padding:10px 14px;border:1px solid var(--border);font-weight:700;color:var(--ink)">Approval By</td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="approved_by_name"
                      value="{{ ra.approved_by_name or '' }}"
                      placeholder="Full name"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
             <td style="padding:6px 10px;border:1px solid var(--border)">
               <input type="text" name="approved_by_position"
                      value="{{ ra.approved_by_position or '' }}"
                      placeholder="e.g. Accountable Manager"
-                     style="width:100%;border:1.5px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;font-family:inherit;background:#fff"/>
+                     style="width:100%;border:1.5px solid var(--border);border-radius:2px;padding:7px 10px;font-size:13px;font-family:inherit;background:var(--pn)"/>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <button type="submit" class="btn btn-nav">💾 Save General Information</button>
+    <button type="submit" class="btn btn-nav">Save General Information</button>
 
   </form>
 </div>
@@ -302,45 +302,45 @@
 <div class="card" style="margin-bottom:18px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
     <div class="card-title" style="margin:0">Risk Assessment Table ({{ ra.rows|length }} row{{ 's' if ra.rows|length != 1 }})</div>
-    {% if ra.hazard %}<a href="/risk-assessments/{{ ra.id }}#add-row" style="font-size:12px;color:var(--navy);font-weight:700">+ Add Row ↓</a>{% endif %}
+    {% if ra.hazard %}<a href="/risk-assessments/{{ ra.id }}#add-row" style="font-size:12px;color:var(--ink);font-weight:700">+ Add Row ↓</a>{% endif %}
   </div>
   <div class="tbl-wrap">
     <table style="font-size:12px">
       <thead>
         <tr style="background:var(--navy);color:#fff">
-          <th style="padding:8px;border:1px solid #374151">SEQ</th>
-          <th style="padding:8px;border:1px solid #374151">Type of Activity</th>
-          <th style="padding:8px;border:1px solid #374151">Generic Hazard</th>
-          <th style="padding:8px;border:1px solid #374151">Specific Components</th>
-          <th style="padding:8px;border:1px solid #374151">Consequences</th>
-          <th style="padding:8px;border:1px solid #374151;background:#92400e">L</th>
-          <th style="padding:8px;border:1px solid #374151;background:#92400e">S</th>
-          <th style="padding:8px;border:1px solid #374151;background:#92400e">Risk Index</th>
-          <th style="padding:8px;border:1px solid #374151">Existing Controls<br><span style="font-weight:400;font-size:9px;color:#cbd5e1">(existing barriers)</span></th>
-          <th style="padding:8px;border:1px solid #374151">Further Mitigation Measures</th>
-          <th style="padding:8px;border:1px solid #374151;background:#065f46">L</th>
-          <th style="padding:8px;border:1px solid #374151;background:#065f46">S</th>
-          <th style="padding:8px;border:1px solid #374151;background:#065f46">Risk Index</th>
-          {% if ra.status != 'Archived' %}<th style="padding:8px;border:1px solid #374151;background:#1e3a5f;width:48px"></th>{% endif %}
+          <th style="padding:8px;border:1px solid var(--ct)">SEQ</th>
+          <th style="padding:8px;border:1px solid var(--ct)">Type of Activity</th>
+          <th style="padding:8px;border:1px solid var(--ct)">Generic Hazard</th>
+          <th style="padding:8px;border:1px solid var(--ct)">Specific Components</th>
+          <th style="padding:8px;border:1px solid var(--ct)">Consequences</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-amb)">L</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-amb)">S</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-amb)">Risk Index</th>
+          <th style="padding:8px;border:1px solid var(--ct)">Existing Controls<br><span style="font-weight:400;font-size:12px;color:#cbd5e1">(existing barriers)</span></th>
+          <th style="padding:8px;border:1px solid var(--ct)">Further Mitigation Measures</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-grn)">L</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-grn)">S</th>
+          <th style="padding:8px;border:1px solid var(--ct);background:var(--fill-grn)">Risk Index</th>
+          {% if ra.status != 'Archived' %}<th style="padding:8px;border:1px solid var(--ct);background:var(--solid);width:48px"></th>{% endif %}
         </tr>
       </thead>
       <tbody>
         {% for row in ra.rows %}
         <!-- ── View row ── -->
         <tr id="view-row-{{ row.id }}">
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:800;background:#f8f9fc">{{ row.seq_num }}</td>
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:800;background:var(--p2)">{{ row.seq_num }}</td>
           <td style="border:1px solid var(--border);padding:8px">{{ row.type_of_activity or '—' }}</td>
           <td style="border:1px solid var(--border);padding:8px">{{ row.generic_hazard or '—' }}</td>
           <td style="border:1px solid var(--border);padding:8px;max-width:180px">{{ row.specific_components or '—' }}</td>
           <td style="border:1px solid var(--border);padding:8px;max-width:180px">{{ row.consequences or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:#fef3c7">{{ row.likelihood_initial or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:#fef3c7">{{ row.severity_initial or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;background:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#fee2e2{% elif row.risk_tolerance_initial=='TOLERABLE' %}#fef9c3{% elif row.risk_tolerance_initial=='ACCEPTABLE' %}#dcfce7{% else %}#f8f9fc{% endif %}">
-            <div style="font-weight:800;font-size:16px;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_initial=='TOLERABLE' %}#b45309{% elif row.risk_tolerance_initial=='ACCEPTABLE' %}#15803d{% else %}#374151{% endif %}">
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:var(--byel)">{{ row.likelihood_initial or '—' }}</td>
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:var(--byel)">{{ row.severity_initial or '—' }}</td>
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;background:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--bred){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--byel){% elif row.risk_tolerance_initial=='ACCEPTABLE' %}var(--bgrn){% else %}var(--p2){% endif %}">
+            <div style="font-weight:800;font-size:16px;color:{% if row.risk_tolerance_initial=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_initial=='TOLERABLE' %}var(--amb){% elif row.risk_tolerance_initial=='ACCEPTABLE' %}var(--grn){% else %}var(--ink){% endif %}">
               {{ row.risk_index_initial or '—' }}
             </div>
-            <div style="font-size:10px;color:var(--muted)">{{ row.risk_tolerance_initial or '' }}</div>
-            {% if row.risk_id %}<a href="/risk/{{ row.risk_id }}" style="font-size:10px;color:#1d4ed8">Risk →</a>{% endif %}
+            <div style="font-size:12px;color:var(--muted)">{{ row.risk_tolerance_initial or '' }}</div>
+            {% if row.risk_id %}<a href="/risk/{{ row.risk_id }}" style="font-size:12px;color:var(--cy)">Risk →</a>{% endif %}
           </td>
           <!-- Existing Controls cell -->
           <td style="border:1px solid var(--border);padding:6px 8px;min-width:160px;vertical-align:top">
@@ -348,13 +348,13 @@
             {% if ctrl_count > 0 %}
               <div style="margin-bottom:5px">
                 {% for c in row.controls %}
-                <div style="font-size:11px;color:#111827;line-height:1.4;margin-bottom:3px;padding:3px 0;{% if not loop.last %}border-bottom:1px solid #f3f4f6{% endif %}">
-                  <span style="font-size:9px;font-weight:700;padding:1px 5px;border-radius:3px;background:#dbeafe;color:#1e40af;margin-right:4px">{{ c.category or '?' }}</span>
+                <div style="font-size:12px;color:var(--ink);line-height:1.4;margin-bottom:3px;padding:3px 0;{% if not loop.last %}border-bottom:1px solid var(--ln){% endif %}">
+                  <span style="font-size:12px;font-weight:700;padding:1px 5px;border-radius:2px;background:var(--bcy);color:var(--cy);margin-right:4px">{{ c.category or '?' }}</span>
                   {{ (c.description or '')[:55] }}{% if c.description and c.description|length > 55 %}…{% endif %}
                   {% if c.effectiveness %}
-                  <span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;margin-left:3px;
-                    background:{% if c.effectiveness=='Effective' %}#dcfce7{% elif c.effectiveness=='Partially Effective' %}#fef3c7{% else %}#fee2e2{% endif %};
-                    color:{% if c.effectiveness=='Effective' %}#15803d{% elif c.effectiveness=='Partially Effective' %}#b45309{% else %}#dc2626{% endif %}">
+                  <span style="font-size:12px;font-weight:600;padding:1px 5px;border-radius:2px;margin-left:3px;
+                    background:{% if c.effectiveness=='Effective' %}var(--bgrn){% elif c.effectiveness=='Partially Effective' %}var(--byel){% else %}var(--bred){% endif %};
+                    color:{% if c.effectiveness=='Effective' %}var(--grn){% elif c.effectiveness=='Partially Effective' %}var(--amb){% else %}var(--red){% endif %}">
                     {{ c.effectiveness[:7] }}</span>
                   {% endif %}
                 </div>
@@ -362,117 +362,117 @@
               </div>
             {% endif %}
             {% if row.current_defenses and ctrl_count == 0 %}
-              <div style="font-size:11px;color:#374151;margin-bottom:5px;line-height:1.4">{{ row.current_defenses[:80] }}{% if row.current_defenses|length > 80 %}…{% endif %}</div>
+              <div style="font-size:12px;color:var(--ink);margin-bottom:5px;line-height:1.4">{{ row.current_defenses[:80] }}{% if row.current_defenses|length > 80 %}…{% endif %}</div>
             {% endif %}
             {% if ra.status != 'Archived' %}
             <button type="button" onclick="openCtrlModal('ctrl-modal-{{ row.id }}')"
-              style="font-size:10px;font-weight:700;padding:3px 10px;border-radius:4px;cursor:pointer;border:1.5px solid {% if ctrl_count > 0 %}#1d4ed8{% else %}#9ca3af{% endif %};background:{% if ctrl_count > 0 %}#eff6ff{% else %}#f9fafb{% endif %};color:{% if ctrl_count > 0 %}#1d4ed8{% else %}#6b7280{% endif %}">
+              style="font-size:12px;font-weight:700;padding:3px 10px;border-radius:2px;cursor:pointer;border:1.5px solid {% if ctrl_count > 0 %}var(--cy){% else %}var(--ct){% endif %};background:{% if ctrl_count > 0 %}var(--p2){% else %}var(--p2){% endif %};color:{% if ctrl_count > 0 %}var(--cy){% else %}var(--sub){% endif %}">
               {% if ctrl_count > 0 %}✎ {{ ctrl_count }} Control{{ 's' if ctrl_count != 1 }}{% else %}+ Add Control{% endif %}
             </button>
             {% elif ctrl_count == 0 %}
-              <span style="font-size:11px;color:#9ca3af;font-style:italic">None</span>
+              <span style="font-size:12px;color:var(--sub);font-style:italic">None</span>
             {% endif %}
           </td>
           <td style="border:1px solid var(--border);padding:8px;max-width:160px">{{ row.further_mitigations or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:#f0fdf4">{{ row.likelihood_residual or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:#f0fdf4">{{ row.severity_residual or '—' }}</td>
-          <td style="border:1px solid var(--border);padding:8px;text-align:center;background:{% if row.risk_tolerance_residual=='INTOLERABLE' %}#fee2e2{% elif row.risk_tolerance_residual=='TOLERABLE' %}#fef9c3{% elif row.risk_tolerance_residual=='ACCEPTABLE' %}#dcfce7{% else %}#f8f9fc{% endif %}">
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:var(--bgrn)">{{ row.likelihood_residual or '—' }}</td>
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;font-weight:700;background:var(--bgrn)">{{ row.severity_residual or '—' }}</td>
+          <td style="border:1px solid var(--border);padding:8px;text-align:center;background:{% if row.risk_tolerance_residual=='INTOLERABLE' %}var(--bred){% elif row.risk_tolerance_residual=='TOLERABLE' %}var(--byel){% elif row.risk_tolerance_residual=='ACCEPTABLE' %}var(--bgrn){% else %}var(--p2){% endif %}">
             {% if row.risk_index_residual %}
-            <div style="font-weight:800;font-size:16px;color:{% if row.risk_tolerance_residual=='INTOLERABLE' %}#dc2626{% elif row.risk_tolerance_residual=='TOLERABLE' %}#b45309{% else %}#15803d{% endif %}">
+            <div style="font-weight:800;font-size:16px;color:{% if row.risk_tolerance_residual=='INTOLERABLE' %}var(--red){% elif row.risk_tolerance_residual=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
               {{ row.risk_index_residual }}
             </div>
-            <div style="font-size:10px;color:var(--muted)">{{ row.risk_tolerance_residual or '' }}</div>
-            {% else %}<span style="color:#9ca3af;font-size:11px">Pending</span>{% endif %}
+            <div style="font-size:12px;color:var(--muted)">{{ row.risk_tolerance_residual or '' }}</div>
+            {% else %}<span style="color:var(--sub);font-size:12px">Pending</span>{% endif %}
           </td>
           {% if ra.status != 'Archived' %}
-          <td style="border:1px solid var(--border);padding:6px;text-align:center;background:#f8f9fc">
+          <td style="border:1px solid var(--border);padding:6px;text-align:center;background:var(--p2)">
             <button type="button" onclick="toggleRowEdit({{ row.id }})"
               title="Edit this row"
-              style="font-size:12px;padding:5px 8px;border-radius:5px;cursor:pointer;border:1.5px solid #d1d5db;background:#fff;color:#374151;font-weight:700;line-height:1">✎</button>
+              style="font-size:12px;padding:5px 8px;border-radius:2px;cursor:pointer;border:1.5px solid var(--cy);background:var(--pn);color:var(--ink);font-weight:700;line-height:1">✎</button>
           </td>
           {% endif %}
         </tr>
 
         <!-- ── Inline edit row (hidden by default) ── -->
         {% if ra.status != 'Archived' %}
-        <tr id="edit-row-{{ row.id }}" style="display:none;background:#f0f4ff">
-          <td colspan="14" style="padding:0;border:2px solid #1d4ed8">
+        <tr id="edit-row-{{ row.id }}" style="display:none;background:var(--p2)">
+          <td colspan="14" style="padding:0;border:2px solid var(--cy)">
             <form method="POST" action="/risk-assessments/{{ ra.id }}/rows/{{ row.id }}/edit">
               <div style="padding:16px 20px">
 
                 <!-- Header -->
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-                  <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#1d4ed8">
+                  <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--cy)">
                     ✎ Editing Row {{ row.seq_num }} — {{ row.type_of_activity or '' }}
                   </div>
                   <button type="button" onclick="toggleRowEdit({{ row.id }})"
-                    style="font-size:11px;padding:4px 12px;border-radius:5px;cursor:pointer;border:1.5px solid #d1d5db;background:#fff;color:#374151;font-weight:700">✕ Cancel</button>
+                    style="font-size:12px;padding:4px 12px;border-radius:2px;cursor:pointer;border:1.5px solid var(--cy);background:var(--pn);color:var(--ink);font-weight:700">✕ Cancel</button>
                 </div>
 
                 <!-- Text fields row 1 -->
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Type of Activity *</label>
+                    <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Type of Activity *</label>
                     <input type="text" name="type_of_activity" required value="{{ row.type_of_activity or '' }}"
-                      style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit"/>
+                      style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit"/>
                   </div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Generic Hazard *</label>
+                    <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Generic Hazard *</label>
                     <input type="text" name="generic_hazard" required value="{{ row.generic_hazard or '' }}"
-                      style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit"/>
+                      style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit"/>
                   </div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Specific Components</label>
+                    <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Specific Components</label>
                     <textarea name="specific_components" rows="2"
-                      style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.specific_components or '' }}</textarea>
+                      style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.specific_components or '' }}</textarea>
                   </div>
                 </div>
 
                 <!-- Text fields row 2 -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Consequences *</label>
+                    <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Consequences *</label>
                     <textarea name="consequences" required rows="2"
-                      style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.consequences or '' }}</textarea>
+                      style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.consequences or '' }}</textarea>
                   </div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Further Mitigation Measures</label>
+                    <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Further Mitigation Measures</label>
                     <textarea name="further_mitigations" rows="2"
-                      style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.further_mitigations or '' }}</textarea>
+                      style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ row.further_mitigations or '' }}</textarea>
                   </div>
                 </div>
 
                 <!-- Risk indices -->
                 <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#92400e;display:block;margin-bottom:3px;text-transform:uppercase">Initial Likelihood</label>
-                    <select name="likelihood_initial" style="border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit;background:#fef3c7">
+                    <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:3px;text-transform:none">Initial Likelihood</label>
+                    <select name="likelihood_initial" style="border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit;background:var(--byel)">
                       {% for v in [5,4,3,2,1] %}<option value="{{ v }}" {% if row.likelihood_initial==v %}selected{% endif %}>{{ v }}</option>{% endfor %}
                     </select>
                   </div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#92400e;display:block;margin-bottom:3px;text-transform:uppercase">Initial Severity</label>
-                    <select name="severity_initial" style="border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit;background:#fef3c7">
+                    <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:3px;text-transform:none">Initial Severity</label>
+                    <select name="severity_initial" style="border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit;background:var(--byel)">
                       {% for v in ['A','B','C','D','E'] %}<option {% if row.severity_initial==v %}selected{% endif %}>{{ v }}</option>{% endfor %}
                     </select>
                   </div>
-                  <div style="width:1px;background:#d1d5db;align-self:stretch;margin:0 4px"></div>
+                  <div style="width:1px;background:var(--fill-cy);align-self:stretch;margin:0 4px"></div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#065f46;display:block;margin-bottom:3px;text-transform:uppercase">Residual Likelihood</label>
-                    <select name="likelihood_residual" style="border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit;background:#f0fdf4">
+                    <label style="font-size:12px;font-weight:700;color:var(--grn);display:block;margin-bottom:3px;text-transform:none">Residual Likelihood</label>
+                    <select name="likelihood_residual" style="border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit;background:var(--bgrn)">
                       <option value="">—</option>
                       {% for v in [5,4,3,2,1] %}<option value="{{ v }}" {% if row.likelihood_residual==v %}selected{% endif %}>{{ v }}</option>{% endfor %}
                     </select>
                   </div>
                   <div>
-                    <label style="font-size:10px;font-weight:700;color:#065f46;display:block;margin-bottom:3px;text-transform:uppercase">Residual Severity</label>
-                    <select name="severity_residual" style="border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit;background:#f0fdf4">
+                    <label style="font-size:12px;font-weight:700;color:var(--grn);display:block;margin-bottom:3px;text-transform:none">Residual Severity</label>
+                    <select name="severity_residual" style="border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit;background:var(--bgrn)">
                       <option value="">—</option>
                       {% for v in ['A','B','C','D','E'] %}<option {% if row.severity_residual==v %}selected{% endif %}>{{ v }}</option>{% endfor %}
                     </select>
                   </div>
                   <div style="margin-left:auto">
-                    <button type="submit" style="font-size:13px;font-weight:700;padding:9px 22px;border-radius:7px;cursor:pointer;border:none;background:#0a1628;color:#fff">✓ Save Row</button>
+                    <button type="submit" style="font-size:13px;font-weight:700;padding:9px 22px;border-radius:2px;cursor:pointer;border:none;background:var(--solid);color:#fff">✓ Save Row</button>
                   </div>
                 </div>
 
@@ -494,25 +494,25 @@
       var er=document.getElementById('edit-row-'+id);
       var editing=er.style.display!=='none';
       er.style.display=editing?'none':'table-row';
-      vr.style.background=editing?'':'#e8f0fe';
+      vr.style.background=editing?'':'var(--bcy)';
     }
     </script>
   </div>
 
   <!-- Add row form -->
   {% if ra.status != 'Archived' %}
-  <div id="add-row" style="margin-top:18px;border-radius:10px;border:1.5px solid var(--border);overflow:hidden">
+  <div id="add-row" style="margin-top:18px;border-radius:2px;border:1.5px solid var(--border);overflow:hidden">
 
     <!-- Form header -->
     <div style="background:var(--navy);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:10px">
       <span style="font-size:13px;font-weight:800">+ Add Risk Row</span>
-      <span style="font-size:11px;color:rgba(255,255,255,.5)">Fill in the row details and optionally add existing controls below</span>
+      <span style="font-size:12px;color:rgba(255,255,255,.5)">Fill in the row details and optionally add existing controls below</span>
     </div>
 
-    <form method="POST" action="/risk-assessments/{{ ra.id }}/add-row" style="padding:16px 20px;background:#f8f9fc">
+    <form method="POST" action="/risk-assessments/{{ ra.id }}/add-row" style="padding:16px 20px;background:var(--p2)">
 
       <!-- Section A: Risk row fields -->
-      <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy);margin-bottom:10px">A. Risk Scenario</div>
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink);margin-bottom:10px">A. Risk Scenario</div>
       <div class="g3" style="margin-bottom:10px">
         <div class="fg"><label>Type of Activity *</label><input type="text" name="type_of_activity" required/></div>
         <div class="fg"><label>Generic Hazard *</label><input type="text" name="generic_hazard" required/></div>
@@ -522,52 +522,52 @@
       </div>
 
       <!-- Risk indices -->
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;padding:12px 14px;background:#fff;border-radius:8px;border:1px solid var(--border)">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;padding:12px 14px;background:var(--pn);border-radius:2px;border:1px solid var(--border)">
         <div>
-          <label style="font-size:10px;font-weight:700;color:#92400e;display:block;margin-bottom:3px;text-transform:uppercase">Initial L</label>
-          <select name="likelihood_initial" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;background:#fef3c7">
+          <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:3px;text-transform:none">Initial L</label>
+          <select name="likelihood_initial" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit;background:var(--byel)">
             {% for v in [5,4,3,2,1] %}<option value="{{ v }}" {% if v==3 %}selected{% endif %}>{{ v }}</option>{% endfor %}
           </select>
         </div>
         <div>
-          <label style="font-size:10px;font-weight:700;color:#92400e;display:block;margin-bottom:3px;text-transform:uppercase">Initial S</label>
-          <select name="severity_initial" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;background:#fef3c7">
+          <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:3px;text-transform:none">Initial S</label>
+          <select name="severity_initial" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit;background:var(--byel)">
             {% for v in ['A','B','C','D','E'] %}<option {% if v=='C' %}selected{% endif %}>{{ v }}</option>{% endfor %}
           </select>
         </div>
-        <div style="width:1px;background:#e5e7eb;margin:0 4px"></div>
+        <div style="width:1px;background:var(--bcy);margin:0 4px"></div>
         <div>
-          <label style="font-size:10px;font-weight:700;color:#065f46;display:block;margin-bottom:3px;text-transform:uppercase">Residual L</label>
-          <select name="likelihood_residual" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;background:#f0fdf4">
+          <label style="font-size:12px;font-weight:700;color:var(--grn);display:block;margin-bottom:3px;text-transform:none">Residual L</label>
+          <select name="likelihood_residual" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit;background:var(--bgrn)">
             <option value="">—</option>{% for v in [5,4,3,2,1] %}<option value="{{ v }}">{{ v }}</option>{% endfor %}
           </select>
         </div>
         <div>
-          <label style="font-size:10px;font-weight:700;color:#065f46;display:block;margin-bottom:3px;text-transform:uppercase">Residual S</label>
-          <select name="severity_residual" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;background:#f0fdf4">
+          <label style="font-size:12px;font-weight:700;color:var(--grn);display:block;margin-bottom:3px;text-transform:none">Residual S</label>
+          <select name="severity_residual" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit;background:var(--bgrn)">
             <option value="">—</option>{% for v in ['A','B','C','D','E'] %}<option>{{ v }}</option>{% endfor %}
           </select>
         </div>
         <div>
-          <label style="font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px;text-transform:uppercase">Responsible Manager</label>
-          <input type="text" name="responsible_manager" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit;width:160px"/>
+          <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px;text-transform:none">Responsible Manager</label>
+          <input type="text" name="responsible_manager" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit;width:160px"/>
         </div>
         <div>
-          <label style="font-size:10px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px;text-transform:uppercase">Due Date</label>
-          <input type="date" name="due_date" style="border:1.5px solid #d1d5db;border-radius:6px;padding:7px 10px;font-size:12px;font-family:inherit"/>
+          <label style="font-size:12px;font-weight:700;color:var(--muted);display:block;margin-bottom:3px;text-transform:none">Due Date</label>
+          <input type="date" name="due_date" style="border:1.5px solid var(--cy);border-radius:2px;padding:7px 10px;font-size:12px;font-family:inherit"/>
         </div>
       </div>
 
       <!-- Section B: Existing Controls (inline, dynamic) -->
-      <div style="border-top:1.5px solid #e5e7eb;padding-top:14px;margin-bottom:14px">
+      <div style="border-top:1.5px solid var(--ln);padding-top:14px;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-          <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy)">B. Existing Controls / Current Defences <span style="font-weight:400;color:var(--muted)">(optional)</span></div>
-          <button type="button" onclick="addNewCtrlBlock()" style="font-size:11px;font-weight:700;padding:5px 14px;border-radius:5px;cursor:pointer;border:1.5px solid #1d4ed8;background:#eff6ff;color:#1d4ed8">+ Add Control</button>
+          <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink)">B. Existing Controls / Current Defences <span style="font-weight:400;color:var(--muted)">(optional)</span></div>
+          <button type="button" onclick="addNewCtrlBlock()" style="font-size:12px;font-weight:700;padding:5px 14px;border-radius:2px;cursor:pointer;border:1.5px solid var(--cy);background:var(--p2);color:var(--cy)">+ Add Control</button>
         </div>
 
         <!-- Dynamic control blocks container -->
         <div id="new-ctrl-blocks"></div>
-        <div id="no-ctrl-msg" style="font-size:12px;color:#9ca3af;font-style:italic;padding:10px 0">No existing controls added yet. Click "+ Add Control" to document a barrier or defence.</div>
+        <div id="no-ctrl-msg" style="font-size:12px;color:var(--sub);font-style:italic;padding:10px 0">No existing controls added yet. Click "+ Add Control" to document a barrier or defence.</div>
       </div>
 
       <button type="submit" class="btn btn-nav">✓ Add Row</button>
@@ -587,26 +587,26 @@ function addNewCtrlBlock(){
   var i = ctrlIdx++;
   var catOpts = ctrlCatVals.map(function(v,k){return '<option value="'+v+'">'+ctrlCats[k]+'</option>';}).join('');
   var effOpts = ctrlEff.map(function(v){return '<option value="'+v+'">'+v+'</option>';}).join('');
-  var html = '<div id="nc-block-'+i+'" style="border:1.5px solid #dbeafe;border-radius:8px;padding:14px 16px;margin-bottom:10px;background:#fff">'
+  var html = '<div id="nc-block-'+i+'" style="border:1.5px solid var(--ln);border-radius:2px;padding:14px 16px;margin-bottom:10px;background:var(--pn)">'
     + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
-    +   '<span style="font-size:11px;font-weight:700;color:#1d4ed8">Control #'+(i+1)+'</span>'
-    +   '<button type="button" onclick="removeCtrlBlock('+i+')" style="font-size:11px;padding:3px 10px;border-radius:4px;cursor:pointer;border:1px solid #fca5a5;background:#fff;color:#dc2626;font-weight:600">✕ Remove</button>'
+    +   '<span style="font-size:12px;font-weight:700;color:var(--cy)">Control #'+(i+1)+'</span>'
+    +   '<button type="button" onclick="removeCtrlBlock('+i+')" style="font-size:12px;padding:3px 10px;border-radius:2px;cursor:pointer;border:1px solid var(--red);background:var(--pn);color:var(--red);font-weight:600">✕ Remove</button>'
     + '</div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">'
-    +   '<div><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Category *</label>'
-    +   '<select name="ctrl_category[]" required style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"><option value="">— Select —</option>'+catOpts+'</select></div>'
-    +   '<div><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Effectiveness *</label>'
-    +   '<select name="ctrl_effectiveness[]" required style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"><option value="">— Select —</option>'+effOpts+'</select></div>'
-    +   '<div><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Evidence / Reference</label>'
-    +   '<input type="text" name="ctrl_evidence[]" placeholder="e.g. SOP-OPS-001 Rev.5" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
+    +   '<div><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Category *</label>'
+    +   '<select name="ctrl_category[]" required style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"><option value="">— Select —</option>'+catOpts+'</select></div>'
+    +   '<div><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Effectiveness *</label>'
+    +   '<select name="ctrl_effectiveness[]" required style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"><option value="">— Select —</option>'+effOpts+'</select></div>'
+    +   '<div><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Evidence / Reference</label>'
+    +   '<input type="text" name="ctrl_evidence[]" placeholder="e.g. SOP-OPS-001 Rev.5" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
     + '</div>'
-    + '<div style="margin-bottom:8px"><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Control Description *</label>'
-    + '<textarea name="ctrl_description[]" required rows="2" placeholder="Describe the existing control — e.g. Daily apron FOD inspections per SOP-OPS-001 before first departure." style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical"></textarea></div>'
+    + '<div style="margin-bottom:8px"><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Control Description *</label>'
+    + '<textarea name="ctrl_description[]" required rows="2" placeholder="Describe the existing control — e.g. Daily apron FOD inspections per SOP-OPS-001 before first departure." style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical"></textarea></div>'
     + '<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px">'
-    +   '<div><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Owner</label>'
-    +   '<input type="text" name="ctrl_owner[]" placeholder="Department or person" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
-    +   '<div><label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Notes / Caveats</label>'
-    +   '<input type="text" name="ctrl_notes[]" placeholder="Any limitations or additional context" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
+    +   '<div><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Owner</label>'
+    +   '<input type="text" name="ctrl_owner[]" placeholder="Department or person" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
+    +   '<div><label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Notes / Caveats</label>'
+    +   '<input type="text" name="ctrl_notes[]" placeholder="Any limitations or additional context" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/></div>'
     + '</div>'
     + '</div>';
   document.getElementById('new-ctrl-blocks').insertAdjacentHTML('beforeend', html);
@@ -629,16 +629,16 @@ function removeCtrlBlock(i){
 
 {% for row in ra.rows %}
 <!-- Controls Modal for Row {{ row.seq_num }} -->
-<div id="ctrl-modal-{{ row.id }}" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;width:min(700px,96vw);max-height:88vh;overflow-y:auto;background:#fff;border-radius:12px;box-shadow:0 24px 60px rgba(10,22,40,.35);border:1.5px solid #e5e7eb">
+<div id="ctrl-modal-{{ row.id }}" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1001;width:min(700px,96vw);max-height:88vh;overflow-y:auto;background:var(--pn);border-radius:2px;box-shadow:none;border:1.5px solid var(--ln)">
 
   <!-- Modal header -->
-  <div style="position:sticky;top:0;background:#0a1628;color:#fff;padding:14px 20px;border-radius:10px 10px 0 0;display:flex;justify-content:space-between;align-items:center;z-index:1">
+  <div style="position:sticky;top:0;background:var(--solid);color:#fff;padding:14px 20px;border-radius:2px 2px 0 0;display:flex;justify-content:space-between;align-items:center;z-index:1">
     <div>
-      <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,.5);margin-bottom:3px">ICAO Doc 9859 §6.3 · Safety Barriers &amp; Defences</div>
+      <div style="font-size:12px;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.5);margin-bottom:3px">ICAO Doc 9859 §6.3 · Safety Barriers &amp; Defences</div>
       <div style="font-weight:800;font-size:15px">Existing Controls — Row {{ row.seq_num }}</div>
       <div style="font-size:12px;color:rgba(255,255,255,.6)">{{ row.type_of_activity or '' }}{% if row.generic_hazard %} · {{ row.generic_hazard }}{% endif %}</div>
     </div>
-    <button onclick="closeCtrlModal()" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:6px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:13px">✕ Close</button>
+    <button onclick="closeCtrlModal()" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:2px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:13px">✕ Close</button>
   </div>
 
   <div style="padding:20px">
@@ -649,31 +649,31 @@ function removeCtrlBlock(i){
       {% for ctrl in row.controls %}
       {% set cat_colors = {'SOP':'#1e40af|#dbeafe','Training':'#065f46|#dcfce7','Monitoring':'#6b21a8|#f3e8ff','Equipment':'#92400e|#fef3c7','Engineering':'#0e7490|#cffafe','PPE':'#be123c|#ffe4e6','Procedural':'#1e40af|#dbeafe','Other':'#374151|#f3f4f6'} %}
       {% set cpair = (cat_colors.get(ctrl.category,'#374151|#f3f4f6')).split('|') %}
-      <div style="border:1.5px solid #e5e7eb;border-radius:8px;margin-bottom:10px;overflow:hidden">
+      <div style="border:1.5px solid var(--ln);border-radius:2px;margin-bottom:10px;overflow:hidden">
         <!-- Control view row -->
-        <div style="padding:12px 16px;background:{% if loop.index is odd %}#fff{% else %}#fafbfc{% endif %}">
+        <div style="padding:12px 16px;background:{% if loop.index is odd %}var(--pn){% else %}var(--p2){% endif %}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
             <div style="flex:1">
               <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap">
-                <span style="font-size:9px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:{{ cpair[1] }};color:{{ cpair[0] }}">{{ ctrl.category or 'Other' }}</span>
+                <span style="font-size:12px;font-weight:800;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:2px;background:{{ cpair[1] }};color:{{ cpair[0] }}">{{ ctrl.category or 'Other' }}</span>
                 {% if ctrl.effectiveness %}
-                <span style="font-size:9px;font-weight:700;padding:2px 8px;border-radius:4px;
-                  background:{% if ctrl.effectiveness=='Effective' %}#dcfce7{% elif ctrl.effectiveness=='Partially Effective' %}#fef3c7{% elif ctrl.effectiveness=='Ineffective' %}#fee2e2{% else %}#f3f4f6{% endif %};
-                  color:{% if ctrl.effectiveness=='Effective' %}#15803d{% elif ctrl.effectiveness=='Partially Effective' %}#b45309{% elif ctrl.effectiveness=='Ineffective' %}#dc2626{% else %}#6b7280{% endif %}">
+                <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
+                  background:{% if ctrl.effectiveness=='Effective' %}var(--bgrn){% elif ctrl.effectiveness=='Partially Effective' %}var(--byel){% elif ctrl.effectiveness=='Ineffective' %}var(--bred){% else %}var(--p2){% endif %};
+                  color:{% if ctrl.effectiveness=='Effective' %}var(--grn){% elif ctrl.effectiveness=='Partially Effective' %}var(--amb){% elif ctrl.effectiveness=='Ineffective' %}var(--red){% else %}var(--sub){% endif %}">
                   {{ ctrl.effectiveness }}</span>
                 {% endif %}
-                {% if ctrl.evidence %}<span style="font-size:9px;color:#6b7280;font-style:italic">{{ ctrl.evidence }}</span>{% endif %}
+                {% if ctrl.evidence %}<span style="font-size:12px;color:var(--sub);font-style:italic">{{ ctrl.evidence }}</span>{% endif %}
               </div>
-              <div style="font-size:13px;color:#111827;line-height:1.5">{{ ctrl.description or '—' }}</div>
-              {% if ctrl.owner %}<div style="font-size:11px;color:#6b7280;margin-top:4px"><strong>Owner:</strong> {{ ctrl.owner }}</div>{% endif %}
-              {% if ctrl.notes %}<div style="font-size:11px;color:#6b7280;margin-top:4px;padding:5px 10px;background:#f9fafb;border-radius:5px;border-left:2px solid #e5e7eb;font-style:italic">{{ ctrl.notes }}</div>{% endif %}
+              <div style="font-size:13px;color:var(--ink);line-height:1.5">{{ ctrl.description or '—' }}</div>
+              {% if ctrl.owner %}<div style="font-size:12px;color:var(--sub);margin-top:4px"><strong>Owner:</strong> {{ ctrl.owner }}</div>{% endif %}
+              {% if ctrl.notes %}<div style="font-size:12px;color:var(--sub);margin-top:4px;padding:5px 10px;background:var(--p2);border-radius:2px;border-left:2px solid var(--ln);font-style:italic">{{ ctrl.notes }}</div>{% endif %}
             </div>
             {% if ra.status != 'Archived' %}
             <div style="display:flex;gap:6px;flex-shrink:0">
               <button type="button" onclick="toggleEditCtrl({{ ctrl.id }})"
-                style="font-size:11px;padding:4px 10px;border-radius:5px;cursor:pointer;border:1px solid #d1d5db;background:#f9fafb;color:#374151;font-weight:600">✎ Edit</button>
+                style="font-size:12px;padding:4px 10px;border-radius:2px;cursor:pointer;border:1px solid var(--cy);background:var(--p2);color:var(--ink);font-weight:600">✎ Edit</button>
               <form method="POST" action="/risk-assessments/{{ ra.id }}/controls/{{ ctrl.id }}/delete" onsubmit="return confirm('Remove this control?')" style="margin:0">
-                <button type="submit" style="font-size:11px;padding:4px 10px;border-radius:5px;cursor:pointer;border:1px solid #fca5a5;background:#fff;color:#dc2626;font-weight:600">✕</button>
+                <button type="submit" style="font-size:12px;padding:4px 10px;border-radius:2px;cursor:pointer;border:1px solid var(--red);background:var(--pn);color:var(--red);font-weight:600">✕</button>
               </form>
             </div>
             {% endif %}
@@ -681,47 +681,47 @@ function removeCtrlBlock(i){
         </div>
         <!-- Inline edit form (hidden by default) -->
         {% if ra.status != 'Archived' %}
-        <div id="edit-ctrl-{{ ctrl.id }}" style="display:none;border-top:1.5px solid #e5e7eb;padding:14px 16px;background:#f8f9fc">
+        <div id="edit-ctrl-{{ ctrl.id }}" style="display:none;border-top:1.5px solid var(--ln);padding:14px 16px;background:var(--p2)">
           <form method="POST" action="/risk-assessments/{{ ra.id }}/controls/{{ ctrl.id }}/edit">
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
               <div>
-                <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Category</label>
-                <select name="category" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:7px 8px;font-size:12px;font-family:inherit">
+                <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Category</label>
+                <select name="category" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:7px 8px;font-size:12px;font-family:inherit">
                   {% for cat in ['SOP','Training','Monitoring','Equipment','Engineering','PPE','Procedural','Other'] %}
                   <option {% if ctrl.category==cat %}selected{% endif %}>{{ cat }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div>
-                <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Effectiveness</label>
-                <select name="effectiveness" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:7px 8px;font-size:12px;font-family:inherit">
+                <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Effectiveness</label>
+                <select name="effectiveness" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:7px 8px;font-size:12px;font-family:inherit">
                   {% for eff in ['Effective','Partially Effective','Ineffective','Unknown'] %}
                   <option {% if ctrl.effectiveness==eff %}selected{% endif %}>{{ eff }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div>
-                <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Evidence / Reference</label>
-                <input type="text" name="evidence" value="{{ ctrl.evidence or '' }}" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:7px 8px;font-size:12px;font-family:inherit"/>
+                <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Evidence / Reference</label>
+                <input type="text" name="evidence" value="{{ ctrl.evidence or '' }}" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:7px 8px;font-size:12px;font-family:inherit"/>
               </div>
             </div>
             <div style="margin-bottom:8px">
-              <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Description *</label>
-              <textarea name="description" required rows="3" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ ctrl.description or '' }}</textarea>
+              <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Description *</label>
+              <textarea name="description" required rows="3" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical">{{ ctrl.description or '' }}</textarea>
             </div>
             <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:10px">
               <div>
-                <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Owner</label>
-                <input type="text" name="owner" value="{{ ctrl.owner or '' }}" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:7px 8px;font-size:12px;font-family:inherit"/>
+                <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Owner</label>
+                <input type="text" name="owner" value="{{ ctrl.owner or '' }}" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:7px 8px;font-size:12px;font-family:inherit"/>
               </div>
               <div>
-                <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Notes</label>
-                <input type="text" name="notes" value="{{ ctrl.notes or '' }}" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:7px 8px;font-size:12px;font-family:inherit"/>
+                <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Notes</label>
+                <input type="text" name="notes" value="{{ ctrl.notes or '' }}" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:7px 8px;font-size:12px;font-family:inherit"/>
               </div>
             </div>
             <div style="display:flex;gap:8px">
-              <button type="submit" style="font-size:12px;font-weight:700;padding:7px 16px;border-radius:6px;cursor:pointer;border:none;background:#0a1628;color:#fff">✓ Save Changes</button>
-              <button type="button" onclick="toggleEditCtrl({{ ctrl.id }})" style="font-size:12px;font-weight:700;padding:7px 14px;border-radius:6px;cursor:pointer;border:1.5px solid #d1d5db;background:#fff;color:#374151">Cancel</button>
+              <button type="submit" style="font-size:12px;font-weight:700;padding:7px 16px;border-radius:2px;cursor:pointer;border:none;background:var(--solid);color:#fff">✓ Save Changes</button>
+              <button type="button" onclick="toggleEditCtrl({{ ctrl.id }})" style="font-size:12px;font-weight:700;padding:7px 14px;border-radius:2px;cursor:pointer;border:1.5px solid var(--cy);background:var(--pn);color:var(--ink)">Cancel</button>
             </div>
           </form>
         </div>
@@ -730,20 +730,20 @@ function removeCtrlBlock(i){
       {% endfor %}
     </div>
     {% else %}
-    <div style="text-align:center;padding:20px;color:#9ca3af;font-size:13px;font-style:italic;margin-bottom:16px;background:#f9fafb;border-radius:8px;border:1.5px dashed #e5e7eb">
+    <div style="text-align:center;padding:20px;color:var(--sub);font-size:13px;font-style:italic;margin-bottom:16px;background:var(--p2);border-radius:2px;border:1.5px dashed var(--ln)">
       No existing controls documented yet for this risk scenario.
     </div>
     {% endif %}
 
     <!-- Add new control form -->
     {% if ra.status != 'Archived' %}
-    <div style="border-top:1.5px solid #e5e7eb;padding-top:16px">
-      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#0a1628;margin-bottom:12px">+ Add Existing Control</div>
+    <div style="border-top:1.5px solid var(--ln);padding-top:16px">
+      <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink);margin-bottom:12px">+ Add Existing Control</div>
       <form method="POST" action="/risk-assessments/{{ ra.id }}/rows/{{ row.id }}/add-control">
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
           <div>
-            <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Category *</label>
-            <select name="category" required style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit">
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Category *</label>
+            <select name="category" required style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit">
               <option value="">— Select —</option>
               <option value="SOP">SOP / Standard Operating Procedure</option>
               <option value="Training">Training</option>
@@ -756,8 +756,8 @@ function removeCtrlBlock(i){
             </select>
           </div>
           <div>
-            <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Effectiveness *</label>
-            <select name="effectiveness" required style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit">
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Effectiveness *</label>
+            <select name="effectiveness" required style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit">
               <option value="">— Select —</option>
               <option value="Effective">Effective</option>
               <option value="Partially Effective">Partially Effective</option>
@@ -766,25 +766,25 @@ function removeCtrlBlock(i){
             </select>
           </div>
           <div>
-            <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Evidence / Reference</label>
-            <input type="text" name="evidence" placeholder="e.g. SOP-OPS-001 Rev.5" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Evidence / Reference</label>
+            <input type="text" name="evidence" placeholder="e.g. SOP-OPS-001 Rev.5" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/>
           </div>
         </div>
         <div style="margin-bottom:10px">
-          <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Control Description *</label>
-          <textarea name="description" required rows="3" placeholder="Describe the existing control in detail — e.g. FOD Prevention Programme per SOP-OPS-001, daily apron inspections before first departure by qualified ground crew." style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+          <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Control Description *</label>
+          <textarea name="description" required rows="3" placeholder="Describe the existing control in detail — e.g. FOD Prevention Programme per SOP-OPS-001, daily apron inspections before first departure by qualified ground crew." style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
         </div>
         <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-bottom:12px">
           <div>
-            <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Owner / Responsible</label>
-            <input type="text" name="owner" placeholder="Department or person" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Owner / Responsible</label>
+            <input type="text" name="owner" placeholder="Department or person" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/>
           </div>
           <div>
-            <label style="font-size:10px;font-weight:700;color:#374151;display:block;margin-bottom:3px;text-transform:uppercase">Notes / Caveats</label>
-            <input type="text" name="notes" placeholder="Any limitations or additional context" style="width:100%;border:1.5px solid #d1d5db;border-radius:6px;padding:8px 10px;font-size:12px;font-family:inherit"/>
+            <label style="font-size:12px;font-weight:700;color:var(--ink);display:block;margin-bottom:3px;text-transform:none">Notes / Caveats</label>
+            <input type="text" name="notes" placeholder="Any limitations or additional context" style="width:100%;border:1.5px solid var(--cy);border-radius:2px;padding:8px 10px;font-size:12px;font-family:inherit"/>
           </div>
         </div>
-        <button type="submit" style="font-size:13px;font-weight:700;padding:9px 20px;border-radius:7px;cursor:pointer;border:none;background:#0a1628;color:#c9a84c">✓ Save Control</button>
+        <button type="submit" style="font-size:13px;font-weight:700;padding:9px 20px;border-radius:2px;cursor:pointer;border:none;background:var(--solid);color:#c9a84c">✓ Save Control</button>
       </form>
     </div>
     {% endif %}
@@ -830,7 +830,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCtrlMod
           <td style="max-width:280px">{{ m.mitigation }}</td>
           <td>{{ m.responsible_manager or '—' }}</td>
           <td style="font-size:12px">{{ m.due_date or '—' }}</td>
-          <td>{% if m.action_id %}<a href="/actions" class="mono" style="font-size:11px;color:#1d4ed8">{{ m.action_id }}</a>{% else %}—{% endif %}</td>
+          <td>{% if m.action_id %}<a href="/actions" class="mono" style="font-size:12px;color:var(--cy)">{{ m.action_id }}</a>{% else %}—{% endif %}</td>
           <td>
             {% if m.status=='Completed' %}<span class="badge b-green">Completed</span>
             {% elif m.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
@@ -874,8 +874,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCtrlMod
   <!-- Add review -->
   {% if ra.status != 'Archived' %}
   <details>
-    <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--navy)">+ Add Mitigation Review</summary>
-    <form method="POST" action="/risk-assessments/{{ ra.id }}/add-review" style="margin-top:12px;padding:14px;background:#f8f9fc;border-radius:8px">
+    <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)">+ Add Mitigation Review</summary>
+    <form method="POST" action="/risk-assessments/{{ ra.id }}/add-review" style="margin-top:12px;padding:14px;background:var(--p2);border-radius:2px">
       <div class="g2">
         <div class="fg"><label>Risk Mitigation (reference)</label>
           <input type="text" name="risk_mitigation" placeholder="e.g. Seq 1: LVP procedure implementation"/></div>
@@ -903,14 +903,14 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCtrlMod
 <div class="card">
   <div class="card-title">Observations and Recommendations</div>
   {% if ra.hazard %}
-  <p style="font-size:13px;color:#374151;margin-bottom:12px">{{ ra.hazard.consequences or '—' }}</p>
+  <p style="font-size:13px;color:var(--ink);margin-bottom:12px">{{ ra.hazard.consequences or '—' }}</p>
   {% endif %}
   <div style="display:flex;gap:10px;flex-wrap:wrap">
     {% if ra.hazard %}
     <a href="/hazard-log/{{ ra.hazard.id }}" class="btn btn-outline btn-sm">⚠ View Hazard</a>
     {% endif %}
     {% if ra.hazard and ra.hazard.risk %}
-    <a href="/risk/{{ ra.hazard.risk.id }}" class="btn btn-outline btn-sm">📊 Risk Register</a>
+    <a href="/risk/{{ ra.hazard.risk.id }}" class="btn btn-outline btn-sm">Risk Register</a>
     {% endif %}
   </div>
 </div>

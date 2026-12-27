@@ -7,10 +7,10 @@
 {% if new_creds %}
 {% set mail_subject = 'Your AviaS SMS login details' %}
 {% set mail_body = 'Hello ' ~ new_creds.name ~ ',\n\nYour AviaS Safety Management System account is ready.\n\nSign in: ' ~ new_creds.login_url ~ '\nUsername: ' ~ new_creds.username ~ '\nPassword: ' ~ new_creds.password ~ '\n\nPlease keep these details private.' %}
-<div class="au-card" style="max-width:860px;margin-bottom:20px;border-color:var(--gold)">
+<div class="au-card" style="max-width:860px;margin-bottom:20px;border-color:var(--cy)">
   <h3>Send login details to {{ new_creds.name }} — Shown once. The email opens in your own Gmail, ready to send.</h3>
   <div style="padding:16px 20px">
-    <textarea id="credMsg" readonly rows="7" style="width:100%;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px;border:1px solid var(--border);border-radius:6px">To: {{ new_creds.email }}
+    <textarea id="credMsg" readonly rows="7" style="width:100%;font-family:'B612 Mono',monospace;font-size:12px;padding:10px;border:1px solid var(--border);border-radius:2px">To: {{ new_creds.email }}
 Subject: {{ mail_subject }}
 
 {{ mail_body }}</textarea>
@@ -24,7 +24,7 @@ Subject: {{ mail_subject }}
 </div>
 {% endif %}
 <form method="GET" class="au-card" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px">
-  <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, username, email, position" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-size:12px"/>
+  <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, username, email, position" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--border);border-radius:2px;font:inherit;font-size:12px"/>
   <select name="role"><option value="">All roles</option>{% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if request.args.get('role')==r.id|string }}>{{ r.name }}</option>{% endfor %}</select>
   <select name="dept"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if request.args.get('dept')==d.id|string }}>{{ d.name }}</option>{% endfor %}</select>
   <select name="status"><option value="">Any status</option>{% for s in ['Active','Inactive','Suspended'] %}<option {{ 'selected' if request.args.get('status')==s }}>{{ s }}</option>{% endfor %}</select>

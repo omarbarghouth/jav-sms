@@ -1,185 +1,69 @@
 {% extends "base.html" %}
+{% import "ui/register.html" as reg %}
 {% block title %}Risk Register{% endblock %}
 {% block content %}
-
-<!-- Page header -->
-<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
-  <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Risk Management · ICAO Doc 9859 §5.3</div>
-    <div class="page-title">Risk Register</div>
-    <div class="page-sub" style="margin-bottom:0">All risks across the SMS · Hazard → Assessment → Controls → Residual</div>
-  </div>
-  <div style="display:flex;gap:7px">
-    <a href="/srm-dashboard" class="btn btn-outline btn-sm">SRM Dashboard</a>
-    <a href="/hazard-report" class="btn btn-gold btn-sm">+ New Hazard Report</a>
-  </div>
+<div class="mc-ph">
+  <div><h2>Risk Register</h2><div class="mc-muted">Hazard, assessment, controls, residual risk</div></div>
+  <div style="display:flex;gap:8px"><a href="/srm-dashboard" class="btn btn-sm">SRM Dashboard</a><a href="/hazard-report" class="btn p btn-sm">New hazard report</a></div>
 </div>
 
-<!-- KPI strip -->
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px">
-  {% for label, val, col, border_col in [
-    ('Total Risks',  total,        '#374151', '#374151'),
-    ('Intolerable',  intolerable,  '#dc2626', '#dc2626'),
-    ('Tolerable',    tolerable,    '#c2610a', '#c2610a'),
-    ('Acceptable',   acceptable,   '#15803d', '#15803d'),
-    ('No Controls',  no_controls,  '#7c3aed', '#7c3aed'),
-  ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
-              padding:11px 14px;box-shadow:var(--shadow)">
-    <div style="font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
-    {% if label == 'No Controls' and val > 0 %}
-    <div style="font-size:9px;color:var(--red);margin-top:2px;font-weight:600">Unmitigated</div>
-    {% endif %}
-  </div>
-  {% endfor %}
+<div class="tiles">
+  <a class="tile" href="/risk-register"><span>Total Risks</span><b>{{ total }}</b></a>
+  <a class="tile {{ 'red' if intolerable }}" href="?tolerance=INTOLERABLE"><span>Intolerable</span><b>{{ intolerable }}</b></a>
+  <a class="tile {{ 'amb' if tolerable }}" href="?tolerance=TOLERABLE"><span>Tolerable</span><b>{{ tolerable }}</b></a>
+  <a class="tile" href="?tolerance=ACCEPTABLE"><span>Acceptable</span><b>{{ acceptable }}</b></a>
+  <div class="tile {{ 'amb' if no_controls }}"><span>No Controls</span><b>{{ no_controls }}</b></div>
 </div>
 
-<!-- Intolerable alert -->
-{% if intolerable > 0 %}
-<div style="background:var(--red-bg);border:1px solid var(--red-border);border-left:4px solid var(--red);border-radius:var(--r);
-            padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
-  <span style="font-size:18px">⚠</span>
-  <div style="font-size:12.5px;font-weight:700;color:var(--red)">{{ intolerable }} INTOLERABLE risk(s) — immediate controls required per ICAO Doc 9859 §5.3</div>
-  <a href="?tolerance=INTOLERABLE" class="btn btn-sm" style="background:var(--red);color:#fff;margin-left:auto">View →</a>
-</div>
-{% endif %}
-
-<!-- Filter bar -->
 <form method="GET" class="fbar">
-  {% if may('records.all_departments') %}<select name="dept" onchange="this.form.submit()">
-    <option value="">All Departments</option>
-    {% for d in all_departments %}<option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
-  </select>{% endif %}
-  <select name="tolerance" onchange="this.form.submit()">
-    <option value="">All Risk Levels</option>
-    <option value="INTOLERABLE" {% if tol_f=='INTOLERABLE' %}selected{% endif %}>Intolerable</option>
-    <option value="TOLERABLE"   {% if tol_f=='TOLERABLE'   %}selected{% endif %}>Tolerable</option>
-    <option value="ACCEPTABLE"  {% if tol_f=='ACCEPTABLE'  %}selected{% endif %}>Acceptable</option>
-  </select>
-  <select name="source" onchange="this.form.submit()">
-    <option value="">All Sources</option>
-    {% for s in ['Hazard Report','ASR','Audit','MOC','Investigation'] %}
-    <option {% if src_f==s %}selected{% endif %}>{{ s }}</option>
-    {% endfor %}
-  </select>
-  {% if tol_f or dept_f or src_f %}
-  <a href="/risk-register" class="btn btn-outline btn-sm">Clear</a>
-  {% endif %}
-  <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);border-left:1px solid var(--border);padding-left:10px">{{ risks|length }} risk(s)</span>
+  {% if may('records.all_departments') %}<select name="dept" onchange="this.form.submit()"><option value="">All Departments</option>
+    {% for d in all_departments %}<option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>{% endif %}
+  <select name="tolerance" onchange="this.form.submit()"><option value="">All Risk Levels</option>
+    {% for v in ['INTOLERABLE','TOLERABLE','ACCEPTABLE'] %}<option value="{{ v }}" {% if tol_f==v %}selected{% endif %}>{{ v|title }}</option>{% endfor %}</select>
+  <select name="source" onchange="this.form.submit()"><option value="">All Sources</option>
+    {% for s in ['Hazard Report','ASR','Audit','MOC','Investigation'] %}<option {% if src_f==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  {% if tol_f or dept_f or src_f %}<a href="/risk-register" class="btn btn-sm">Clear</a>{% endif %}
 </form>
 
-<!-- Risk table -->
-{% if risks %}
-<div class="card" style="padding:0">
-  <div class="tbl-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th style="width:100px">Risk ID</th>
-          <th style="width:110px">Hazard</th>
-          <th>Description</th>
-          <th style="width:60px">Dept</th>
-          <th style="width:90px">Source</th>
-          <th style="width:100px;text-align:center">Initial Risk</th>
-          <th style="width:70px;text-align:center">Controls</th>
-          <th style="width:100px;text-align:center">Residual Risk</th>
-          <th style="width:110px">SRM Status</th>
-          <th style="width:90px"></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in risks %}
-        {% set srm_stat = get_srm_status(r.hazard) if r.hazard else 'Open' %}
-        <tr style="{% if r.initial_tolerance=='INTOLERABLE' and not r.residual_risk_index %}background:#fff8f8{% endif %};cursor:pointer"
-            onclick="location='/risk/{{ r.id }}'">
-          <td onclick="event.stopPropagation()">
-            <a href="/risk/{{ r.id }}" class="ctrl-num" style="font-size:10px;background:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">{{ r.id }}</a>
-          </td>
-          <td onclick="event.stopPropagation()">
-            {% if r.hazard %}
-            <a href="/hazard-log/{{ r.hazard.id }}" class="ctrl-num" style="font-size:9.5px">{{ r.hazard.id }}</a>
-            <div style="font-size:9.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100px">{{ (r.hazard.generic_hazard or '')[:30] }}</div>
-            {% else %}<span style="color:var(--muted2)">—</span>{% endif %}
-          </td>
-          <td style="max-width:200px">
-            <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (r.description or '—')[:75] }}</div>
-          </td>
-          <td style="font-size:11px;font-weight:700;color:var(--navy)">{{ r.hazard.department.code if r.hazard and r.hazard.department else '—' }}</td>
-          <td>
-            {% if r.hazard %}
-            <span class="badge b-blue" style="font-size:9px">{{ r.hazard.source }}</span>
-            {% endif %}
-          </td>
-          <td style="text-align:center">
-            <div style="font-size:20px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-              color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
-              {{ r.initial_risk_index }}
-            </div>
-            <div style="margin-top:3px">
-              {% if r.initial_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:8px">INTOL</span>
-              {% elif r.initial_tolerance=='TOLERABLE'   %}<span class="badge b-yellow" style="font-size:8px">TOL</span>
-              {% else %}<span class="badge b-green" style="font-size:8px">ACC</span>{% endif %}
-            </div>
-          </td>
-          <td style="text-align:center">
-            {% set ctrl_count = r.controls|length %}
-            {% if ctrl_count == 0 %}
-            <span class="badge b-red" style="font-size:9px">⚠ None</span>
-            {% else %}
-            <span class="badge b-green" style="font-size:9px">{{ ctrl_count }}</span>
-            {% endif %}
-          </td>
-          <td style="text-align:center">
-            {% if r.residual_risk_index %}
-            <div style="font-size:18px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1;
-              color:{% if r.residual_tolerance=='INTOLERABLE' %}var(--red){% elif r.residual_tolerance=='TOLERABLE' %}var(--amber){% else %}var(--green){% endif %}">
-              {{ r.residual_risk_index }}
-            </div>
-            <div style="margin-top:3px">
-              {% if r.residual_tolerance=='INTOLERABLE' %}<span class="badge b-red" style="font-size:8px">INTOL</span>
-              {% elif r.residual_tolerance=='TOLERABLE'   %}<span class="badge b-yellow" style="font-size:8px">TOL</span>
-              {% else %}<span class="badge b-green" style="font-size:8px">ACC</span>{% endif %}
-              {% if r.initial_risk_index and r.residual_risk_index and r.initial_risk_index != r.residual_risk_index %}
-              <span style="font-size:9px;color:var(--green);display:block;font-weight:700">↓ reduced</span>
-              {% endif %}
-            </div>
-            {% else %}
-            <span style="color:var(--muted2);font-size:10px">Pending</span>
-            {% endif %}
-          </td>
-          <td>
-            {% if srm_stat=='Controlled' %}<span class="badge b-green" style="font-size:9.5px">Controlled</span>
-            {% elif srm_stat=='Under Assessment' %}<span class="badge b-blue" style="font-size:9.5px">Assessment</span>
-            {% elif srm_stat=='Closed' %}<span class="badge b-gray" style="font-size:9.5px">Closed</span>
-            {% else %}<span class="badge b-yellow" style="font-size:9.5px">Open</span>{% endif %}
-          </td>
-          <td style="white-space:nowrap" onclick="event.stopPropagation()">
-            <a href="/risk/{{ r.id }}" class="btn btn-nav btn-sm">Open →</a>
-            <form method="POST" action="/delete/risk/{{ r.id }}" style="display:inline"
-                  onsubmit="return confirm('Delete Risk {{ r.id }}?\nLinked controls will also be removed.')">
-              <input type="hidden" name="return_url" value="/risk-register"/>
-              <button type="submit" class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
+{% set cells = {} %}
+{% for r in risks %}{% set k = (r.residual_risk_index or r.initial_risk_index or '')|upper %}{% set _ = cells.update({k: cells.get(k, 0) + 1}) %}{% endfor %}
+
+<div class="reg" data-page="25">
+<div class="mc-grid">
+  <section class="c4">
+    <div class="mc-ph"><h2>Residual risk matrix</h2><span class="mc-muted">Select a cell to filter</span></div>
+    <table class="mtx">
+      <thead><tr><th style="width:22px"></th>{% for x in 'ABCDE' %}<th>{{ x }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for l in [5,4,3,2,1] %}<tr><th scope="row">{{ l }}</th>
+        {% for x in 'ABCDE' %}{% set ri = l|string ~ x %}{% set n = cells.get(ri, 0) %}{% set tol = get_tolerance(ri) %}{% set z = 'R' if tol=='INTOLERABLE' else 'A' if tol=='TOLERABLE' else 'G' %}
+        <td>{% if n %}<button type="button" class="mc-cl on {{ z }}" data-pick="cell:{{ ri }}" aria-pressed="false" aria-label="Cell {{ ri }}, {{ n }} risks"><span style="font-size:12px">{{ ri }}</span><b>{{ n }}</b></button>
+          {% else %}<div class="mc-cl {{ z }}"><span style="font-size:12px">{{ ri }}</span></div>{% endif %}</td>{% endfor %}</tr>{% endfor %}
       </tbody>
     </table>
-  </div>
+    <p class="mc-muted" style="margin-top:8px">Residual level, or initial where none is recorded.</p>
+  </section>
+  <section class="c8" style="padding:0">
+    {{ reg.bar([('source','All sources'),('state','All states')], 'Search risks') }}
+    <div class="reg-scroll"><table class="reg-tb">
+      <thead><tr><th data-sort style="width:34%">Risk</th><th data-sort data-col>Hazard</th><th data-sort data-col>Department</th><th data-sort data-col>Initial</th>
+        <th data-sort data-col>Controls</th><th data-sort data-col>Residual</th><th data-sort data-col>SRM status</th><th data-nodrawer></th></tr></thead>
+      <tbody>
+      {% for r in risks %}{% set srm_stat = get_srm_status(r.hazard) if r.hazard else 'Open' %}
+      <tr data-href="/risk/{{ r.id }}" data-f-source="{{ r.hazard.source if r.hazard else '' }}" data-f-state="{{ srm_stat }}" data-f-cell="{{ (r.residual_risk_index or r.initial_risk_index or '')|upper }}">
+        <td class="t"><a href="/risk/{{ r.id }}">{{ (r.description or '—')|truncate(80) }}</a><span class="ref">{{ r.id }}</span></td>
+        <td>{% if r.hazard %}<a class="mono" href="/hazard-log/{{ r.hazard.id }}">{{ r.hazard.id }}</a>{% else %}—{% endif %}</td>
+        <td>{{ r.hazard.department.code if r.hazard and r.hazard.department else '—' }}</td>
+        <td>{{ reg.risk(r.initial_risk_index, r.initial_tolerance) }}</td>
+        <td>{% if r.controls|length %}{{ r.controls|length }}{% else %}<span class="badge b-red">None</span>{% endif %}</td>
+        <td>{{ reg.risk(r.residual_risk_index, r.residual_tolerance) }}</td>
+        <td><span class="badge {{ 'b-green' if srm_stat=='Controlled' else 'b-blue' if srm_stat=='Under Assessment' else 'b-gray' if srm_stat=='Closed' else 'b-yellow' }}">{{ srm_stat }}</span></td>
+        <td><form method="POST" action="/delete/risk/{{ r.id }}" onsubmit="return confirm('Delete Risk {{ r.id }}?\nLinked controls will also be removed.')">
+          <input type="hidden" name="return_url" value="/risk-register"/><button type="submit" class="btn btn-xs btn-danger" aria-label="Delete {{ r.id }}">Delete</button></form></td>
+      </tr>
+      {% else %}<tr><td colspan="8" class="reg-empty">{{ 'No risks match your filters.' if tol_f or dept_f else 'No risks in the register.' }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {{ reg.foot() }}
+  </section>
 </div>
-{% else %}
-<div class="card" style="text-align:center;padding:44px;border:2px dashed var(--border)">
-  <div style="font-size:32px;margin-bottom:10px">📊</div>
-  <div style="font-size:15px;font-weight:700;color:var(--navy);margin-bottom:8px">
-    {% if tol_f or dept_f %}No risks match your filters{% else %}No risks in the register{% endif %}
-  </div>
-  {% if tol_f or dept_f %}
-  <a href="/risk-register" class="btn btn-outline btn-sm">Clear filters</a>
-  {% else %}
-  <a href="/hazard-report" class="btn btn-nav btn-sm">Submit Hazard Report →</a>
-  {% endif %}
 </div>
-{% endif %}
-
 {% endblock %}
