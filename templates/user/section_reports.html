@@ -14,26 +14,26 @@
 <!-- Tab bar -->
 <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px">
   <a href="/user/reports?tab=hazard"
-     style="padding:9px 20px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;text-decoration:none;border-bottom:2px solid {% if tab=='hazard' %}var(--navy){% else %}transparent{% endif %};color:{% if tab=='hazard' %}var(--navy){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
+     style="padding:9px 20px;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;text-decoration:none;border-bottom:2px solid {% if tab=='hazard' %}var(--ct){% else %}transparent{% endif %};color:{% if tab=='hazard' %}var(--ink){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
     Hazard Reports
-    <span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:99px;background:{% if tab=='hazard' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='hazard' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ haz_reports|length }}</span>
+    <span style="margin-left:5px;font-size:12px;padding:1px 6px;border-radius:99px;background:{% if tab=='hazard' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='hazard' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ haz_reports|length }}</span>
   </a>
   <a href="/user/reports?tab=asr"
-     style="padding:9px 20px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;text-decoration:none;border-bottom:2px solid {% if tab=='asr' %}var(--navy){% else %}transparent{% endif %};color:{% if tab=='asr' %}var(--navy){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
+     style="padding:9px 20px;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;text-decoration:none;border-bottom:2px solid {% if tab=='asr' %}var(--ct){% else %}transparent{% endif %};color:{% if tab=='asr' %}var(--ink){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
     ASR Reports
-    <span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:99px;background:{% if tab=='asr' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='asr' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ asr_reports|length }}</span>
+    <span style="margin-left:5px;font-size:12px;padding:1px 6px;border-radius:99px;background:{% if tab=='asr' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='asr' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ asr_reports|length }}</span>
   </a>
   <a href="/user/reports?tab=voluntary"
-     style="padding:9px 20px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;text-decoration:none;border-bottom:2px solid {% if tab=='voluntary' %}var(--navy){% else %}transparent{% endif %};color:{% if tab=='voluntary' %}var(--navy){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
+     style="padding:9px 20px;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;text-decoration:none;border-bottom:2px solid {% if tab=='voluntary' %}var(--ct){% else %}transparent{% endif %};color:{% if tab=='voluntary' %}var(--ink){% else %}var(--muted){% endif %};margin-bottom:-2px;transition:all .15s">
     Voluntary Reports
-    <span style="margin-left:5px;font-size:10px;padding:1px 6px;border-radius:99px;background:{% if tab=='voluntary' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='voluntary' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ vol_reports|length }}</span>
+    <span style="margin-left:5px;font-size:12px;padding:1px 6px;border-radius:99px;background:{% if tab=='voluntary' %}var(--navy){% else %}var(--surface){% endif %};color:{% if tab=='voluntary' %}#fff{% else %}var(--muted){% endif %};border:1px solid var(--border)">{{ vol_reports|length }}</span>
   </a>
 </div>
 
 {# ── HAZARD REPORTS TAB ──────────────────────────── #}
 {% if tab == 'hazard' %}
 <div style="display:flex;gap:10px;margin-bottom:16px">
-  <div class="mini-stat"><div class="mini-n" style="color:var(--navy)">{{ haz_reports|length }}</div><div class="mini-l">Total</div></div>
+  <div class="mini-stat"><div class="mini-n" style="color:var(--ink)">{{ haz_reports|length }}</div><div class="mini-l">Total</div></div>
   <div class="mini-stat"><div class="mini-n" style="color:var(--amber)">{{ haz_reports|rejectattr('status','in',['Closed','Safety Closure'])|list|length }}</div><div class="mini-l">Open</div></div>
   <div class="mini-stat"><div class="mini-n" style="color:var(--green)">{{ haz_reports|selectattr('status','in',['Closed','Safety Closure'])|list|length }}</div><div class="mini-l">Closed</div></div>
 </div>

@@ -1,104 +1,91 @@
 {% extends 'base.html' %}
+{% block title %}My workspace — AviaS{% endblock %}
 {% block content %}
 <style>
   .u-welcome{background:var(--navy);color:#fff;border-radius:var(--r);padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
   .u-welcome-text h2{font-size:18px;font-weight:800;margin:0 0 4px}
   .u-welcome-text p{font-size:12px;opacity:.8;margin:0}
-  .u-role-chip{background:rgba(255,255,255,.15);color:#fff;padding:4px 12px;border-radius:3px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-top:8px;display:inline-block}
+  .u-role-chip{background:rgba(255,255,255,.15);color:#fff;padding:4px 12px;border-radius:2px;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;margin-top:8px;display:inline-block}
   .u-stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
   @media(max-width:900px){.u-stat-row{grid-template-columns:repeat(2,1fr)}}
-  .u-stat{background:#fff;border-radius:var(--r);border:1px solid var(--border);padding:16px;text-align:center;box-shadow:var(--shadow)}
-  .u-stat-n{font-size:28px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1}
-  .u-stat-l{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:4px}
+  .u-stat{background:var(--pn);border-radius:var(--r);border:1px solid var(--border);padding:16px;text-align:center;box-shadow:none}
+  .u-stat-n{font-size:28px;font-weight:800;font-family:'B612 Mono',monospace;line-height:1}
+  .u-stat-l{font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-top:4px}
   .u-stat-red .u-stat-n{color:var(--red)}
   .u-stat-amber .u-stat-n{color:var(--amber)}
   .u-stat-green .u-stat-n{color:var(--green)}
-  .u-stat-navy .u-stat-n{color:var(--navy)}
-  .section-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .u-stat-navy .u-stat-n{color:var(--ink)}
+  .section-title{font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
   .action-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px}
   .action-row:last-child{border-bottom:none}
-  .a-id{font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:700;background:var(--navy);color:#fff;padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0}
+  .a-id{font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;background:var(--navy);color:#fff;padding:2px 7px;border-radius:2px;white-space:nowrap;flex-shrink:0}
   .a-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .a-due{font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .a-due{font-size:12px;color:var(--muted);white-space:nowrap}
   .empty-state{text-align:center;padding:28px;color:var(--muted);font-size:12px}
   .empty-state .e-icon{font-size:28px;margin-bottom:8px}
   .quick-links{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
   @media(max-width:700px){.quick-links{grid-template-columns:1fr 1fr}}
-  .ql{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#fff;border:1px solid var(--border);border-radius:var(--r);text-decoration:none;color:var(--text);transition:all var(--trans);box-shadow:var(--shadow)}
-  .ql:hover{border-color:var(--navy);box-shadow:var(--shadow2);transform:translateY(-1px)}
+  .ql{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--pn);border:1px solid var(--border);border-radius:var(--r);text-decoration:none;color:var(--text);transition:all var(--trans);box-shadow:none}
+  .ql:hover{border-color:var(--ct);box-shadow:none;transform:translateY(-1px)}
   .ql-icon{font-size:20px;flex-shrink:0}
-  .ql-text strong{display:block;font-size:12px;font-weight:700;color:var(--navy)}
-  .ql-text span{font-size:10.5px;color:var(--muted)}
+  .ql-text strong{display:block;font-size:12px;font-weight:700;color:var(--ink)}
+  .ql-text span{font-size:12px;color:var(--muted)}
   .training-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
   .training-row:last-child{border-bottom:none}
   .tr-name{flex:1;font-weight:600}
-  .tr-exp{font-size:10.5px;color:var(--muted)}
+  .tr-exp{font-size:12px;color:var(--muted)}
 </style>
 
 <!-- Welcome Banner -->
-<div class="u-welcome">
-  <div class="u-welcome-text">
-    <h2>Welcome, {{ name }}</h2>
-    <p>Your personal safety management portal — AviaS SMS</p>
-    <span class="u-role-chip">{{ role.replace('_',' ') }}</span>
-  </div>
-  <div style="font-size:36px;opacity:.3">▦</div>
-</div>
 
-<!-- Stats -->
-<div class="u-stat-row">
-  <div class="u-stat u-stat-{% if my_overdue|length > 0 %}red{% else %}navy{% endif %}">
-    <div class="u-stat-n">{{ my_open|length }}</div>
-    <div class="u-stat-l">Open Actions</div>
-  </div>
-  <div class="u-stat u-stat-{% if my_overdue|length > 0 %}red{% else %}amber{% endif %}">
-    <div class="u-stat-n">{{ my_overdue|length }}</div>
-    <div class="u-stat-l">Overdue</div>
-  </div>
-  <div class="u-stat u-stat-green">
-    <div class="u-stat-n">{{ closed_actions }}</div>
-    <div class="u-stat-l">Closed</div>
-  </div>
-  <div class="u-stat u-stat-navy">
-    <div class="u-stat-n">{{ my_haz|length }}</div>
-    <div class="u-stat-l">My Reports</div>
-  </div>
-</div>
+
+{% include "rbac/_workspace.html" %}
+
+
 
 <!-- Quick Links -->
 <div class="quick-links">
-  <a href="/hazard-report" class="ql">
+  {% if can_open('/hazard-report') %}<a href="/hazard-report" class="ql">
     <span class="ql-icon">⚠</span>
     <div class="ql-text"><strong>Submit Hazard Report</strong><span>Report a safety hazard</span></div>
-  </a>
-  <a href="/asr" class="ql">
+  </a>{% endif %}
+  {% if has_perm('documents') %}{% if can_open('/dms') %}<a href="/dms" class="ql">
+    <span class="ql-icon">📄</span>
+    <div class="ql-text"><strong>Controlled Documents</strong><span>Company manuals</span></div>
+  </a>{% endif %}{% endif %}
+  {% if has_perm('promotion') %}{% if can_open('/safety-promotion') %}<a href="/safety-promotion" class="ql">
+    <span class="ql-icon">📣</span>
+    <div class="ql-text"><strong>Safety Promotion</strong><span>Bulletins and news</span></div>
+  </a>{% endif %}{% endif %}
+  {% if can_open('/asr') %}<a href="/asr" class="ql">
     <span class="ql-icon">✈</span>
     <div class="ql-text"><strong>Air Safety Report</strong><span>File an ASR</span></div>
-  </a>
-  <a href="/user/my-actions" class="ql">
+  </a>{% endif %}
+  {% if has_perm('my_actions') %}{% if can_open('/user/my-actions') %}<a href="/user/my-actions" class="ql">
     <span class="ql-icon">✓</span>
     <div class="ql-text"><strong>My Actions</strong><span>{{ my_open|length }} open{% if my_overdue|length > 0 %}, {{ my_overdue|length }} overdue{% endif %}</span></div>
-  </a>
-  <a href="/user/my-reports" class="ql">
+  </a>{% endif %}{% endif %}
+  {% if can_open('/user/my-reports') %}<a href="/user/my-reports" class="ql">
     <span class="ql-icon">📋</span>
     <div class="ql-text"><strong>My Reports</strong><span>All reports I filed</span></div>
-  </a>
-  <a href="/docs-lib" class="ql">
+  </a>{% endif %}
+  {% if has_perm('library') %}{% if can_open('/docs-lib') %}<a href="/docs-lib" class="ql">
     <span class="ql-icon">📂</span>
     <div class="ql-text"><strong>Document Library</strong><span>Browse documents</span></div>
-  </a>
-  <a href="/user/my-training" class="ql">
+  </a>{% endif %}{% endif %}
+  {% if has_perm('training') %}{% if can_open('/user/my-training') %}<a href="/user/my-training" class="ql">
     <span class="ql-icon">◈</span>
     <div class="ql-text"><strong>My Training</strong><span>{{ expiring|length }} records</span></div>
-  </a>
+  </a>{% endif %}{% endif %}
 </div>
 
 <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  {% if has_perm('my_actions') %}
   <!-- My Open Actions -->
   <div class="card">
     <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
       My Open Actions
-      <a href="/user/my-actions" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+      <a href="/user/my-actions" style="font-size:12px;color:var(--ink);font-weight:600">View all →</a>
     </div>
     {% if my_recent %}
       {% for a in my_recent %}
@@ -122,11 +109,12 @@
     {% endif %}
   </div>
 
+  {% endif %}
   <!-- My Recent Reports -->
   <div class="card">
     <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
       My Recent Reports
-      <a href="/user/my-reports" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+      <a href="/user/my-reports" style="font-size:12px;color:var(--ink);font-weight:600">View all →</a>
     </div>
     {% if my_haz %}
       {% for r in my_haz %}
@@ -148,7 +136,7 @@
       <div class="empty-state">
         <div class="e-icon">📋</div>
         No reports filed yet.<br>
-        <a href="/hazard-report" style="color:var(--navy);font-weight:600">Submit your first report →</a>
+        <a href="/hazard-report" style="color:var(--ink);font-weight:600">Submit your first report →</a>
       </div>
     {% endif %}
   </div>
@@ -159,7 +147,7 @@
 <div class="card" style="margin-top:16px">
   <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
     My Training Records
-    <a href="/user/my-training" style="font-size:10.5px;color:var(--navy);font-weight:600">View all →</a>
+    <a href="/user/my-training" style="font-size:12px;color:var(--ink);font-weight:600">View all →</a>
   </div>
   {% for t in my_training[:5] %}
   <div class="training-row">
