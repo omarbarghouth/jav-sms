@@ -7,48 +7,48 @@
 
 <!-- Alert bar for expired/overdue -->
 {% if stats.expired > 0 or stats.overdue > 0 %}
-<div style="background:#fee2e2;border:2px solid #fca5a5;border-radius:9px;padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
+<div style="background:var(--bred);border:2px solid var(--red);border-radius:2px;padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;gap:12px">
   <span style="font-size:22px">⚠</span>
   <div>
-    <div style="font-weight:800;color:#dc2626;font-size:13px">Training Alert</div>
-    <div style="font-size:12px;color:#7f1d1d">
+    <div style="font-weight:800;color:var(--red);font-size:13px">Training Alert</div>
+    <div style="font-size:12px;color:var(--red)">
       {% if stats.expired > 0 %}{{ stats.expired }} record(s) EXPIRED — renewal required immediately.{% endif %}
       {% if stats.overdue > 0 %} {{ stats.overdue }} record(s) OVERDUE.{% endif %}
     </div>
   </div>
-  <a href="/safety-promotion/training?status=Expired" class="btn btn-sm" style="background:#dc2626;color:#fff;margin-left:auto">View Expired →</a>
+  <a href="/safety-promotion/training?status=Expired" class="btn btn-sm" style="background:var(--fill-red);color:#fff;margin-left:auto">View Expired →</a>
 </div>
 {% endif %}
 
 <!-- Stats row -->
 <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-bottom:20px">
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ stats.total }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Total</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--ct);border-radius:var(--r);padding:13px 11px">
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--ink)">{{ stats.total }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Total</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--blue);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--blue)">{{ stats.scheduled }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Scheduled</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--blue)">{{ stats.scheduled }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Scheduled</div>
   </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid #7c3aed;border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:#7c3aed">{{ stats.in_progress }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">In Progress</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--vio);border-radius:var(--r);padding:13px 11px">
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--vio)">{{ stats.in_progress }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">In Progress</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ stats.completed }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Completed</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--green)">{{ stats.completed }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Completed</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--amber)">{{ stats.due_soon }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Due Soon</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--amber)">{{ stats.due_soon }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Due Soon</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ stats.expired }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Expired</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--red)">{{ stats.expired }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Expired</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ stats.overdue }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Overdue</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--red)">{{ stats.overdue }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Overdue</div>
   </div>
 </div>
 
@@ -72,7 +72,7 @@
   <span style="margin-left:auto;font-size:12px;color:var(--muted)">{{ trainings|length }} record(s)</span>
   <a href="/safety-promotion/training/new" class="btn btn-nav btn-sm">+ Schedule Training</a>
   <a href="/safety-promotion/training/export/xlsx{% if dept_f or status_f %}?dept={{ dept_f }}&status={{ status_f }}{% endif %}" class="btn btn-outline btn-sm">⬇ Excel</a>
-  <a href="/safety-promotion/training/report" target="_blank" class="btn btn-outline btn-sm">🖨 PDF</a>
+  <a href="/safety-promotion/training/report" target="_blank" class="btn btn-outline btn-sm">PDF</a>
 </form>
 
 <!-- Table -->
@@ -88,53 +88,53 @@
       </thead>
       <tbody>
         {% for t in trainings %}
-        <tr style="{% if t.status=='Expired' or t.status=='Overdue' %}background:#fff8f8{% elif t.status=='Due Soon' %}background:#fef9c3{% elif t.status=='Completed' %}background:#f0fdf4{% elif t.status=='Scheduled' %}background:#eff6ff{% endif %}">
+        <tr style="{% if t.status=='Expired' or t.status=='Overdue' %}background:var(--bred){% elif t.status=='Due Soon' %}background:var(--byel){% elif t.status=='Completed' %}background:var(--bgrn){% elif t.status=='Scheduled' %}background:var(--p2){% endif %}">
           <td>
             <strong style="font-size:12px">{{ t.employee_name }}</strong>
-            {% if t.employee_id %}<div style="font-size:10px;color:var(--muted)">{{ t.employee_id }}</div>{% endif %}
-            {% if t.position %}<div style="font-size:10px;color:var(--muted)">{{ t.position }}</div>{% endif %}
+            {% if t.employee_id %}<div style="font-size:12px;color:var(--muted)">{{ t.employee_id }}</div>{% endif %}
+            {% if t.position %}<div style="font-size:12px;color:var(--muted)">{{ t.position }}</div>{% endif %}
           </td>
-          <td style="font-size:11px">{% if t.department %}{{ t.department.code }}{% else %}—{% endif %}</td>
-          <td style="font-size:11px">{{ t.training_type }}</td>
-          <td style="font-size:11px;max-width:140px">
+          <td style="font-size:12px">{% if t.department %}{{ t.department.code }}{% else %}—{% endif %}</td>
+          <td style="font-size:12px">{{ t.training_type }}</td>
+          <td style="font-size:12px;max-width:140px">
             {{ (t.training_program or '—')[:35] }}
-            {% if t.course_code %}<div style="font-size:10px;color:var(--muted)">{{ t.course_code }}</div>{% endif %}
+            {% if t.course_code %}<div style="font-size:12px;color:var(--muted)">{{ t.course_code }}</div>{% endif %}
           </td>
-          <td style="font-size:11px">{{ t.scheduled_date or t.training_date or '—' }}</td>
-          <td style="font-size:11px">{{ t.completion_date or '—' }}</td>
-          <td style="font-size:11px;font-weight:700;
-            {% if t.status=='Expired' or t.status=='Overdue' %}color:#dc2626
-            {% elif t.status=='Due Soon' %}color:#d97706
-            {% else %}color:#374151{% endif %}">
+          <td style="font-size:12px">{{ t.scheduled_date or t.training_date or '—' }}</td>
+          <td style="font-size:12px">{{ t.completion_date or '—' }}</td>
+          <td style="font-size:12px;font-weight:700;
+            {% if t.status=='Expired' or t.status=='Overdue' %}color:var(--red)
+            {% elif t.status=='Due Soon' %}color:var(--amb)
+            {% else %}color:var(--ink){% endif %}">
             {{ t.expiry_date or '—' }}
           </td>
           <td>
             {% set sbadge = {'Expired':'b-red','Overdue':'b-red','Due Soon':'b-yellow',
               'Completed':'b-green','Scheduled':'b-blue','In Progress':'b-purple',
               'Cancelled':'b-gray'} %}
-            <span class="badge {{ sbadge.get(t.status,'b-gray') }}" style="font-size:10px">{{ t.status }}</span>
+            <span class="badge {{ sbadge.get(t.status,'b-gray') }}" style="font-size:12px">{{ t.status }}</span>
           </td>
           <td style="text-align:center">
             {% if t.certificate %}
             <a href="/spi/evidence/{{ t.certificate }}" target="_blank"
-               style="color:#15803d;font-size:11px;font-weight:700">📎 View</a>
+               style="color:var(--grn);font-size:12px;font-weight:700">View</a>
             {% else %}
-            <span style="color:#d1d5db;font-size:10px">—</span>
+            <span style="color:#d1d5db;font-size:12px">—</span>
             {% endif %}
           </td>
-          <td style="text-align:center;font-size:11px">
-            {% if t.is_recurrent %}<span style="color:#7c3aed;font-weight:700">{{ t.recurrence_months }}m</span>
+          <td style="text-align:center;font-size:12px">
+            {% if t.is_recurrent %}<span style="color:var(--vio);font-weight:700">{{ t.recurrence_months }}m</span>
             {% else %}—{% endif %}
           </td>
-          <td style="font-size:10px;color:var(--muted)">
+          <td style="font-size:12px;color:var(--muted)">
             {{ t.updated_at.strftime('%d %b %Y') if t.updated_at else t.created_at.strftime('%d %b %Y') }}
           </td>
           <td style="white-space:nowrap">
-            <a href="/safety-promotion/training/{{ t.id }}" class="btn btn-nav btn-sm" style="font-size:11px">Edit</a>
-            <a href="/pdf/training/{{ t.id }}" target="_blank" class="btn btn-sm" style="background:#0a1628;color:#c9a84c;border:1.5px solid #c9a84c;font-size:11px" title="ICAO PDF">📄</a>
+            <a href="/safety-promotion/training/{{ t.id }}" class="btn btn-nav btn-sm" style="font-size:12px">Edit</a>
+            <a href="/pdf/training/{{ t.id }}" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy);font-size:12px" title="ICAO PDF">📄</a>
             <form method="POST" action="/delete/training/{{ t.id }}" style="display:inline"
                   onsubmit="return confirm('Delete training record for {{ t.employee_name }}?')">
-              <button class="btn btn-sm" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;font-size:11px">🗑</button>
+              <button class="btn btn-sm" style="background:var(--bred);color:var(--red);border:1px solid var(--red);font-size:12px">🗑</button>
             </form>
           </td>
         </tr>

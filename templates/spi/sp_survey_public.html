@@ -1,60 +1,61 @@
 <!DOCTYPE html>
-<html lang="en">
+<html {% include "ui/theme_attrs.html" %}>
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>{{ survey.title }} | Safety Survey</title>
+{% include "ui/theme_head.html" %}
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#1a1a2e;min-height:100vh}
+body{font-family:B612,Verdana,sans-serif;background:var(--p2);color:var(--ink);min-height:100vh}
 .shell{max-width:740px;margin:0 auto;padding:24px 16px}
-.header{background:linear-gradient(135deg,#0f1c3f,#1a3a6e);color:#fff;border-radius:12px;padding:28px 28px 20px;margin-bottom:20px}
+.header{background:linear-gradient(135deg,var(--solid),var(--solid));color:#fff;border-radius:2px;padding:28px 28px 20px;margin-bottom:20px}
 .header h1{font-size:1.3rem;margin-bottom:6px}
 .header p{font-size:13px;opacity:.8}
-.badge{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;font-size:11px;margin-top:8px}
-.card{background:#fff;border-radius:12px;padding:22px 24px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.07)}
-.q-num{display:inline-block;background:#0f1c3f;color:#fff;border-radius:5px;padding:2px 9px;font-size:11px;margin-bottom:8px}
-.q-type{display:inline-block;background:#e8f0fe;color:#1a56db;border-radius:5px;padding:2px 9px;font-size:11px;margin-left:6px}
+.badge{display:inline-block;background:rgba(255,255,255,.18);border-radius:2px;padding:3px 12px;font-size:12px;margin-top:8px}
+.card{background:var(--pn);border-radius:2px;padding:22px 24px;margin-bottom:14px;box-shadow:none}
+.q-num{display:inline-block;background:var(--solid);color:#fff;border-radius:2px;padding:2px 9px;font-size:12px;margin-bottom:8px}
+.q-type{display:inline-block;background:var(--p2);color:var(--cy);border-radius:2px;padding:2px 9px;font-size:12px;margin-left:6px}
 .q-text{font-weight:600;font-size:15px;margin-bottom:4px}
-.q-help{font-size:12px;color:#6b7280;margin-bottom:12px}
-.required{color:#ef4444}
-label{font-size:13px;display:block;margin-bottom:4px;color:#374151}
+.q-help{font-size:12px;color:var(--sub);margin-bottom:12px}
+.required{color:var(--red)}
+label{font-size:13px;display:block;margin-bottom:4px;color:var(--ink)}
 input[type=text],input[type=email],textarea,select{
-  border:1.5px solid #e5e7eb;border-radius:8px;padding:10px 13px;
+  border:1.5px solid var(--ln);border-radius:2px;padding:10px 13px;
   font-family:inherit;font-size:13px;width:100%;transition:border-color .15s}
-input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
-.btn-choice{border:2px solid #e5e7eb;border-radius:8px;padding:10px 16px;background:#fff;
+input:focus,textarea:focus,select:focus{border-color:var(--ct);outline:none}
+.btn-choice{border:2px solid var(--ln);border-radius:2px;padding:10px 16px;background:var(--pn);
   cursor:pointer;font-size:13px;font-family:inherit;transition:all .15s;text-align:center;width:100%;display:block}
-.btn-choice:hover{border-color:#0f1c3f;background:#f0f4ff}
-.btn-choice.active{border-color:#0f1c3f;background:#0f1c3f;color:#fff}
+.btn-choice:hover{border-color:var(--ct);background:var(--p2)}
+.btn-choice.active{border-color:var(--ct);background:var(--solid);color:#fff}
 .rating-row{display:flex;gap:6px;flex-wrap:wrap}
-.rating-btn{border:2px solid #e5e7eb;border-radius:8px;padding:8px 14px;background:#fff;
+.rating-btn{border:2px solid var(--ln);border-radius:2px;padding:8px 14px;background:var(--pn);
   cursor:pointer;font-size:13px;font-family:inherit;transition:all .15s;min-width:42px;text-align:center}
-.rating-btn:hover{border-color:#6366f1;background:#f0f0ff}
-.rating-btn.active{border-color:#6366f1;background:#6366f1;color:#fff}
+.rating-btn:hover{border-color:var(--cy);background:var(--p2)}
+.rating-btn.active{border-color:var(--cy);background:var(--fill-cy);color:#fff}
 .likert-row{display:flex;gap:8px;flex-wrap:wrap}
-.likert-btn{border:2px solid #e5e7eb;border-radius:8px;padding:9px 14px;background:#fff;
+.likert-btn{border:2px solid var(--ln);border-radius:2px;padding:9px 14px;background:var(--pn);
   cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s;flex:1;text-align:center}
-.likert-btn:hover{border-color:#0f1c3f}
-.likert-btn.active{border-color:#0f1c3f;background:#0f1c3f;color:#fff}
+.likert-btn:hover{border-color:var(--ct)}
+.likert-btn.active{border-color:var(--ct);background:var(--solid);color:#fff}
 .yn-row{display:flex;gap:12px}
-.yn-btn{border:2px solid #e5e7eb;border-radius:8px;padding:10px 28px;background:#fff;
+.yn-btn{border:2px solid var(--ln);border-radius:2px;padding:10px 28px;background:var(--pn);
   cursor:pointer;font-size:14px;font-family:inherit;transition:all .15s}
-.yn-yes.active{border-color:#16a34a;background:#16a34a;color:#fff}
-.yn-no.active{border-color:#ef4444;background:#ef4444;color:#fff}
-.yn-yes:hover{border-color:#16a34a}
-.yn-no:hover{border-color:#ef4444}
-.checkbox-opt{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1.5px solid #e5e7eb;
-  border-radius:8px;margin-bottom:7px;cursor:pointer;transition:border-color .15s}
-.checkbox-opt:hover{border-color:#0f1c3f}
+.yn-yes.active{border-color:var(--grn);background:var(--fill-grn);color:#fff}
+.yn-no.active{border-color:var(--red);background:var(--fill-red);color:#fff}
+.yn-yes:hover{border-color:var(--grn)}
+.yn-no:hover{border-color:var(--red)}
+.checkbox-opt{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1.5px solid var(--ln);
+  border-radius:2px;margin-bottom:7px;cursor:pointer;transition:border-color .15s}
+.checkbox-opt:hover{border-color:var(--ct)}
 .checkbox-opt input{width:16px;height:16px;accent-color:#0f1c3f;cursor:pointer}
-.anon-box{background:#f3e8ff;border:1.5px solid #d8b4fe;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.anon-box{background:var(--bvio);border:1.5px solid var(--vio);border-radius:2px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px}
 .anon-box input{width:16px;height:16px;accent-color:#7c3aed}
-.submit-btn{background:linear-gradient(135deg,#0f1c3f,#1a3a6e);color:#fff;border:none;
-  border-radius:10px;padding:14px 32px;font-size:15px;font-weight:600;cursor:pointer;width:100%;
+.submit-btn{background:linear-gradient(135deg,var(--solid),var(--solid));color:#fff;border:none;
+  border-radius:2px;padding:14px 32px;font-size:15px;font-weight:600;cursor:pointer;width:100%;
   font-family:inherit;transition:opacity .15s}
 .submit-btn:hover{opacity:.9}
-.progress-bar{height:6px;background:#e5e7eb;border-radius:3px;margin-bottom:20px;overflow:hidden}
-.progress-fill{height:100%;background:linear-gradient(90deg,#0f1c3f,#6366f1);border-radius:3px;transition:width .3s}
+.progress-bar{height:6px;background:var(--bcy);border-radius:2px;margin-bottom:20px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--solid),var(--fill-cy));border-radius:2px;transition:width .3s}
 </style>
 </head>
 <body>
@@ -77,8 +78,8 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
     <div class="card">
       <div class="anon-box">
         <input type="checkbox" name="is_anonymous" id="anonCheck" onchange="toggleAnon(this)"/>
-        <label for="anonCheck" style="color:#7c3aed;font-weight:600;cursor:pointer;margin:0">
-          🔒 Submit anonymously — your identity will not be recorded
+        <label for="anonCheck" style="color:var(--vio);font-weight:600;cursor:pointer;margin:0">
+          Submit anonymously — your identity will not be recorded
         </label>
       </div>
       <div id="identityFields">
@@ -134,8 +135,8 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
       {% if qtype == 'yes_no' %}
         <input type="hidden" name="q_{{ idx }}" id="v_{{ idx }}" {% if qreq %}data-required="1"{% endif %}/>
         <div class="yn-row">
-          <button type="button" class="yn-btn yn-yes" onclick="pickSingle('{{ idx }}','Yes',this)">✅ Yes</button>
-          <button type="button" class="yn-btn yn-no"  onclick="pickSingle('{{ idx }}','No', this)">❌ No</button>
+          <button type="button" class="yn-btn yn-yes" onclick="pickSingle('{{ idx }}','Yes',this)">Yes</button>
+          <button type="button" class="yn-btn yn-no"  onclick="pickSingle('{{ idx }}','No', this)">No</button>
         </div>
 
       {# LIKERT 3 #}
@@ -152,7 +153,7 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
         <input type="hidden" name="q_{{ idx }}" id="v_{{ idx }}" {% if qreq %}data-required="1"{% endif %}/>
         <div class="likert-row">
           {% for opt in ['Strongly Agree','Agree','Neutral','Disagree','Strongly Disagree'] %}
-          <button type="button" class="likert-btn" style="font-size:11px" onclick="pickSingle('{{ idx }}','{{ opt }}',this)">{{ opt }}</button>
+          <button type="button" class="likert-btn" style="font-size:12px" onclick="pickSingle('{{ idx }}','{{ opt }}',this)">{{ opt }}</button>
           {% endfor %}
         </div>
 
@@ -164,7 +165,7 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
           <button type="button" class="rating-btn" onclick="pickSingle('{{ idx }}','{{ n }}',this)">{{ n }}</button>
           {% endfor %}
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#6b7280);margin-top:4px"><span>Low</span><span>High</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted,var(--sub));margin-top:4px"><span>Low</span><span>High</span></div>
 
       {# RATING 10 #}
       {% elif qtype == 'rating10' %}
@@ -174,7 +175,7 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
           <button type="button" class="rating-btn" onclick="pickSingle('{{ idx }}','{{ n }}',this)">{{ n }}</button>
           {% endfor %}
         </div>
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#6b7280);margin-top:4px"><span>Low</span><span>High</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted,var(--sub));margin-top:4px"><span>Low</span><span>High</span></div>
 
       {# SINGLE CHOICE #}
       {% elif qtype == 'single' %}
@@ -220,7 +221,7 @@ input:focus,textarea:focus,select:focus{border-color:#0f1c3f;outline:none}
     {% endfor %}
 
     <div class="card">
-      <button type="submit" class="submit-btn">📤 Submit Response</button>
+      <button type="submit" class="submit-btn">Submit Response</button>
     </div>
   </form>
 </div>
@@ -254,7 +255,7 @@ function validateForm() {
   document.querySelectorAll('[data-required="1"]').forEach(function(inp) {
     if (!inp.value.trim()) {
       var card = inp.closest('.card');
-      if (card) { card.style.borderColor='#ef4444'; card.style.border='2px solid #ef4444'; }
+      if (card) { card.style.borderColor='var(--red)'; card.style.border='2px solid #ef4444'; }
       ok = false;
     }
   });
@@ -278,5 +279,6 @@ document.querySelectorAll('input[required],textarea[required],select[required]')
   el.addEventListener('change', updateProgress);
 });
 </script>
+<button type="button" class="btn i theme-btn" onclick="toggleTheme()" title="Switch between dark and light" aria-label="Switch between dark and light mode" style="position:fixed;right:12px;bottom:12px;z-index:60;background:var(--pn)">&#9680;</button>
 </body>
 </html>

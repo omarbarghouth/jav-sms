@@ -8,45 +8,45 @@
     <div class="page-sub">SPI Intelligence Detail · Linked Events · Trend Drivers · Recurrence Analysis</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <a href="/spi/intelligence" class="btn btn-sm" style="background:#0a1628;color:#c9a84c;border:1.5px solid #c9a84c">🧠 Intelligence Hub</a>
-    <a href="/spi" class="btn btn-sm" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1">← SPI Dashboard</a>
+    <a href="/spi/intelligence" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)">Intelligence Hub</a>
+    <a href="/spi" class="btn btn-sm" style="background:var(--p2);color:var(--ink);border:1px solid var(--cy)">← SPI Dashboard</a>
   </div>
 </div>
 
 <!-- ═══ INDICATOR META CARDS ══════════════════════════════════════════════ -->
 <div class="stat-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:18px">
-  <div class="stat-card" style="border-top:3px solid var(--navy)">
-    <div class="stat-val" style="color:var(--navy)">{{ all_links|length }}</div>
+  <div class="stat-card" style="border-top:3px solid var(--ct)">
+    <div class="stat-val" style="color:var(--ink)">{{ all_links|length }}</div>
     <div class="stat-lbl">Linked Events</div>
     <div class="stat-sub">All time</div>
   </div>
-  <div class="stat-card" style="border-top:3px solid #0ea5e9">
-    <div class="stat-val" style="color:#0ea5e9">{{ recent_links|length }}</div>
+  <div class="stat-card" style="border-top:3px solid var(--cy)">
+    <div class="stat-val" style="color:var(--cy)">{{ recent_links|length }}</div>
     <div class="stat-lbl">Last 90 Days</div>
     <div class="stat-sub">Linked events</div>
   </div>
-  <div class="stat-card" style="border-top:3px solid {% if recurrence.recurring_categories %}#dc2626{% else %}#15803d{% endif %}">
-    <div class="stat-val" style="color:{% if recurrence.recurring_categories %}#dc2626{% else %}#15803d{% endif %}">
+  <div class="stat-card" style="border-top:3px solid {% if recurrence.recurring_categories %}var(--red){% else %}var(--grn){% endif %}">
+    <div class="stat-val" style="color:{% if recurrence.recurring_categories %}var(--red){% else %}var(--grn){% endif %}">
       {{ recurrence.recurring_categories|length if recurrence.recurring_categories else 0 }}
     </div>
     <div class="stat-lbl">Recurring Patterns</div>
     <div class="stat-sub">6-month window</div>
   </div>
-  <div class="stat-card" style="border-top:3px solid #7c3aed">
-    <div class="stat-val" style="color:#7c3aed">{{ dept_counts|length }}</div>
+  <div class="stat-card" style="border-top:3px solid var(--vio)">
+    <div class="stat-val" style="color:var(--vio)">{{ dept_counts|length }}</div>
     <div class="stat-lbl">Departments Exposed</div>
     <div class="stat-sub">Unique depts</div>
   </div>
-  <div class="stat-card" style="border-top:3px solid #c9a84c">
-    <div class="stat-val" style="font-size:14px;color:#c9a84c">{{ spt_target if spt_target else 'N/A' }}</div>
+  <div class="stat-card" style="border-top:3px solid var(--cy)">
+    <div class="stat-val" style="font-size:14px;color:var(--cy)">{{ spt_target if spt_target else 'N/A' }}</div>
     <div class="stat-lbl">SPT Target
-      {% if is_stat %}<span style="font-size:9px;background:#7c3aed;color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px">📊 STAT</span>
-      {% else %}<span style="font-size:9px;background:#d97706;color:#fff;border-radius:4px;padding:1px 5px;margin-left:4px">🔄 BASE</span>{% endif %}
+      {% if is_stat %}<span style="font-size:12px;background:var(--fill-vio);color:#fff;border-radius:2px;padding:1px 5px;margin-left:4px">STAT</span>
+      {% else %}<span style="font-size:12px;background:var(--fill-amb);color:#fff;border-radius:2px;padding:1px 5px;margin-left:4px">BASE</span>{% endif %}
     </div>
-    <div class="stat-sub" style="font-size:10px">
-      {% if al1 %}<span style="color:#d97706">L1: {{ al1 }}</span>{% endif %}
-      {% if al2 %} · <span style="color:#ea580c">L2: {{ al2 }}</span>{% endif %}
-      {% if al3 %} · <span style="color:#dc2626">L3: {{ al3 }}</span>{% endif %}
+    <div class="stat-sub" style="font-size:12px">
+      {% if al1 %}<span style="color:var(--amb)">L1: {{ al1 }}</span>{% endif %}
+      {% if al2 %} · <span style="color:var(--amb)">L2: {{ al2 }}</span>{% endif %}
+      {% if al3 %} · <span style="color:var(--red)">L3: {{ al3 }}</span>{% endif %}
       {% if not al1 and not al2 and not al3 %}Auto-pending{% endif %}
     </div>
   </div>
@@ -57,7 +57,7 @@
 
   <!-- Trend Chart -->
   <div class="card" style="padding:16px">
-    <div style="font-weight:700;color:var(--navy);margin-bottom:12px;font-size:13px">📈 Performance Trend (Last 24 Months)</div>
+    <div style="font-weight:700;color:var(--ink);margin-bottom:12px;font-size:13px">Performance Trend (Last 24 Months)</div>
     {% if chart_labels %}
     <canvas id="spiChart" height="90"></canvas>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -182,7 +182,7 @@
     })();
     </script>
     {% else %}
-    <div style="color:#6b7280;font-size:13px;text-align:center;padding:40px 0">No data recorded yet for this indicator.</div>
+    <div style="color:var(--sub);font-size:13px;text-align:center;padding:40px 0">No data recorded yet for this indicator.</div>
     {% endif %}
   </div>
 
@@ -191,20 +191,20 @@
 
     <!-- Recurrence Box -->
     <div class="card" style="padding:14px">
-      <div style="font-weight:700;color:var(--navy);margin-bottom:10px;font-size:13px">🔁 Recurrence Analysis</div>
+      <div style="font-weight:700;color:var(--ink);margin-bottom:10px;font-size:13px">Recurrence Analysis</div>
       {% if recurrence.recurring_categories %}
-      <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:6px;padding:10px;margin-bottom:8px">
-        <div style="font-size:11.5px;font-weight:700;color:#dc2626;margin-bottom:4px">⚠ Recurring hazard patterns detected</div>
+      <div style="background:var(--bred);border:1px solid var(--red);border-radius:2px;padding:10px;margin-bottom:8px">
+        <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:4px">⚠ Recurring hazard patterns detected</div>
         {% for cat, cnt in recurrence.recurring_categories.items() %}
-        <div style="font-size:11px;color:#374151;padding:2px 0">• {{ cat }}: <strong>{{ cnt }} events</strong></div>
+        <div style="font-size:12px;color:var(--ink);padding:2px 0">• {{ cat }}: <strong>{{ cnt }} events</strong></div>
         {% endfor %}
       </div>
       {% else %}
-      <div style="font-size:12px;color:#15803d;padding:6px 8px;background:#f0fdf4;border-radius:6px;border:1px solid #bbf7d0">
+      <div style="font-size:12px;color:var(--grn);padding:6px 8px;background:var(--bgrn);border-radius:2px;border:1px solid var(--grn)">
         ✓ No recurring patterns in last 6 months
       </div>
       {% endif %}
-      <div style="margin-top:8px;font-size:11.5px;color:#6b7280">
+      <div style="margin-top:8px;font-size:12px;color:var(--sub)">
         Total (12 mo): <strong>{{ recurrence.total_12mo or 0 }}</strong> events ·
         Last 6 mo: <strong>{{ recurrence.total_6mo or 0 }}</strong>
       </div>
@@ -212,15 +212,15 @@
 
     <!-- Severity Breakdown -->
     <div class="card" style="padding:14px">
-      <div style="font-weight:700;color:var(--navy);margin-bottom:10px;font-size:13px">⚡ Severity Breakdown</div>
-      {% set sev_colors = {'Critical':'#dc2626','High':'#ea580c','Medium':'#d97706','Low':'#15803d','Information':'#6b7280','Minor':'#9ca3af'} %}
+      <div style="font-weight:700;color:var(--ink);margin-bottom:10px;font-size:13px">Severity Breakdown</div>
+      {% set sev_colors = {'Critical':'var(--red)','High':'var(--amb)','Medium':'var(--amb)','Low':'var(--grn)','Information':'var(--sub)','Minor':'var(--sub)'} %}
       {% for sev, cnt in sev_counts.most_common() %}
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #f1f5f9">
-        <span style="font-size:12px;color:{{ sev_colors.get(sev,'#374151') }};font-weight:600">{{ sev }}</span>
-        <span style="font-size:12px;font-weight:700;color:#1e293b">{{ cnt }}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--ln)">
+        <span style="font-size:12px;color:{{ sev_colors.get(sev,'var(--ink)') }};font-weight:600">{{ sev }}</span>
+        <span style="font-size:12px;font-weight:700;color:var(--ink)">{{ cnt }}</span>
       </div>
       {% else %}
-      <div style="font-size:12px;color:#9ca3af">No events linked yet.</div>
+      <div style="font-size:12px;color:var(--sub)">No events linked yet.</div>
       {% endfor %}
     </div>
 
@@ -232,62 +232,62 @@
 
   <!-- Top Trend Driver Categories -->
   <div class="card" style="padding:16px">
-    <div style="font-weight:700;color:var(--navy);margin-bottom:12px;font-size:13px">🏷 Top Trend Drivers (Event Categories)</div>
+    <div style="font-weight:700;color:var(--ink);margin-bottom:12px;font-size:13px">Top Trend Drivers (Event Categories)</div>
     {% if top_categories %}
     {% set max_cnt = top_categories[0][1] %}
     {% for cat, cnt in top_categories %}
     <div style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
-        <span style="color:#374151;font-weight:500">{{ cat or 'Uncategorised' }}</span>
-        <span style="font-weight:700;color:var(--navy)">{{ cnt }}</span>
+        <span style="color:var(--ink);font-weight:500">{{ cat or 'Uncategorised' }}</span>
+        <span style="font-weight:700;color:var(--ink)">{{ cnt }}</span>
       </div>
-      <div style="background:#e2e8f0;border-radius:4px;height:6px;overflow:hidden">
-        <div style="height:100%;background:var(--navy);width:{{ (cnt / max_cnt * 100)|int }}%;border-radius:4px"></div>
+      <div style="background:var(--bcy);border-radius:2px;height:6px;overflow:hidden">
+        <div style="height:100%;background:var(--navy);width:{{ (cnt / max_cnt * 100)|int }}%;border-radius:2px"></div>
       </div>
     </div>
     {% endfor %}
     {% else %}
-    <div style="font-size:12px;color:#9ca3af">No categories mapped yet.</div>
+    <div style="font-size:12px;color:var(--sub)">No categories mapped yet.</div>
     {% endif %}
   </div>
 
   <!-- Department Exposure -->
   <div class="card" style="padding:16px">
-    <div style="font-weight:700;color:var(--navy);margin-bottom:12px;font-size:13px">🏢 Department Exposure</div>
+    <div style="font-weight:700;color:var(--ink);margin-bottom:12px;font-size:13px">Department Exposure</div>
     {% if dept_counts %}
     {% set sorted_depts = dept_counts.items()|list|sort(attribute=1,reverse=true) %}
     {% set max_d = sorted_depts[0][1] %}
     {% for did, cnt in sorted_depts %}
     <div style="margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px">
-        <span style="color:#374151;font-weight:500">{{ dept_names.get(did, 'Dept ' ~ did) }}</span>
-        <span style="font-weight:700;color:#7c3aed">{{ cnt }}</span>
+        <span style="color:var(--ink);font-weight:500">{{ dept_names.get(did, 'Dept ' ~ did) }}</span>
+        <span style="font-weight:700;color:var(--vio)">{{ cnt }}</span>
       </div>
-      <div style="background:#e2e8f0;border-radius:4px;height:6px;overflow:hidden">
-        <div style="height:100%;background:#7c3aed;width:{{ (cnt / max_d * 100)|int }}%;border-radius:4px"></div>
+      <div style="background:var(--bcy);border-radius:2px;height:6px;overflow:hidden">
+        <div style="height:100%;background:var(--fill-vio);width:{{ (cnt / max_d * 100)|int }}%;border-radius:2px"></div>
       </div>
     </div>
     {% endfor %}
     {% else %}
-    <div style="font-size:12px;color:#9ca3af">No department data available.</div>
+    <div style="font-size:12px;color:var(--sub)">No department data available.</div>
     {% endif %}
   </div>
 </div>
 
 <!-- ═══ ICAO STATISTICAL MONITORING PANEL ════════════════════════════════ -->
-<div class="card" style="padding:16px;margin-bottom:16px;border-top:3px solid #ea580c">
+<div class="card" style="padding:16px;margin-bottom:16px;border-top:3px solid var(--amb)">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
     <div>
-      <div style="font-weight:700;color:var(--navy);font-size:13px">⚡ ICAO Alert Thresholds &amp; SPT Target</div>
-      <div style="font-size:11px;color:#6b7280;margin-top:2px">
+      <div style="font-weight:700;color:var(--ink);font-size:13px">ICAO Alert Thresholds &amp; SPT Target</div>
+      <div style="font-size:12px;color:var(--sub);margin-top:2px">
         Auto-calculated from preceding year's data · Manual override optional
       </div>
     </div>
     <div>
       {% if is_stat %}
-      <span style="background:#7c3aed;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:4px 10px">📊 Statistical Mode Active</span>
+      <span style="background:var(--fill-vio);color:#fff;font-size:12px;font-weight:700;border-radius:2px;padding:4px 10px">Statistical Mode Active</span>
       {% else %}
-      <span style="background:#d97706;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:4px 10px">🔄 Baseline Phase ({{ months_collected }}/{{ baseline_needed }} months)</span>
+      <span style="background:var(--fill-amb);color:#fff;font-size:12px;font-weight:700;border-radius:2px;padding:4px 10px">Baseline Phase ({{ months_collected }}/{{ baseline_needed }} months)</span>
       {% endif %}
     </div>
   </div>
@@ -295,38 +295,38 @@
   <!-- Auto-calculated thresholds display -->
   {% if stat_l1 or stat_l2 or stat_l3 %}
   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px">
-    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;text-align:center">
-      <div style="font-size:10px;font-weight:700;color:#15803d;margin-bottom:3px">📊 PREC. YEAR AVG</div>
-      <div style="font-size:16px;font-weight:800;color:#15803d">{{ stat_mean if stat_mean else '—' }}</div>
-      <div style="font-size:9px;color:#6b7280">Mean (baseline)</div>
+    <div style="background:var(--bgrn);border:1px solid var(--grn);border-radius:2px;padding:10px;text-align:center">
+      <div style="font-size:12px;font-weight:700;color:var(--grn);margin-bottom:3px">PREC. YEAR AVG</div>
+      <div style="font-size:16px;font-weight:800;color:var(--grn)">{{ stat_mean if stat_mean else '—' }}</div>
+      <div style="font-size:12px;color:var(--sub)">Mean (baseline)</div>
     </div>
-    <div style="background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px;text-align:center">
-      <div style="font-size:10px;font-weight:700;color:#d97706;margin-bottom:3px">🟡 L1 AUTO</div>
-      <div style="font-size:16px;font-weight:800;color:#d97706">{{ stat_l1 if stat_l1 else '—' }}</div>
-      <div style="font-size:9px;color:#6b7280">Avg + 1 SD ({{ stat_sd }})</div>
+    <div style="background:var(--byel);border:1px solid var(--yel);border-radius:2px;padding:10px;text-align:center">
+      <div style="font-size:12px;font-weight:700;color:var(--amb);margin-bottom:3px">L1 AUTO</div>
+      <div style="font-size:16px;font-weight:800;color:var(--amb)">{{ stat_l1 if stat_l1 else '—' }}</div>
+      <div style="font-size:12px;color:var(--sub)">Avg + 1 SD ({{ stat_sd }})</div>
     </div>
-    <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px;text-align:center">
-      <div style="font-size:10px;font-weight:700;color:#ea580c;margin-bottom:3px">🟠 L2 AUTO</div>
-      <div style="font-size:16px;font-weight:800;color:#ea580c">{{ stat_l2 if stat_l2 else '—' }}</div>
-      <div style="font-size:9px;color:#6b7280">Avg + 2 SD</div>
+    <div style="background:var(--bamb);border:1px solid var(--amb);border-radius:2px;padding:10px;text-align:center">
+      <div style="font-size:12px;font-weight:700;color:var(--amb);margin-bottom:3px">L2 AUTO</div>
+      <div style="font-size:16px;font-weight:800;color:var(--amb)">{{ stat_l2 if stat_l2 else '—' }}</div>
+      <div style="font-size:12px;color:var(--sub)">Avg + 2 SD</div>
     </div>
-    <div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:10px;text-align:center">
-      <div style="font-size:10px;font-weight:700;color:#dc2626;margin-bottom:3px">🔴 L3 AUTO</div>
-      <div style="font-size:16px;font-weight:800;color:#dc2626">{{ stat_l3 if stat_l3 else '—' }}</div>
-      <div style="font-size:9px;color:#6b7280">Avg + 3 SD</div>
+    <div style="background:var(--bred);border:1px solid var(--red);border-radius:2px;padding:10px;text-align:center">
+      <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:3px">L3 AUTO</div>
+      <div style="font-size:16px;font-weight:800;color:var(--red)">{{ stat_l3 if stat_l3 else '—' }}</div>
+      <div style="font-size:12px;color:var(--sub)">Avg + 3 SD</div>
     </div>
-    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;text-align:center">
-      <div style="font-size:10px;font-weight:700;color:#1d4ed8;margin-bottom:3px">🎯 IMPROVEMENT</div>
-      <div style="font-size:16px;font-weight:800;color:#1d4ed8">{{ impr_target if impr_target else '—' }}</div>
-      <div style="font-size:9px;color:#6b7280">Target ({{ ind.improvement_pct or 5 }}% better)</div>
+    <div style="background:var(--p2);border:1px solid var(--cy);border-radius:2px;padding:10px;text-align:center">
+      <div style="font-size:12px;font-weight:700;color:var(--cy);margin-bottom:3px">IMPROVEMENT</div>
+      <div style="font-size:16px;font-weight:800;color:var(--cy)">{{ impr_target if impr_target else '—' }}</div>
+      <div style="font-size:12px;color:var(--sub)">Target ({{ ind.improvement_pct or 5 }}% better)</div>
     </div>
   </div>
-  <div style="font-size:11px;color:#6b7280;margin-bottom:12px;padding:8px 12px;background:#f8fafc;border-radius:6px;border-left:3px solid #7c3aed">
+  <div style="font-size:12px;color:var(--sub);margin-bottom:12px;padding:8px 12px;background:var(--p2);border-radius:2px;border-left:3px solid var(--vio)">
     ✓ Lines on chart are auto-drawn. These auto values are active now. Use the form below only to <strong>manually override</strong> a specific threshold.
   </div>
   {% else %}
-  <div style="font-size:12px;color:#d97706;padding:10px;background:#fff7ed;border-radius:6px;border:1px solid #fed7aa;margin-bottom:12px">
-    ⏳ Not enough data for statistical thresholds yet.
+  <div style="font-size:12px;color:var(--amb);padding:10px;background:var(--bamb);border-radius:2px;border:1px solid var(--amb);margin-bottom:12px">
+    Not enough data for statistical thresholds yet.
     Add <strong>{{ baseline_needed - months_collected }}</strong> more month(s) of data to activate automatic L1/L2/L3.
     Chart lines below use SPT-based fallback until then.
   </div>
@@ -334,12 +334,12 @@
 
   <!-- Trigger alert banner -->
   {% if trigger_detail %}
-  <div style="background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;padding:12px;margin-bottom:12px">
-    <div style="font-size:12px;font-weight:800;color:#dc2626;margin-bottom:4px">
-      🚨 ICAO RULE {{ trigger_detail.rule }} TRIGGERED — {{ trigger_detail.level }}
+  <div style="background:var(--bred);border:1.5px solid var(--red);border-radius:2px;padding:12px;margin-bottom:12px">
+    <div style="font-size:12px;font-weight:800;color:var(--red);margin-bottom:4px">
+      ICAO RULE {{ trigger_detail.rule }} TRIGGERED — {{ trigger_detail.level }}
     </div>
-    <div style="font-size:11.5px;color:#374151">{{ trigger_detail.description }}</div>
-    <div style="font-size:10.5px;color:#6b7280;margin-top:4px">
+    <div style="font-size:12px;color:var(--ink)">{{ trigger_detail.description }}</div>
+    <div style="font-size:12px;color:var(--sub);margin-top:4px">
       Trigger month: <strong>{{ trigger_detail.trigger_month }}</strong> ·
       Value: <strong>{{ trigger_detail.trigger_value }}</strong>
     </div>
@@ -348,7 +348,7 @@
 
   <!-- Manual override form -->
   <details style="margin-top:4px">
-    <summary style="font-size:12px;font-weight:600;color:#6b7280;cursor:pointer;user-select:none;padding:6px 0">
+    <summary style="font-size:12px;font-weight:600;color:var(--sub);cursor:pointer;user-select:none;padding:6px 0">
       ✏ Override thresholds manually (optional — leave blank to keep auto values)
     </summary>
     <div style="margin-top:10px">
@@ -356,36 +356,36 @@
     <input type="hidden" name="return_url" value="/spi/indicators/{{ ind.id }}/detail">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:12px;align-items:flex-end">
       <div class="fg" style="margin:0">
-        <label style="font-size:11px;font-weight:700;color:#15803d;display:block;margin-bottom:4px">🟢 SPT Target</label>
+        <label style="font-size:12px;font-weight:700;color:var(--grn);display:block;margin-bottom:4px">SPT Target</label>
         <input type="number" name="spt_target" step="0.0001"
                value="{{ ind.spt_target or '' }}" placeholder="auto"
-               style="width:100%;border:1.5px solid #bbf7d0;border-radius:6px;padding:7px 10px;font-size:12px"/>
-        <div style="font-size:10px;color:#6b7280;margin-top:2px">Green dashed line</div>
+               style="width:100%;border:1.5px solid var(--grn);border-radius:2px;padding:7px 10px;font-size:12px"/>
+        <div style="font-size:12px;color:var(--sub);margin-top:2px">Green dashed line</div>
       </div>
       <div class="fg" style="margin:0">
-        <label style="font-size:11px;font-weight:700;color:#d97706;display:block;margin-bottom:4px">🟡 L1 Override</label>
+        <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:4px">L1 Override</label>
         <input type="number" name="alert_l1" step="0.0001"
                value="{{ ind.alert_l1 or '' }}" placeholder="{{ stat_l1 or 'auto' }}"
-               style="width:100%;border:1.5px solid #fde68a;border-radius:6px;padding:7px 10px;font-size:12px"/>
-        <div style="font-size:10px;color:#6b7280;margin-top:2px">Auto: {{ stat_l1 or '—' }}</div>
+               style="width:100%;border:1.5px solid var(--yel);border-radius:2px;padding:7px 10px;font-size:12px"/>
+        <div style="font-size:12px;color:var(--sub);margin-top:2px">Auto: {{ stat_l1 or '—' }}</div>
       </div>
       <div class="fg" style="margin:0">
-        <label style="font-size:11px;font-weight:700;color:#ea580c;display:block;margin-bottom:4px">🟠 L2 Override</label>
+        <label style="font-size:12px;font-weight:700;color:var(--amb);display:block;margin-bottom:4px">L2 Override</label>
         <input type="number" name="alert_l2" step="0.0001"
                value="{{ ind.alert_l2 or '' }}" placeholder="{{ stat_l2 or 'auto' }}"
-               style="width:100%;border:1.5px solid #fed7aa;border-radius:6px;padding:7px 10px;font-size:12px"/>
-        <div style="font-size:10px;color:#6b7280;margin-top:2px">Auto: {{ stat_l2 or '—' }}</div>
+               style="width:100%;border:1.5px solid var(--amb);border-radius:2px;padding:7px 10px;font-size:12px"/>
+        <div style="font-size:12px;color:var(--sub);margin-top:2px">Auto: {{ stat_l2 or '—' }}</div>
       </div>
       <div class="fg" style="margin:0">
-        <label style="font-size:11px;font-weight:700;color:#dc2626;display:block;margin-bottom:4px">🔴 L3 Override</label>
+        <label style="font-size:12px;font-weight:700;color:var(--red);display:block;margin-bottom:4px">L3 Override</label>
         <input type="number" name="alert_l3" step="0.0001"
                value="{{ ind.alert_l3 or '' }}" placeholder="{{ stat_l3 or 'auto' }}"
-               style="width:100%;border:1.5px solid #fca5a5;border-radius:6px;padding:7px 10px;font-size:12px"/>
-        <div style="font-size:10px;color:#6b7280;margin-top:2px">Auto: {{ stat_l3 or '—' }}</div>
+               style="width:100%;border:1.5px solid var(--red);border-radius:2px;padding:7px 10px;font-size:12px"/>
+        <div style="font-size:12px;color:var(--sub);margin-top:2px">Auto: {{ stat_l3 or '—' }}</div>
       </div>
       <div style="padding-bottom:18px">
         <button type="submit" class="btn btn-nav btn-sm"
-                style="background:#0a1628;color:#c9a84c;border:none;width:100%;font-size:12px;padding:8px 0">
+                style="background:var(--solid);color:#c9a84c;border:none;width:100%;font-size:12px;padding:8px 0">
           ✓ Save Override
         </button>
       </div>
@@ -398,9 +398,9 @@
 <!-- ═══ LINKED EVENTS TABLE ═══════════════════════════════════════════════ -->
 <div class="card" style="padding:16px">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-    <div style="font-weight:700;color:var(--navy);font-size:13px">🔗 All Linked Events ({{ all_links|length }})</div>
+    <div style="font-weight:700;color:var(--ink);font-size:13px">All Linked Events ({{ all_links|length }})</div>
     {% if recent_links|length < all_links|length %}
-    <span style="font-size:11px;color:#6b7280;background:#f1f5f9;padding:3px 8px;border-radius:12px">
+    <span style="font-size:12px;color:var(--sub);background:var(--p2);padding:3px 8px;border-radius:2px">
       {{ recent_links|length }} in last 90 days
     </span>
     {% endif %}
@@ -430,28 +430,28 @@
           'action': '✅',
           'safety_promo': '📢'
         } %}
-        {% set sev_colors = {'Critical':'#dc2626','High':'#ea580c','Medium':'#d97706','Low':'#15803d','Information':'#6b7280','Minor':'#9ca3af'} %}
+        {% set sev_colors = {'Critical':'var(--red)','High':'var(--amb)','Medium':'var(--amb)','Low':'var(--grn)','Information':'var(--sub)','Minor':'var(--sub)'} %}
         {% for lnk in all_links %}
         <tr>
-          <td style="white-space:nowrap;color:#6b7280">{{ lnk.event_date or '—' }}</td>
+          <td style="white-space:nowrap;color:var(--sub)">{{ lnk.event_date or '—' }}</td>
           <td>
-            <span style="font-size:11px;background:#f1f5f9;padding:2px 7px;border-radius:10px;white-space:nowrap">
+            <span style="font-size:12px;background:var(--p2);padding:2px 7px;border-radius:2px;white-space:nowrap">
               {{ type_icons.get(lnk.event_type,'📌') }} {{ lnk.event_type|replace('_',' ')|title }}
             </span>
           </td>
-          <td style="font-family:monospace;font-size:11px;color:#334155">{{ lnk.event_id }}</td>
+          <td style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--ink)">{{ lnk.event_id }}</td>
           <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ lnk.event_title }}">
             {{ lnk.event_title or '—' }}
           </td>
-          <td style="color:#374151">{{ lnk.category or '—' }}</td>
+          <td style="color:var(--ink)">{{ lnk.category or '—' }}</td>
           <td>
             {% if lnk.severity %}
-            <span style="font-size:11px;font-weight:600;color:{{ sev_colors.get(lnk.severity,'#374151') }}">
+            <span style="font-size:12px;font-weight:600;color:{{ sev_colors.get(lnk.severity,'var(--ink)') }}">
               {{ lnk.severity }}
             </span>
             {% else %}—{% endif %}
           </td>
-          <td style="font-size:11px;color:#6b7280;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+          <td style="font-size:12px;color:var(--sub);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
               title="{{ lnk.match_reason }}">{{ lnk.match_reason or '—' }}</td>
         </tr>
         {% endfor %}
@@ -459,7 +459,7 @@
     </table>
   </div>
   {% else %}
-  <div style="text-align:center;padding:40px 0;color:#9ca3af">
+  <div style="text-align:center;padding:40px 0;color:var(--sub)">
     <div style="font-size:32px;margin-bottom:8px">🔗</div>
     <div style="font-size:13px">No events linked to this indicator yet.</div>
     <div style="font-size:12px;margin-top:4px">Events will appear automatically as hazards, ASRs, investigations, and audits are recorded.</div>

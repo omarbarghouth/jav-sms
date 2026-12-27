@@ -2,25 +2,25 @@
 {% block title %}Email Log{% endblock %}
 {% block content %}
 <div style="margin-bottom:14px"><a href="/safety-promotion" style="color:var(--muted);font-size:13px">← Safety Promotion</a></div>
-<div class="page-title">📊 Email Distribution Log</div>
+<div class="page-title">Email Distribution Log</div>
 <div class="page-sub">Complete history of all Safety Promotion emails sent</div>
 
 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px">
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ total_sent }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Emails Sent</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--ct);border-radius:var(--r);padding:13px 11px">
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--ink)">{{ total_sent }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Emails Sent</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ total_recipients }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Recipients</div>
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--green)">{{ total_recipients }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Recipients</div>
   </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid #7c3aed;border-radius:var(--r);padding:13px 11px">
-    <div style="font-size:22px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:#7c3aed">{{ logs|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Log Entries</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--vio);border-radius:var(--r);padding:13px 11px">
+    <div style="font-size:22px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--vio)">{{ logs|length }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Log Entries</div>
   </div>
 </div>
-  <div class="stat-card" style="--accent:#15803d"><div class="stat-val" style="color:#15803d">{{ total_recipients }}</div><div class="stat-lbl">Total Recipients</div></div>
-  <div class="stat-card" style="--accent:#7c3aed"><div class="stat-val" style="color:#7c3aed">{{ logs|length }}</div><div class="stat-lbl">Log Entries</div></div>
+  <div class="stat-card" style="--accent:#15803d"><div class="stat-val" style="color:var(--grn)">{{ total_recipients }}</div><div class="stat-lbl">Total Recipients</div></div>
+  <div class="stat-card" style="--accent:#7c3aed"><div class="stat-val" style="color:var(--vio)">{{ logs|length }}</div><div class="stat-lbl">Log Entries</div></div>
 </div>
 
 <div class="card" style="padding:0">
@@ -30,19 +30,19 @@
       <tbody>
       {% for log in logs %}
       <tr>
-        <td style="font-size:11px;font-family:monospace">{{ log.sent_at.strftime("%d %b %Y %H:%M") }}</td>
+        <td style="font-size:12px;font-family:'B612 Mono',monospace">{{ log.sent_at.strftime("%d %b %Y %H:%M") }}</td>
         <td>
           {% set icons = {'Bulletin':'⚠️','Newsletter':'📰','Survey':'📋','Campaign':'📣','Lesson':'📚'} %}
-          <span class="badge b-blue" style="font-size:10px">{{ icons.get(log.content_type,'📧') }} {{ log.content_type }}</span>
+          <span class="badge b-blue" style="font-size:12px">{{ icons.get(log.content_type,'📧') }} {{ log.content_type }}</span>
         </td>
         <td style="font-size:12px;max-width:240px">{{ log.subject[:60] }}{% if log.subject|length > 60 %}…{% endif %}</td>
         <td style="font-size:13px;font-weight:700;text-align:center">{{ log.recipient_count }}</td>
-        <td style="font-size:11px;color:var(--muted)">{{ log.dept_filter or 'All' }}</td>
+        <td style="font-size:12px;color:var(--muted)">{{ log.dept_filter or 'All' }}</td>
         <td style="font-size:12px">{{ log.sent_by }}</td>
         <td>
-          {% if log.status == 'Sent' %}<span class="badge b-green b-dot" style="font-size:10px">Sent</span>
-          {% elif log.status == 'Failed' %}<span class="badge b-red b-dot" style="font-size:10px">Failed</span>
-          {% else %}<span class="badge b-gray" style="font-size:10px">{{ log.status }}</span>{% endif %}
+          {% if log.status == 'Sent' %}<span class="badge b-green b-dot" style="font-size:12px">Sent</span>
+          {% elif log.status == 'Failed' %}<span class="badge b-red b-dot" style="font-size:12px">Failed</span>
+          {% else %}<span class="badge b-gray" style="font-size:12px">{{ log.status }}</span>{% endif %}
         </td>
       </tr>
       {% else %}

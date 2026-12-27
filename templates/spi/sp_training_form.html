@@ -115,9 +115,9 @@
     <div class="fg">
       <label>Training Certificate (PDF / Image)</label>
       <input type="file" name="certificate" accept=".pdf,.png,.jpg,.jpeg"
-             style="border:1.5px solid var(--border);border-radius:7px;padding:8px;font-size:12px;font-family:inherit;background:#fafbfe"/>
+             style="border:1.5px solid var(--border);border-radius:2px;padding:8px;font-size:12px;font-family:inherit;background:var(--p2)"/>
       {% if editing and t.certificate %}
-      <div style="margin-top:5px;font-size:11px;color:#15803d">
+      <div style="margin-top:5px;font-size:12px;color:var(--grn)">
         Current: <a href="/spi/evidence/{{ t.certificate }}" target="_blank">📎 {{ t.certificate.split('_',1)[-1] if '_' in t.certificate else t.certificate }}</a>
       </div>
       {% endif %}
@@ -125,9 +125,9 @@
     <div class="fg">
       <label>Supporting Evidence / Documents</label>
       <input type="file" name="evidence" accept=".pdf,.docx,.png,.jpg,.jpeg"
-             style="border:1.5px solid var(--border);border-radius:7px;padding:8px;font-size:12px;font-family:inherit;background:#fafbfe"/>
+             style="border:1.5px solid var(--border);border-radius:2px;padding:8px;font-size:12px;font-family:inherit;background:var(--p2)"/>
       {% if editing and t.evidence %}
-      <div style="margin-top:5px;font-size:11px;color:#15803d">
+      <div style="margin-top:5px;font-size:12px;color:var(--grn)">
         Current: <a href="/spi/evidence/{{ t.evidence }}" target="_blank">📎 {{ t.evidence.split('_',1)[-1] if '_' in t.evidence else t.evidence }}</a>
       </div>
       {% endif %}
@@ -140,7 +140,7 @@
 
   <div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap">
     <button type="submit" class="btn btn-nav" style="font-size:14px;padding:11px 26px">
-      {% if editing %}💾 Save Changes{% else %}📅 Schedule Training{% endif %}
+      {% if editing %}Save Changes{% else %}Schedule Training{% endif %}
     </button>
     <a href="/safety-promotion/training" class="btn btn-outline">Cancel</a>
     {% if editing %}
@@ -148,8 +148,8 @@
           onsubmit="return confirm('Delete this training record permanently?')"
           style="display:inline;margin-left:auto">
       <input type="hidden" name="action" value="delete"/>
-      <button type="submit" class="btn btn-sm" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5">
-        🗑 Delete Record
+      <button type="submit" class="btn btn-sm" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">
+        Delete Record
       </button>
     </form>
     {% endif %}

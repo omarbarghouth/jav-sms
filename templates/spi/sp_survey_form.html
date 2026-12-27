@@ -66,7 +66,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
           <div class="sec" style="margin:0">❓ Questions</div>
           <div style="display:flex;gap:8px">
-            <button type="button" onclick="previewSurvey()" class="btn btn-outline btn-sm">👁 Preview</button>
+            <button type="button" onclick="previewSurvey()" class="btn btn-outline btn-sm">Preview</button>
             <button type="button" onclick="addQuestion()" class="btn btn-nav btn-sm">+ Add Question</button>
           </div>
         </div>
@@ -99,8 +99,8 @@
             ('dropdown','Dropdown','▼'),
           ] %}
           <button type="button" onclick="addQuestion('{{ qtype }}')"
-                  style="padding:8px 6px;border:1.5px solid #e5e7eb;border-radius:7px;background:#fff;cursor:pointer;font-size:11px;text-align:left;display:flex;align-items:center;gap:4px;transition:border-color .15s"
-                  onmouseover="this.style.borderColor='#0f1c3f'" onmouseout="this.style.borderColor='#e5e7eb'">
+                  style="padding:8px 6px;border:1.5px solid var(--ln);border-radius:2px;background:var(--pn);cursor:pointer;font-size:12px;text-align:left;display:flex;align-items:center;gap:4px;transition:border-color .15s"
+                  onmouseover="this.style.borderColor='var(--ct)'" onmouseout="this.style.borderColor='var(--ln)'">
             <span>{{ icon }}</span> {{ label }}
           </button>
           {% endfor %}
@@ -119,7 +119,7 @@
 
 <!-- Preview Modal -->
 <div id="previewModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;overflow:auto">
-  <div style="max-width:700px;margin:40px auto;background:#fff;border-radius:12px;padding:32px;position:relative">
+  <div style="max-width:700px;margin:40px auto;background:var(--pn);border-radius:2px;padding:32px;position:relative">
     <button onclick="document.getElementById('previewModal').style.display='none'"
             style="position:absolute;top:16px;right:16px;border:none;background:none;font-size:20px;cursor:pointer">✕</button>
     <div id="previewContent"></div>
@@ -171,12 +171,12 @@ function makeCard(q, idx) {
 
   div.innerHTML =
     '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">'
-    + '<span style="background:#0f1c3f;color:#fff;border-radius:5px;padding:2px 8px;font-size:11px;white-space:nowrap">Q'+(idx+1)+'</span>'
-    + '<span style="background:#e8f0fe;color:#1a56db;border-radius:5px;padding:2px 8px;font-size:11px">'+meta.label+'</span>'
+    + '<span style="background:var(--solid);color:#fff;border-radius:2px;padding:2px 8px;font-size:12px;white-space:nowrap">Q'+(idx+1)+'</span>'
+    + '<span style="background:var(--p2);color:var(--cy);border-radius:2px;padding:2px 8px;font-size:12px">'+meta.label+'</span>'
     + '<div style="flex:1"></div>'
     + '<button type="button" onclick="moveQ('+idx+',-1)" title="Move up" style="border:none;background:none;cursor:pointer;font-size:14px">↑</button>'
     + '<button type="button" onclick="moveQ('+idx+',1)"  title="Move down" style="border:none;background:none;cursor:pointer;font-size:14px">↓</button>'
-    + '<button type="button" onclick="deleteQ('+idx+')" style="border:none;background:none;cursor:pointer;color:#ef4444;font-size:16px">🗑</button>'
+    + '<button type="button" onclick="deleteQ('+idx+')" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:16px">🗑</button>'
     + '</div>'
     + '<div class="fg" style="margin-bottom:8px">'
     + '<label style="font-size:12px">Question Text *</label>'
@@ -242,16 +242,16 @@ function previewSurvey() {
   var html = '<h2 style="margin-top:0">📋 Survey Preview</h2>';
   questions.forEach(function(q,i){
     var meta = TYPE_META[q.type]||TYPE_META.text;
-    html += '<div style="margin-bottom:24px;padding:16px;border:1px solid #e5e7eb;border-radius:8px">';
-    html += '<div style="font-weight:600;margin-bottom:4px">Q'+(i+1)+'. '+esc(q.text)+(q.required?' <span style="color:#ef4444">*</span>':' <span style="color:var(--muted);font-size:12px">(optional)</span>')+'</div>';
+    html += '<div style="margin-bottom:24px;padding:16px;border:1px solid var(--ln);border-radius:2px">';
+    html += '<div style="font-weight:600;margin-bottom:4px">Q'+(i+1)+'. '+esc(q.text)+(q.required?' <span style="color:var(--red)">*</span>':' <span style="color:var(--muted);font-size:12px">(optional)</span>')+'</div>';
     if (q.description) html += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">'+esc(q.description)+'</div>';
-    html += '<div style="font-size:12px;color:#6366f1;margin-bottom:8px">'+meta.label+'</div>';
+    html += '<div style="font-size:12px;color:var(--cy);margin-bottom:8px">'+meta.label+'</div>';
     if (q.type==='yes_no') {
       html += '<div style="display:flex;gap:10px"><button class="btn btn-outline btn-sm" type="button">✅ Yes</button><button class="btn btn-outline btn-sm" type="button">❌ No</button></div>';
     } else if (q.type==='likert3') {
       html += '<div style="display:flex;gap:8px">'+['Agree','Neutral','Disagree'].map(function(o){return '<button class="btn btn-outline btn-sm" type="button">'+o+'</button>';}).join('')+'</div>';
     } else if (q.type==='likert5') {
-      html += '<div style="display:flex;gap:6px;flex-wrap:wrap">'+['Strongly Agree','Agree','Neutral','Disagree','Strongly Disagree'].map(function(o){return '<button class="btn btn-outline btn-sm" type="button" style="font-size:11px">'+o+'</button>';}).join('')+'</div>';
+      html += '<div style="display:flex;gap:6px;flex-wrap:wrap">'+['Strongly Agree','Agree','Neutral','Disagree','Strongly Disagree'].map(function(o){return '<button class="btn btn-outline btn-sm" type="button" style="font-size:12px">'+o+'</button>';}).join('')+'</div>';
     } else if (q.type==='rating5') {
       html += '<div style="display:flex;gap:8px">'+[1,2,3,4,5].map(function(n){return '<button class="btn btn-outline btn-sm" type="button">⭐'+n+'</button>';}).join('')+'</div>';
     } else if (q.type==='rating10') {

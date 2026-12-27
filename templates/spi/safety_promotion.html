@@ -5,13 +5,13 @@
 <!-- Page header -->
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
   <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Promotion · ICAO Annex 19 §6.4</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Promotion · ICAO Annex 19 §6.4</div>
     <div class="page-title">Safety Promotion Hub</div>
     <div class="page-sub" style="margin-bottom:0">Safety communication, training, lessons learned and awareness management</div>
   </div>
   <div style="display:flex;gap:7px;flex-wrap:wrap">
-    <a href="/safety-promotion/distribution" class="btn btn-outline btn-sm">👥 Distribution</a>
-    <a href="/safety-promotion/email-log" class="btn btn-outline btn-sm">📧 Email Log</a>
+    <a href="/safety-promotion/distribution" class="btn btn-outline btn-sm">Distribution</a>
+    <a href="/safety-promotion/email-log" class="btn btn-outline btn-sm">Email Log</a>
     <a href="/safety-promotion/bulletin/new" class="btn btn-gold btn-sm">+ New Bulletin</a>
   </div>
 </div>
@@ -27,10 +27,10 @@
     ('Bulletins',        bulletins|length,        '#7c3aed'),
     ('Campaigns',        campaigns|length,        '#0891b2'),
   ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
-              padding:10px 12px;box-shadow:var(--shadow)">
-    <div style="font-size:20px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
+  <div style="background:var(--pn);border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
+              padding:10px 12px;box-shadow:none">
+    <div style="font-size:20px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">{{ label }}</div>
   </div>
   {% endfor %}
 </div>
@@ -61,10 +61,10 @@
   <!-- Active Bulletins -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">🔔 Active Safety Bulletins</div>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Active Safety Bulletins</div>
       <div style="display:flex;gap:6px">
-        <a href="/safety-promotion/distribution" class="btn btn-outline btn-sm" style="font-size:9.5px">👥 List</a>
-        <a href="/safety-promotion/bulletins" class="btn btn-outline btn-sm" style="font-size:9.5px">View All</a>
+        <a href="/safety-promotion/distribution" class="btn btn-outline btn-sm" style="font-size:12px">List</a>
+        <a href="/safety-promotion/bulletins" class="btn btn-outline btn-sm" style="font-size:12px">View All</a>
       </div>
     </div>
     <div style="padding:12px 14px">
@@ -73,15 +73,15 @@
                   padding:9px 12px;background:var(--surface);border-radius:0 var(--r2) var(--r2) 0;margin-bottom:8px">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div style="flex:1;min-width:0">
-            <div style="font-size:9.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ b.ref_number or b.id }}</div>
-            <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ b.title }}</div>
+            <div style="font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ b.ref_number or b.id }}</div>
+            <div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ b.title }}</div>
           </div>
-          <span class="badge {% if b.severity=='Critical' %}b-red{% elif b.severity=='High' %}b-orange{% else %}b-blue{% endif %}" style="font-size:9px;flex-shrink:0">{{ b.bulletin_type }}</span>
+          <span class="badge {% if b.severity=='Critical' %}b-red{% elif b.severity=='High' %}b-orange{% else %}b-blue{% endif %}" style="font-size:12px;flex-shrink:0">{{ b.bulletin_type }}</span>
         </div>
-        <div style="font-size:11px;color:var(--text);margin-top:5px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ (b.content or '')[:100] }}</div>
+        <div style="font-size:12px;color:var(--text);margin-top:5px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ (b.content or '')[:100] }}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-          <span style="font-size:9.5px;color:var(--muted)">{{ b.issued_by }} · {{ b.created_at.strftime('%d %b %Y') if b.created_at else '' }}</span>
-          <a href="/safety-promotion/bulletin/{{ b.id }}" style="font-size:10px;color:var(--navy);font-weight:700;text-decoration:none">Read →</a>
+          <span style="font-size:12px;color:var(--muted)">{{ b.issued_by }} · {{ b.created_at.strftime('%d %b %Y') if b.created_at else '' }}</span>
+          <a href="/safety-promotion/bulletin/{{ b.id }}" style="font-size:12px;color:var(--ink);font-weight:700;text-decoration:none">Read →</a>
         </div>
       </div>
       {% else %}
@@ -94,11 +94,11 @@
   <!-- Training Records -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">🎓 Training Currency</div>
-      <a href="/safety-promotion/training" class="btn btn-outline btn-sm" style="font-size:9.5px">View All</a>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Training Currency</div>
+      <a href="/safety-promotion/training" class="btn btn-outline btn-sm" style="font-size:12px">View All</a>
     </div>
     {% if overdue_training > 0 %}
-    <div style="background:var(--red-bg);border-bottom:1px solid var(--red-border);padding:8px 14px;font-size:11px;font-weight:700;color:var(--red)">
+    <div style="background:var(--red-bg);border-bottom:1px solid var(--red-border);padding:8px 14px;font-size:12px;font-weight:700;color:var(--red)">
       ⚠ {{ overdue_training }} expired · {{ due_soon }} due soon
     </div>
     {% endif %}
@@ -117,15 +117,15 @@
           <tr style="{% if t.status=='Expired' %}background:var(--red-bg){% elif t.status=='Due Soon' %}background:var(--amber-bg){% endif %}">
             <td>
               <div style="font-size:12px;font-weight:600">{{ t.employee_name }}</div>
-              {% if t.department %}<div style="font-size:9.5px;color:var(--muted)">{{ t.department.code }}</div>{% endif %}
+              {% if t.department %}<div style="font-size:12px;color:var(--muted)">{{ t.department.code }}</div>{% endif %}
             </td>
-            <td style="font-size:11px">{{ t.training_type }}</td>
-            <td style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:{% if t.status=='Expired' %}var(--red){% else %}var(--muted){% endif %}">{{ t.expiry_date or '—' }}</td>
+            <td style="font-size:12px">{{ t.training_type }}</td>
+            <td style="font-family:'B612 Mono',monospace;font-size:12px;color:{% if t.status=='Expired' %}var(--red){% else %}var(--muted){% endif %}">{{ t.expiry_date or '—' }}</td>
             <td>
-              {% if t.status=='Expired' %}<span class="badge b-red" style="font-size:8.5px">Expired</span>
-              {% elif t.status=='Due Soon' %}<span class="badge b-yellow" style="font-size:8.5px">Due Soon</span>
-              {% elif t.status=='Scheduled' %}<span class="badge b-blue" style="font-size:8.5px">Scheduled</span>
-              {% else %}<span class="badge b-green" style="font-size:8.5px">Current</span>{% endif %}
+              {% if t.status=='Expired' %}<span class="badge b-red" style="font-size:12px">Expired</span>
+              {% elif t.status=='Due Soon' %}<span class="badge b-yellow" style="font-size:12px">Due Soon</span>
+              {% elif t.status=='Scheduled' %}<span class="badge b-blue" style="font-size:12px">Scheduled</span>
+              {% else %}<span class="badge b-green" style="font-size:12px">Current</span>{% endif %}
             </td>
           </tr>
           {% else %}
@@ -142,19 +142,19 @@
   <!-- Lessons Learned -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">📚 Lessons Learned</div>
-      <a href="/safety-promotion/lessons" class="btn btn-outline btn-sm" style="font-size:9.5px">Library →</a>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Lessons Learned</div>
+      <a href="/safety-promotion/lessons" class="btn btn-outline btn-sm" style="font-size:12px">Library →</a>
     </div>
     <div style="padding:12px 14px">
       {% for ll in lessons %}
-      <div style="border-left:3px solid #7c3aed;padding:9px 12px;background:#faf5ff;border-radius:0 var(--r2) var(--r2) 0;margin-bottom:8px">
+      <div style="border-left:3px solid var(--vio);padding:9px 12px;background:var(--bvio);border-radius:0 var(--r2) var(--r2) 0;margin-bottom:8px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-          <span class="badge b-purple" style="font-size:9px">{{ ll.category }}</span>
-          <span style="font-size:9.5px;color:var(--muted)">{{ ll.date or (ll.created_at.strftime('%d %b %Y') if ll.created_at else '') }}</span>
+          <span class="badge b-purple" style="font-size:12px">{{ ll.category }}</span>
+          <span style="font-size:12px;color:var(--muted)">{{ ll.date or (ll.created_at.strftime('%d %b %Y') if ll.created_at else '') }}</span>
         </div>
-        <div style="font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ll.title }}</div>
-        <div style="font-size:11px;color:var(--text);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ (ll.description or '')[:80] }}</div>
-        <a href="/safety-promotion/lesson/{{ ll.id }}" style="font-size:10px;color:#7c3aed;font-weight:700;text-decoration:none;display:block;margin-top:4px">Read →</a>
+        <div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ll.title }}</div>
+        <div style="font-size:12px;color:var(--text);line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ (ll.description or '')[:80] }}</div>
+        <a href="/safety-promotion/lesson/{{ ll.id }}" style="font-size:12px;color:var(--vio);font-weight:700;text-decoration:none;display:block;margin-top:4px">Read →</a>
       </div>
       {% else %}
       <div style="text-align:center;padding:20px;color:var(--muted);font-size:12px">No lessons published yet.</div>
@@ -169,20 +169,20 @@
     <!-- Newsletters -->
     <div class="card" style="padding:0">
       <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">📰 Latest Newsletters</div>
-        <a href="/safety-promotion/newsletters" class="btn btn-outline btn-sm" style="font-size:9.5px">View All</a>
+        <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Latest Newsletters</div>
+        <a href="/safety-promotion/newsletters" class="btn btn-outline btn-sm" style="font-size:12px">View All</a>
       </div>
       <div style="padding:10px 14px">
         {% for n in newsletters %}
         <div style="border:1px solid var(--border);border-radius:var(--r2);padding:8px 10px;margin-bottom:7px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
             <div style="flex:1;min-width:0">
-              <div style="font-size:9.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ n.ref_number }}</div>
-              <div style="font-size:12px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ n.title }}</div>
+              <div style="font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ n.ref_number }}</div>
+              <div style="font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ n.title }}</div>
             </div>
-            <span class="badge b-green" style="font-size:9px;flex-shrink:0">Published</span>
+            <span class="badge b-green" style="font-size:12px;flex-shrink:0">Published</span>
           </div>
-          <div style="font-size:10px;color:var(--muted);margin-top:3px">{{ n.author }} · {{ n.issue_date or (n.created_at.strftime('%d %b %Y') if n.created_at else '') }}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">{{ n.author }} · {{ n.issue_date or (n.created_at.strftime('%d %b %Y') if n.created_at else '') }}</div>
         </div>
         {% else %}
         <div style="text-align:center;padding:14px;color:var(--muted);font-size:12px">No newsletters yet.</div>
@@ -195,39 +195,39 @@
 
       <div class="card" style="padding:0">
         <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
-          <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">📣 Campaigns</div>
+          <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Campaigns</div>
         </div>
         <div style="padding:10px 12px">
           {% for c in campaigns %}
           <div style="border:1px solid var(--border);border-radius:var(--r2);padding:7px 9px;margin-bottom:7px">
-            <div style="font-size:11.5px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.title }}</div>
-            <div style="font-size:9.5px;color:var(--muted);margin-top:2px">{{ c.campaign_type }} · {{ c.start_date or '—' }}</div>
+            <div style="font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.title }}</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">{{ c.campaign_type }} · {{ c.start_date or '—' }}</div>
           </div>
           {% else %}
-          <div style="text-align:center;padding:12px;color:var(--muted);font-size:11px">No campaigns.</div>
+          <div style="text-align:center;padding:12px;color:var(--muted);font-size:12px">No campaigns.</div>
           {% endfor %}
-          <a href="/safety-promotion/campaign/new" class="btn btn-outline btn-sm" style="width:100%;text-align:center;font-size:10px;margin-top:2px">+ New</a>
+          <a href="/safety-promotion/campaign/new" class="btn btn-outline btn-sm" style="width:100%;text-align:center;font-size:12px;margin-top:2px">+ New</a>
         </div>
       </div>
 
       <div class="card" style="padding:0">
         <div style="padding:10px 12px;border-bottom:1px solid var(--border)">
-          <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">📋 Surveys</div>
+          <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Surveys</div>
         </div>
         <div style="padding:10px 12px">
           {% for s in surveys %}
           <div style="border:1px solid var(--border);border-radius:var(--r2);padding:7px 9px;margin-bottom:7px">
-            <div style="font-size:11.5px;font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.title }}</div>
+            <div style="font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.title }}</div>
             {% set pct = ((s.response_count or 0) / (s.target_count or 1) * 100)|int %}
             <div style="margin-top:5px;height:4px;background:var(--surface);border-radius:2px;border:1px solid var(--border);overflow:hidden">
               <div style="height:100%;width:{{ [pct,100]|min }}%;background:var(--green);border-radius:2px"></div>
             </div>
-            <div style="font-size:9px;color:var(--muted);margin-top:3px">{{ s.response_count or 0 }}/{{ s.target_count or 0 }} responses</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:3px">{{ s.response_count or 0 }}/{{ s.target_count or 0 }} responses</div>
           </div>
           {% else %}
-          <div style="text-align:center;padding:12px;color:var(--muted);font-size:11px">No surveys.</div>
+          <div style="text-align:center;padding:12px;color:var(--muted);font-size:12px">No surveys.</div>
           {% endfor %}
-          <a href="/safety-promotion/survey/new" class="btn btn-outline btn-sm" style="width:100%;text-align:center;font-size:10px;margin-top:2px">+ New</a>
+          <a href="/safety-promotion/survey/new" class="btn btn-outline btn-sm" style="width:100%;text-align:center;font-size:12px;margin-top:2px">+ New</a>
         </div>
       </div>
 

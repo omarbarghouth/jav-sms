@@ -43,9 +43,9 @@
       </select></div>
     <div class="fg"><label>Upload Newsletter File (PDF / DOCX / Image)</label>
       <input type="file" name="attachment" accept=".pdf,.docx,.png,.jpg,.jpeg"
-             style="border:1.5px solid var(--border);border-radius:7px;padding:8px;font-size:12px;font-family:inherit;background:#fafbfe"/>
+             style="border:1.5px solid var(--border);border-radius:2px;padding:8px;font-size:12px;font-family:inherit;background:var(--p2)"/>
       {% if editing and n.attachment %}
-      <div style="margin-top:4px;font-size:11px;color:#15803d">
+      <div style="margin-top:4px;font-size:12px;color:var(--grn)">
         Current: <a href="/spi/evidence/{{ n.attachment }}" target="_blank">{{ n.attachment.split("_",1)[-1] if "_" in n.attachment else n.attachment }}</a>
       </div>
       {% endif %}
@@ -53,7 +53,7 @@
   </div>
   <div style="display:flex;gap:10px;margin-top:12px">
     <button type="submit" class="btn btn-nav">
-      {% if editing %}💾 Save Changes{% else %}📰 Save Newsletter{% endif %}
+      {% if editing %}Save Changes{% else %}Save Newsletter{% endif %}
     </button>
     <a href="/safety-promotion/newsletters" class="btn btn-outline">Cancel</a>
   </div>

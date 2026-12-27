@@ -5,25 +5,25 @@
   <a href="/safety-promotion/training" style="color:var(--muted);font-size:13px">← Training Records</a>
   <div style="display:flex;gap:8px">
     <a href="/safety-promotion/training/report?dept={{ t.department_id or '' }}" target="_blank"
-       class="btn btn-outline btn-sm">🖨 PDF Report</a>
+       class="btn btn-outline btn-sm">PDF Report</a>
   </div>
 </div>
 
-{% set sbadge = {'Expired':'#dc2626','Overdue':'#dc2626','Due Soon':'#d97706',
-   'Completed':'#15803d','Scheduled':'#1d4ed8','In Progress':'#7c3aed','Cancelled':'#6b7280'} %}
-{% set sc = sbadge.get(t.status,'#374151') %}
+{% set sbadge = {'Expired':'var(--red)','Overdue':'var(--red)','Due Soon':'var(--amb)',
+   'Completed':'var(--grn)','Scheduled':'var(--cy)','In Progress':'var(--vio)','Cancelled':'var(--sub)'} %}
+{% set sc = sbadge.get(t.status,'var(--ink)') %}
 
 <!-- Header card -->
 <div class="card" style="border-left:6px solid {{ sc }};padding:18px 22px;margin-bottom:18px">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
     <div>
-      <div style="font-size:22px;font-weight:900;color:var(--navy)">{{ t.employee_name }}</div>
-      <div style="font-size:13px;color:#374151;margin-top:3px">
+      <div style="font-size:22px;font-weight:900;color:var(--ink)">{{ t.employee_name }}</div>
+      <div style="font-size:13px;color:var(--ink);margin-top:3px">
         {{ t.training_type }}
         {% if t.training_program %} — {{ t.training_program }}{% endif %}
       </div>
       {% if t.employee_id or t.position %}
-      <div style="font-size:11px;color:var(--muted);margin-top:4px">
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">
         {% if t.employee_id %}ID: {{ t.employee_id }}{% endif %}
         {% if t.position %} · {{ t.position }}{% endif %}
         {% if t.department %} · {{ t.department.name }}{% endif %}
@@ -35,7 +35,7 @@
         {{ t.status }}
       </span>
       {% if t.is_recurrent %}
-      <span class="badge b-purple" style="font-size:10px">🔄 Recurrent (every {{ t.recurrence_months }}m)</span>
+      <span class="badge b-purple" style="font-size:12px">Recurrent (every {{ t.recurrence_months }}m)</span>
       {% endif %}
     </div>
   </div>
@@ -81,7 +81,7 @@
     {% if t.notes %}
     <div class="card">
       <div class="card-title">Notes</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6;white-space:pre-wrap">{{ t.notes }}</p>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6;white-space:pre-wrap">{{ t.notes }}</p>
     </div>
     {% endif %}
   </div>
@@ -89,23 +89,23 @@
   <!-- Right column -->
   <div>
     <!-- Certificate -->
-    <div class="card" style="border:{% if t.certificate %}2px solid #bbf7d0{% else %}2px dashed #e5e7eb{% endif %}">
-      <div class="card-title" style="color:{% if t.certificate %}#15803d{% else %}#d97706{% endif %}">
+    <div class="card" style="border:{% if t.certificate %}2px solid var(--grn){% else %}2px dashed var(--ln){% endif %}">
+      <div class="card-title" style="color:{% if t.certificate %}var(--grn){% else %}var(--amb){% endif %}">
         {% if t.certificate %}✓ Certificate Uploaded{% else %}⚠ No Certificate{% endif %}
       </div>
       {% if t.certificate %}
       <a href="/spi/evidence/{{ t.certificate }}" target="_blank"
-         class="btn btn-outline btn-sm" style="color:#15803d;border-color:#15803d">
-        📎 View Certificate
+         class="btn btn-outline btn-sm" style="color:var(--grn);border-color:var(--grn)">
+        View Certificate
       </a>
       {% else %}
-      <p style="font-size:12px;color:#d97706">Certificate not yet uploaded. Use edit form to upload.</p>
+      <p style="font-size:12px;color:var(--amb)">Certificate not yet uploaded. Use edit form to upload.</p>
       {% endif %}
       {% if t.evidence %}
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
-        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Supporting Evidence</div>
+        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">Supporting Evidence</div>
         <a href="/spi/evidence/{{ t.evidence }}" target="_blank"
-           style="font-size:12px;color:#1d4ed8">
+           style="font-size:12px;color:var(--cy)">
           📎 {{ t.evidence.split('_',1)[-1] if '_' in t.evidence else t.evidence }}
         </a>
       </div>
@@ -145,11 +145,11 @@
           <input type="date" name="completion_date" value="{{ t.completion_date or '' }}"/></div>
         <div class="fg"><label>Upload / Replace Certificate</label>
           <input type="file" name="certificate" accept=".pdf,.png,.jpg,.jpeg"
-                 style="border:1.5px solid var(--border);border-radius:7px;padding:7px;font-size:12px;font-family:inherit;background:#fafbfe"/></div>
+                 style="border:1.5px solid var(--border);border-radius:2px;padding:7px;font-size:12px;font-family:inherit;background:var(--p2)"/></div>
         <div class="fg"><label>Notes</label>
           <textarea name="notes" rows="2">{{ t.notes or '' }}</textarea></div>
         <div style="display:flex;gap:8px">
-          <button type="submit" class="btn btn-nav" style="background:#15803d">✓ Update Status</button>
+          <button type="submit" class="btn btn-nav" style="background:var(--fill-grn)">✓ Update Status</button>
           <a href="/safety-promotion/training/{{ t.id }}/edit" class="btn btn-outline btn-sm">Full Edit</a>
         </div>
       </form>

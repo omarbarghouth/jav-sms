@@ -4,7 +4,7 @@
 <div style="margin-bottom:14px">
   <a href="/spi" style="color:var(--muted);font-size:13px">← SPI Dashboard</a>
 </div>
-{% set lc = {'L3':'#dc2626','L2':'#ea580c','L1':'#d97706'}.get(esc.alert_level,'#6b7280') %}
+{% set lc = {'L3':'var(--red)','L2':'var(--amb)','L1':'var(--amb)'}.get(esc.alert_level,'var(--sub)') %}
 {% set MNAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'] %}
 
 <div class="page-title">SPI Escalation Event</div>
@@ -12,14 +12,14 @@
 
 <!-- Escalation header card -->
 <div class="card" style="border-left:5px solid {{ lc }};padding:16px 20px;margin-bottom:18px">
-  <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:{{ lc }};margin-bottom:6px">
+  <div style="font-size:12px;font-weight:800;text-transform:none;color:{{ lc }};margin-bottom:6px">
     ⚠ {{ esc.alert_level }} ESCALATION EVENT — {{ {'A':'Rule A','B':'Rule B','C':'Rule C'}.get(esc.trigger_rule,'') }}
   </div>
-  <div style="font-size:22px;font-weight:800;color:var(--navy);margin-bottom:6px">
+  <div style="font-size:22px;font-weight:800;color:var(--ink);margin-bottom:6px">
     {% if esc.trigger_month %}{{ MNAMES[esc.trigger_month-1] }} {{ esc.trigger_year }}{% else %}—{% endif %}
   </div>
-  {% if ind %}<div style="font-size:14px;color:#374151">{{ ind.code }} — {{ ind.name }}</div>{% endif %}
-  <div style="font-size:11px;color:var(--muted);margin-top:4px">
+  {% if ind %}<div style="font-size:14px;color:var(--ink)">{{ ind.code }} — {{ ind.name }}</div>{% endif %}
+  <div style="font-size:12px;color:var(--muted);margin-top:4px">
     Detected: {{ esc.detected_at.strftime('%d %b %Y %H:%M') }} ·
     Status: <strong>{{ esc.status }}</strong>
   </div>
@@ -28,31 +28,31 @@
 <!-- Stats grid -->
 <div class="stat-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px">
   <div class="stat-card" style="border-top:3px solid {{ lc }}">
-    <div class="stat-val" style="color:{{ lc }};font-family:monospace">{{ '%.2f'|format(esc.spi_value) if esc.spi_value else '—' }}</div>
+    <div class="stat-val" style="color:{{ lc }};font-family:'B612 Mono',monospace">{{ '%.2f'|format(esc.spi_value) if esc.spi_value else '—' }}</div>
     <div class="stat-lbl">SPI Value</div>
     <div class="stat-sub">at trigger month</div>
   </div>
   <div class="stat-card">
-    <div class="stat-val" style="font-family:monospace;color:#374151">{{ '%.2f'|format(esc.threshold_value) if esc.threshold_value else '—' }}</div>
+    <div class="stat-val" style="font-family:'B612 Mono',monospace;color:var(--ink)">{{ '%.2f'|format(esc.threshold_value) if esc.threshold_value else '—' }}</div>
     <div class="stat-lbl">{{ esc.alert_level }} Threshold</div>
   </div>
   <div class="stat-card" style="border-top:3px solid {{ lc }}">
     {% if esc.spi_value and esc.threshold_value %}
     {% set diff = esc.spi_value - esc.threshold_value %}
-    <div class="stat-val" style="color:{{ lc }};font-family:monospace">{{ ('+' if diff > 0 else '') + '%.2f'|format(diff) }}</div>
+    <div class="stat-val" style="color:{{ lc }};font-family:'B612 Mono',monospace">{{ ('+' if diff > 0 else '') + '%.2f'|format(diff) }}</div>
     {% else %}
     <div class="stat-val">—</div>
     {% endif %}
     <div class="stat-lbl">Difference</div>
   </div>
   <div class="stat-card">
-    <div class="stat-val" style="font-family:monospace;font-size:14px;color:#6b7280">
+    <div class="stat-val" style="font-family:'B612 Mono',monospace;font-size:14px;color:var(--sub)">
       μ={{ '%.3f'|format(esc.mean_value) if esc.mean_value else '—' }}
     </div>
     <div class="stat-lbl">Mean at time</div>
   </div>
   <div class="stat-card">
-    <div class="stat-val" style="font-family:monospace;font-size:14px;color:#6b7280">
+    <div class="stat-val" style="font-family:'B612 Mono',monospace;font-size:14px;color:var(--sub)">
       σ={{ '%.4f'|format(esc.sd_value) if esc.sd_value else '—' }}
     </div>
     <div class="stat-lbl">Std Dev at time</div>
@@ -63,7 +63,7 @@
 {% if esc.description %}
 <div class="card" style="margin-bottom:18px">
   <div class="card-title">Statistical Analysis</div>
-  <p style="font-size:13px;color:#374151;font-family:monospace">{{ esc.description }}</p>
+  <p style="font-size:13px;color:var(--ink);font-family:'B612 Mono',monospace">{{ esc.description }}</p>
 </div>
 {% endif %}
 
@@ -86,18 +86,18 @@
       <tbody>
         {% for a in actions %}
         <tr>
-          <td><span class="ctrl-num" style="font-size:10px">{{ a.id }}</span></td>
+          <td><span class="ctrl-num" style="font-size:12px">{{ a.id }}</span></td>
           <td style="font-size:12px;max-width:200px">{{ (a.description or '—')[:60] }}</td>
           <td style="font-size:12px">{{ a.owner or '—' }}</td>
           <td>{% if a.status=='Closed' %}<span class="badge b-green">✓ Closed</span>
               {% elif a.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
               {% else %}<span class="badge b-yellow">Open</span>{% endif %}</td>
-          <td>{% if a.mitigation_status %}<span class="badge b-gray" style="font-size:10px">{{ a.mitigation_status }}</span>{% else %}—{% endif %}</td>
-          <td>{% if a.effectiveness %}<span class="badge {% if a.effectiveness=='Effective' %}b-green{% else %}b-yellow{% endif %}" style="font-size:10px">{{ a.effectiveness[:8] }}</span>{% else %}—{% endif %}</td>
-          <td style="font-size:11px;color:var(--muted)">{{ a.created_at.strftime('%d %b %Y') if a.created_at else '—' }}</td>
+          <td>{% if a.mitigation_status %}<span class="badge b-gray" style="font-size:12px">{{ a.mitigation_status }}</span>{% else %}—{% endif %}</td>
+          <td>{% if a.effectiveness %}<span class="badge {% if a.effectiveness=='Effective' %}b-green{% else %}b-yellow{% endif %}" style="font-size:12px">{{ a.effectiveness[:8] }}</span>{% else %}—{% endif %}</td>
+          <td style="font-size:12px;color:var(--muted)">{{ a.created_at.strftime('%d %b %Y') if a.created_at else '—' }}</td>
           <td style="white-space:nowrap">
-            <a href="/actions/{{ a.id }}" class="btn btn-outline btn-sm" style="font-size:11px">Detail</a>
-            <a href="/spi/action-report/{{ a.id }}" target="_blank" class="btn btn-sm" style="background:#065f46;color:#fff;font-size:11px;margin-left:4px">🖨</a>
+            <a href="/actions/{{ a.id }}" class="btn btn-outline btn-sm" style="font-size:12px">Detail</a>
+            <a href="/spi/action-report/{{ a.id }}" target="_blank" class="btn btn-sm" style="background:var(--fill-grn);color:#fff;font-size:12px;margin-left:4px">🖨</a>
           </td>
         </tr>
         {% endfor %}

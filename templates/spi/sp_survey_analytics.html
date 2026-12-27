@@ -4,7 +4,7 @@
 <div style="margin-bottom:14px">
   <a href="/safety-promotion/survey/{{ s.id }}" style="color:var(--muted);font-size:13px">← {{ s.title }}</a>
 </div>
-<div class="page-title">📊 Survey Analytics</div>
+<div class="page-title">Survey Analytics</div>
 <div style="color:var(--muted);font-size:13px;margin-bottom:20px">{{ s.title }} · {{ s.survey_type }}</div>
 
 <!-- KPI Strip -->
@@ -18,7 +18,7 @@
   <div class="card" style="padding:18px;text-align:center">
     <div style="font-size:26px;font-weight:700;color:{{ color }}">{{ val }}</div>
     <div style="font-size:12px;font-weight:600;margin-top:2px">{{ label }}</div>
-    <div style="font-size:11px;color:var(--muted)">{{ sub }}</div>
+    <div style="font-size:12px;color:var(--muted)">{{ sub }}</div>
   </div>
   {% endfor %}
 </div>
@@ -29,8 +29,8 @@
     <span style="font-weight:600;font-size:14px">Response Rate</span>
     <span style="font-size:13px;color:var(--muted)">{{ responses|length }} of {{ s.target_count or '?' }} expected</span>
   </div>
-  <div style="height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden">
-    <div style="height:100%;width:{{ [resp_rate,100]|min }}%;background:linear-gradient(90deg,#0f1c3f,#6366f1);border-radius:6px;transition:width .5s"></div>
+  <div style="height:12px;background:var(--bcy);border-radius:2px;overflow:hidden">
+    <div style="height:100%;width:{{ [resp_rate,100]|min }}%;background:linear-gradient(90deg,var(--solid),var(--fill-cy));border-radius:2px;transition:width .5s"></div>
   </div>
   <div style="font-size:12px;color:var(--muted);margin-top:6px">{{ resp_rate }}% completion rate</div>
 </div>
@@ -46,8 +46,8 @@
       <span>{{ dept }}</span>
       <span style="color:var(--muted)">{{ count }} ({{ pct }}%)</span>
     </div>
-    <div style="height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden">
-      <div style="height:100%;width:{{ pct }}%;background:#0f1c3f;border-radius:4px"></div>
+    <div style="height:8px;background:var(--bcy);border-radius:2px;overflow:hidden">
+      <div style="height:100%;width:{{ pct }}%;background:var(--solid);border-radius:2px"></div>
     </div>
   </div>
   {% endfor %}
@@ -62,8 +62,8 @@
 {% set qtype = q.get('type','text') %}
 <div class="card" style="padding:20px;margin-bottom:16px">
   <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-    <span style="background:#0f1c3f;color:#fff;border-radius:5px;padding:2px 9px;font-size:11px">Q{{ loop.index }}</span>
-    <span style="background:#e8f0fe;color:#1a56db;border-radius:5px;padding:2px 9px;font-size:11px">{{ qtype }}</span>
+    <span style="background:var(--solid);color:#fff;border-radius:2px;padding:2px 9px;font-size:12px">Q{{ loop.index }}</span>
+    <span style="background:var(--p2);color:var(--cy);border-radius:2px;padding:2px 9px;font-size:12px">{{ qtype }}</span>
     <span style="font-size:12px;color:var(--muted)">{{ a.total }} response{{ 's' if a.total != 1 }}</span>
   </div>
   <div style="font-weight:600;font-size:14px;margin-bottom:14px">{{ q.get('text','') }}</div>
@@ -73,14 +73,14 @@
       <!-- Bar chart -->
       {% for key, count in a.tally.items()|sort(attribute='1', reverse=True) %}
       {% set pct = a.pcts.get(key, 0) %}
-      {% set color = '#16a34a' if key in ('Yes','Strongly Agree','Agree') else '#ef4444' if key in ('No','Disagree','Strongly Disagree') else '#f59e0b' if key == 'Neutral' else '#6366f1' %}
+      {% set color = 'var(--grn)' if key in ('Yes','Strongly Agree','Agree') else 'var(--red)' if key in ('No','Disagree','Strongly Disagree') else 'var(--amb)' if key == 'Neutral' else 'var(--cy)' %}
       <div style="margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
           <span style="font-weight:500">{{ key }}</span>
           <span style="color:var(--muted)">{{ count }} · {{ pct }}%</span>
         </div>
-        <div style="height:10px;background:#f3f4f6;border-radius:5px;overflow:hidden">
-          <div style="height:100%;width:{{ pct }}%;background:{{ color }};border-radius:5px;transition:width .5s"></div>
+        <div style="height:10px;background:var(--p2);border-radius:2px;overflow:hidden">
+          <div style="height:100%;width:{{ pct }}%;background:{{ color }};border-radius:2px;transition:width .5s"></div>
         </div>
       </div>
       {% endfor %}
@@ -92,7 +92,7 @@
     {% if a.texts %}
       <div style="max-height:250px;overflow-y:auto;display:flex;flex-direction:column;gap:8px">
         {% for txt in a.texts %}
-        <div style="background:#f8fafc;border-left:3px solid #0f1c3f;border-radius:4px;padding:10px 14px;font-size:13px">{{ txt }}</div>
+        <div style="background:var(--p2);border-left:3px solid var(--ct);border-radius:2px;padding:10px 14px;font-size:13px">{{ txt }}</div>
         {% endfor %}
       </div>
     {% else %}
@@ -104,7 +104,7 @@
 
 <!-- Export actions -->
 <div class="card" style="padding:18px;display:flex;gap:10px;flex-wrap:wrap">
-  <a href="/safety-promotion/survey/{{ s.id }}/responses" class="btn btn-outline">📋 View All Responses</a>
+  <a href="/safety-promotion/survey/{{ s.id }}/responses" class="btn btn-outline">View All Responses</a>
   <a href="/safety-promotion/survey/{{ s.id }}" class="btn btn-outline">← Back to Survey</a>
 </div>
 {% endblock %}

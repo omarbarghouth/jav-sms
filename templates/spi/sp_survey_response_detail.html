@@ -15,16 +15,16 @@
 
   <!-- Respondent Info -->
   <div class="card" style="height:fit-content;position:sticky;top:20px">
-    <div class="card-title">👤 Respondent</div>
+    <div class="card-title">Respondent</div>
     {% if resp.is_anonymous %}
     <div style="text-align:center;padding:20px">
       <div style="font-size:36px;margin-bottom:8px">🔒</div>
-      <div style="font-size:14px;font-weight:700;color:var(--navy)">Anonymous</div>
+      <div style="font-size:14px;font-weight:700;color:var(--ink)">Anonymous</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">Identity protected</div>
     </div>
     {% else %}
     <div class="fg"><label>Name</label>
-      <div style="font-size:14px;font-weight:700;color:var(--navy)">{{ resp.respondent_name or '—' }}</div>
+      <div style="font-size:14px;font-weight:700;color:var(--ink)">{{ resp.respondent_name or '—' }}</div>
     </div>
     <div class="fg"><label>Email</label>
       <div style="font-size:13px">{{ resp.respondent_email or '—' }}</div>
@@ -34,13 +34,13 @@
       <div style="font-size:13px">{{ resp.department.name if resp.department else '—' }}</div>
     </div>
     <div class="fg"><label>Submitted</label>
-      <div style="font-size:12px;font-family:monospace">
+      <div style="font-size:12px;font-family:'B612 Mono',monospace">
         {{ resp.submitted_at.strftime("%d %b %Y at %H:%M") if resp.submitted_at else '—' }}
       </div>
     </div>
     <div class="fg"><label>Type</label>
       {% if resp.is_anonymous %}
-        <span class="badge b-gray">🔒 Anonymous</span>
+        <span class="badge b-gray">Anonymous</span>
       {% else %}
         <span class="badge b-blue">✓ Tracked</span>
       {% endif %}
@@ -49,7 +49,7 @@
 
   <!-- Q&A -->
   <div class="card">
-    <div class="card-title">💬 Answers</div>
+    <div class="card-title">Answers</div>
     {% if not qa_pairs %}
       <div style="color:var(--muted);font-size:13px;padding:16px">No answers recorded for this response.</div>
     {% endif %}
@@ -57,31 +57,31 @@
     {% set qtype = q.get('type','text') if q is mapping else 'text' %}
     <div style="margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--border)">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
-        <span style="background:#0f1c3f;color:#fff;border-radius:4px;padding:1px 8px;font-size:10px">Q{{ loop.index }}</span>
-        <span style="background:#e8f0fe;color:#1a56db;border-radius:4px;padding:1px 8px;font-size:10px">{{ qtype }}</span>
+        <span style="background:var(--solid);color:#fff;border-radius:2px;padding:1px 8px;font-size:12px">Q{{ loop.index }}</span>
+        <span style="background:var(--p2);color:var(--cy);border-radius:2px;padding:1px 8px;font-size:12px">{{ qtype }}</span>
       </div>
-      <div style="font-size:13px;font-weight:700;color:var(--navy);margin-bottom:10px">
+      <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:10px">
         {{ q.get('text','') if q is mapping else q }}
       </div>
       {% if a and a != '—' %}
         {% if qtype in ('yes_no',) %}
-          <span style="display:inline-block;padding:6px 18px;border-radius:20px;font-weight:600;font-size:13px;
-                       background:{{ '#d1fae5' if a=='Yes' else '#fee2e2' }};
-                       color:{{ '#15803d' if a=='Yes' else '#dc2626' }}">
+          <span style="display:inline-block;padding:6px 18px;border-radius:2px;font-weight:600;font-size:13px;
+                       background:{{ 'var(--bgrn)' if a=='Yes' else 'var(--bred)' }};
+                       color:{{ 'var(--grn)' if a=='Yes' else 'var(--red)' }}">
             {{ '✅' if a=='Yes' else '❌' }} {{ a }}
           </span>
         {% elif qtype in ('likert3','likert5') %}
-          <span style="display:inline-block;padding:6px 18px;border-radius:20px;font-weight:600;font-size:13px;
-                       background:{{ '#d1fae5' if 'Agree' in a else '#fee2e2' if 'Disagree' in a else '#fef3c7' }};
-                       color:{{ '#15803d' if 'Agree' in a else '#dc2626' if 'Disagree' in a else '#92400e' }}">
+          <span style="display:inline-block;padding:6px 18px;border-radius:2px;font-weight:600;font-size:13px;
+                       background:{{ 'var(--bgrn)' if 'Agree' in a else 'var(--bred)' if 'Disagree' in a else 'var(--byel)' }};
+                       color:{{ 'var(--grn)' if 'Agree' in a else 'var(--red)' if 'Disagree' in a else 'var(--amb)' }}">
             {{ a }}
           </span>
         {% elif qtype in ('rating5','rating10') %}
           <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-size:24px;font-weight:700;color:#6366f1">{{ a }}</span>
+            <span style="font-size:24px;font-weight:700;color:var(--cy)">{{ a }}</span>
             <span style="color:var(--muted);font-size:12px">/ {{ '5' if qtype=='rating5' else '10' }}</span>
-            <div style="flex:1;max-width:200px;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden">
-              <div style="height:100%;border-radius:4px;background:linear-gradient(90deg,#6366f1,#0f1c3f);
+            <div style="flex:1;max-width:200px;height:8px;background:var(--bcy);border-radius:2px;overflow:hidden">
+              <div style="height:100%;border-radius:2px;background:linear-gradient(90deg,var(--fill-cy),var(--solid));
                            width:{{ (a|int / (5 if qtype=='rating5' else 10) * 100)|round }}%"></div>
             </div>
           </div>
@@ -89,11 +89,11 @@
           {# Multiple choice stored as pipe-separated #}
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             {% for choice in a.split('||') %}
-            <span style="background:#e8f0fe;color:#1a56db;border-radius:20px;padding:4px 12px;font-size:12px">{{ choice }}</span>
+            <span style="background:var(--p2);color:var(--cy);border-radius:2px;padding:4px 12px;font-size:12px">{{ choice }}</span>
             {% endfor %}
           </div>
         {% else %}
-          <div style="background:#f4f6fb;border-left:4px solid #0f1c3f;padding:10px 14px;border-radius:0 7px 7px 0;font-size:13px">
+          <div style="background:var(--p2);border-left:4px solid var(--ct);padding:10px 14px;border-radius:0 2px 2px 0;font-size:13px">
             {{ a }}
           </div>
         {% endif %}
