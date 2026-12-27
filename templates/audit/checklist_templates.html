@@ -4,7 +4,7 @@
 <div class="page-title">Audit Checklist Manager</div>
 <div class="page-sub">Create and manage editable checklist templates per department · Active version auto-loads when audit starts</div>
 
-<div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:12px 18px;margin-bottom:20px;font-size:13px;color:#1e40af">
+<div style="background:var(--p2);border:1.5px solid var(--cy);border-radius:2px;padding:12px 18px;margin-bottom:20px;font-size:13px;color:var(--cy)">
   💡 <strong>How it works:</strong> Edit a department checklist and click Save.
   The saved version becomes the <strong>active template</strong> automatically loaded when a new audit is started for that department.
 </div>
@@ -13,20 +13,20 @@
   {% for dept in all_departments %}
   {% set dept_tmpls = templates|selectattr('department_id','eq',dept.id)|list %}
   {% set active_tmpl = dept_tmpls|selectattr('is_active')|list|first %}
-  <div class="card" style="border-top:3px solid var(--navy)">
-    <div style="font-size:15px;font-weight:800;color:var(--navy);margin-bottom:6px">
+  <div class="card" style="border-top:3px solid var(--ct)">
+    <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">
       {{ dept.name }}
     </div>
     {% if active_tmpl %}
-    <div style="font-size:12px;color:#374151;margin-bottom:4px">
+    <div style="font-size:12px;color:var(--ink);margin-bottom:4px">
       Active: <strong>{{ active_tmpl.name }}</strong>
     </div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
       v{{ active_tmpl.version }} · {{ active_tmpl.items|length }} items ·
       Updated {{ active_tmpl.updated_at.strftime('%d %b %Y') if active_tmpl.updated_at else '—' }}
     </div>
     {% else %}
-    <div style="font-size:12px;color:#d97706;margin-bottom:10px">
+    <div style="font-size:12px;color:var(--amb);margin-bottom:10px">
       ⚠ No template saved yet. Default template will be used.
     </div>
     {% endif %}

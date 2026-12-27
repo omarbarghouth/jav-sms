@@ -11,20 +11,20 @@
 {% set done_c = all_a|selectattr('status','eq','Closed')|list|length %}
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px">
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--amber)">{{ open_c }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Open</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--amber)">{{ open_c }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Open</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--blue);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--blue)">{{ prog_c }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">In Progress</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--blue)">{{ prog_c }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">In Progress</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--red);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--red)">{{ over_c }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Overdue</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--red)">{{ over_c }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Overdue</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ done_c }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Closed</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--green)">{{ done_c }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Closed</div>
   </div>
 </div>
 
@@ -46,11 +46,11 @@
       </thead>
       <tbody>
         {% for a in actions %}
-        <tr style="{% if a.status=='Overdue' %}background:#fff8f8{% endif %}">
+        <tr style="{% if a.status=='Overdue' %}background:var(--bred){% endif %}">
           <td><span class="ctrl-num">{{ a.id }}</span></td>
-          <td style="font-size:11px">
+          <td style="font-size:12px">
             {% if a.finding %}
-            <a href="/audit-findings/{{ a.finding_id }}" style="color:#1d4ed8">{{ a.finding.finding_ref }}</a>
+            <a href="/audit-findings/{{ a.finding_id }}" style="color:var(--cy)">{{ a.finding.finding_ref }}</a>
             {% if a.finding.schedule %}
             <div style="color:var(--muted)">{{ a.finding.schedule.id[:14] }}</div>
             {% endif %}
@@ -58,7 +58,7 @@
           </td>
           <td style="max-width:200px;font-size:12px">{{ (a.description or '—')[:70] }}</td>
           <td style="font-size:12px">{{ a.owner or '—' }}</td>
-          <td style="font-size:12px;{% if a.status=='Overdue' %}color:#dc2626;font-weight:700{% endif %}">
+          <td style="font-size:12px;{% if a.status=='Overdue' %}color:var(--red);font-weight:700{% endif %}">
             {{ a.due_date or '—' }}
           </td>
           <td>
@@ -73,21 +73,21 @@
             {% else %}<span class="badge b-yellow">Open</span>{% endif %}
           </td>
           <td>
-            {% if a.effectiveness=='Effective' %}<span class="badge b-green" style="font-size:10px">✓ Effective</span>
-            {% elif a.effectiveness=='Partially Effective' %}<span class="badge b-yellow" style="font-size:10px">~ Partial</span>
-            {% elif a.effectiveness=='Ineffective' %}<span class="badge b-red" style="font-size:10px">✗ Ineffective</span>
-            {% else %}<span style="color:#9ca3af;font-size:11px">Pending</span>{% endif %}
+            {% if a.effectiveness=='Effective' %}<span class="badge b-green" style="font-size:12px">✓ Effective</span>
+            {% elif a.effectiveness=='Partially Effective' %}<span class="badge b-yellow" style="font-size:12px">~ Partial</span>
+            {% elif a.effectiveness=='Ineffective' %}<span class="badge b-red" style="font-size:12px">✗ Ineffective</span>
+            {% else %}<span style="color:var(--sub);font-size:12px">Pending</span>{% endif %}
           </td>
           <td>
             {% if a.status != 'Closed' %}
             <form method="POST" action="/audit-actions/{{ a.id }}/update"
                   style="display:flex;gap:4px;align-items:center;min-width:220px;flex-wrap:wrap">
-              <select name="status" style="font-size:11px;padding:3px 5px;border:1px solid var(--border);border-radius:5px;flex:1">
+              <select name="status" style="font-size:12px;padding:3px 5px;border:1px solid var(--border);border-radius:2px;flex:1">
                 {% for s in ['Open','In Progress','Closed'] %}
                 <option {% if a.status==s %}selected{% endif %}>{{ s }}</option>
                 {% endfor %}
               </select>
-              <select name="effectiveness" style="font-size:11px;padding:3px 5px;border:1px solid var(--border);border-radius:5px;flex:1">
+              <select name="effectiveness" style="font-size:12px;padding:3px 5px;border:1px solid var(--border);border-radius:2px;flex:1">
                 <option value="">Effectiveness…</option>
                 {% for e in ['Effective','Partially Effective','Ineffective'] %}
                 <option {% if a.effectiveness==e %}selected{% endif %}>{{ e }}</option>
@@ -96,7 +96,7 @@
               <button type="submit" class="btn btn-nav btn-sm" style="padding:3px 8px">✓</button>
             </form>
             {% else %}
-            <span style="font-size:11px;color:var(--muted)">{{ a.closed_date or '' }}</span>
+            <span style="font-size:12px;color:var(--muted)">{{ a.closed_date or '' }}</span>
             {% endif %}
           </td>
         </tr>

@@ -5,7 +5,7 @@
 <div class="page-title">Audit Criteria Library</div>
 <div class="page-sub">What each department is audited against by Compliance &amp; Quality: your own manuals, procedures and the regulations that apply. These lists load automatically when you plan an audit.</div>
 
-<div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:#1e40af">
+<div style="background:var(--p2);border:1.5px solid var(--cy);border-radius:2px;padding:12px 16px;margin-bottom:18px;font-size:13px;color:var(--cy)">
   The lists below are <strong>starter suggestions</strong>. Replace them with your company's real documents (for example the exact manual names and section numbers).
   {% if not can_edit %}<br>Only Compliance &amp; Quality or an administrator can change them.{% endif %}
 </div>
@@ -16,19 +16,19 @@
 </form>
 {% endif %}
 <style>
-  .cr-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
-  .cr-head{background:var(--navy);color:#fff;padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;display:flex;justify-content:space-between}
+  .cr-card{background:var(--pn);border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
+  .cr-head{background:var(--navy);color:#fff;padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:0;text-transform:none;display:flex;justify-content:space-between}
   .cr-row{display:grid;grid-template-columns:1fr 230px auto;gap:8px;padding:8px 16px;border-top:1px solid var(--border);align-items:center}
-  .cr-row input{width:100%;padding:6px 8px;border:1.5px solid var(--border);border-radius:6px;font:inherit;font-size:12.5px}
+  .cr-row input{width:100%;padding:6px 8px;border:1.5px solid var(--border);border-radius:2px;font:inherit;font-size:12.5px}
   .cr-row.off input{opacity:.5}
-  .cr-add{background:#f8fafc}
-  .cr-btn{font-size:11px;padding:5px 9px;border-radius:6px;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-weight:700}
-  .cr-btn.del{color:#b91c1c;border-color:#fca5a5;background:#fef2f2}
+  .cr-add{background:var(--p2)}
+  .cr-btn{font-size:12px;padding:5px 9px;border-radius:2px;border:1.5px solid var(--border);background:var(--pn);cursor:pointer;font-weight:700}
+  .cr-btn.del{color:var(--red);border-color:var(--red);background:var(--bred)}
 </style>
 
 {% for g in groups %}
 <div class="cr-card" id="d{{ g.key }}">
-  <div class="cr-head"><span>{{ g.name }}</span><span style="color:var(--gold2)">{{ g['items']|length }} criteria</span></div>
+  <div class="cr-head"><span>{{ g.name }}</span><span style="color:var(--cy)">{{ g['items']|length }} criteria</span></div>
   {% for c in g['items'] %}
   <div class="cr-row {% if not c.is_active %}off{% endif %}">
     {% if can_edit %}

@@ -6,11 +6,11 @@
   <a href="/audit-schedule/{{ finding.schedule_id }}" style="color:var(--muted);font-size:13px">← Back to Audit</a>
   <div style="display:flex;gap:8px">
     <a href="/audit-findings/{{ finding.id }}/report" target="_blank"
-       class="btn btn-sm" style="background:#065f46;color:#fff">🖨 Print Finding Report</a>
+       class="btn btn-sm" style="background:var(--fill-grn);color:#fff">Print Finding Report</a>
     <a href="/pdf/audit-finding/{{ finding.id }}" target="_blank"
-       class="btn btn-sm" style="background:#0a1628;color:#c9a84c;border:1.5px solid #c9a84c" title="ICAO/IOSA Controlled Document PDF">📄 ICAO PDF</a>
+       class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="ICAO/IOSA Controlled Document PDF">ICAO PDF</a>
     <a href="/audit-schedule/{{ finding.schedule_id }}/final-report" target="_blank"
-       class="btn btn-outline btn-sm">📋 Final Audit Report</a>
+       class="btn btn-outline btn-sm">Final Audit Report</a>
   </div>
 </div>
 
@@ -19,20 +19,20 @@
 
 <!-- Status lifecycle banner -->
 {% set status_colors = {
-  'Open':'#d97706','Assigned':'#1d4ed8','Root Cause Submitted':'#7c3aed',
-  'CAP Submitted':'#1d4ed8','Under Safety Review':'#ea580c',
-  'Accepted':'#15803d','Closed':'#15803d',
-  'Returned for Revision':'#dc2626','Overdue':'#dc2626'
+  'Open':'var(--amb)','Assigned':'var(--cy)','Root Cause Submitted':'var(--vio)',
+  'CAP Submitted':'var(--cy)','Under Safety Review':'var(--amb)',
+  'Accepted':'var(--grn)','Closed':'var(--grn)',
+  'Returned for Revision':'var(--red)','Overdue':'var(--red)'
 } %}
-{% set sc = status_colors.get(finding.status,'#374151') %}
-<div style="background:{{ sc }}12;border:2px solid {{ sc }}40;border-radius:10px;padding:12px 18px;margin-bottom:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+{% set sc = status_colors.get(finding.status,'var(--ink)') %}
+<div style="background:{{ sc }}12;border:2px solid {{ sc }}40;border-radius:2px;padding:12px 18px;margin-bottom:20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
   <span style="font-size:22px">
     {% if finding.status=='Closed' %}✅{% elif finding.status=='Overdue' %}⚠{% elif finding.status=='Under Safety Review' %}🔍{% else %}📋{% endif %}
   </span>
   <div>
     <div style="font-size:13px;font-weight:800;color:{{ sc }}">{{ finding.status }}</div>
-    <div style="font-size:11px;color:var(--muted)">
-      {% if finding.assigned_to %}Assigned to: <strong>{{ finding.assigned_to }}</strong> ({{ finding.assigned_dept or '—' }}){% if linked_action and linked_action.sag_member %} · 🛡 SAG: <strong>{{ linked_action.sag_member }}</strong>{% endif %}{% endif %}
+    <div style="font-size:12px;color:var(--muted)">
+      {% if finding.assigned_to %}Assigned to: <strong>{{ finding.assigned_to }}</strong> ({{ finding.assigned_dept or '—' }}){% if linked_action and linked_action.sag_member %} · SAG: <strong>{{ linked_action.sag_member }}</strong>{% endif %}{% endif %}
       {% if finding.cap_due_date %} · CAP Due: <strong>{{ finding.cap_due_date }}</strong>{% endif %}
       {% if finding.cap_completion_pct %} · Progress: <strong>{{ finding.cap_completion_pct }}%</strong>{% endif %}
     </div>
@@ -44,7 +44,7 @@
     {% for stage in stages %}
     {% set i = loop.index0 %}
     <div style="width:10px;height:10px;border-radius:50%;
-                background:{% if i <= stage_idx %}{{ sc }}{% else %}#e5e7eb{% endif %};
+                background:{% if i <= stage_idx %}{{ sc }}{% else %}var(--bcy){% endif %};
                 title='{{ stage }}'"></div>
     {% endfor %}
   </div>
@@ -70,7 +70,7 @@
               {% elif finding.severity=='Minor' %}<span class="badge b-yellow">Minor</span>
               {% else %}<span class="badge b-gray">Observation</span>{% endif %}</td></tr>
       <tr><td style="color:var(--muted);padding:5px 0">Standard Ref</td>
-          <td><code style="font-size:11px">{{ finding.standard_ref or '—' }}</code></td></tr>
+          <td><code style="font-size:12px">{{ finding.standard_ref or '—' }}</code></td></tr>
       <tr><td style="color:var(--muted);padding:5px 0;vertical-align:top">Requirement</td>
           <td style="line-height:1.6">{{ finding.requirement or '—' }}</td></tr>
       <tr><td style="color:var(--muted);padding:5px 0;vertical-align:top">Description</td>
@@ -79,31 +79,31 @@
           <td style="line-height:1.6">{{ finding.evidence or '—' }}</td></tr>
       {% if finding.hazard_id %}
       <tr><td style="color:var(--muted);padding:5px 0">Linked Hazard</td>
-          <td><a href="/hazard-log/{{ finding.hazard_id }}" style="color:#1d4ed8;font-family:monospace;font-size:12px">{{ finding.hazard_id }}</a></td></tr>
+          <td><a href="/hazard-log/{{ finding.hazard_id }}" style="color:var(--cy);font-family:'B612 Mono',monospace;font-size:12px">{{ finding.hazard_id }}</a></td></tr>
       {% endif %}
       <tr><td style="color:var(--muted);padding:5px 0">Created</td>
-          <td style="font-size:11px">{{ finding.created_at.strftime('%d %b %Y') }}</td></tr>
+          <td style="font-size:12px">{{ finding.created_at.strftime('%d %b %Y') }}</td></tr>
     </table>
   </div>
 
   <!-- A. Root Cause (Auditee) -->
   <div class="card">
-    <div class="card-title">A. Root Cause Analysis <span style="font-size:11px;font-weight:400;color:var(--muted)">(Auditee)</span></div>
+    <div class="card-title">A. Root Cause Analysis <span style="font-size:12px;font-weight:400;color:var(--muted)">(Auditee)</span></div>
     {% if finding.root_cause %}
     <div style="margin-bottom:12px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Root Cause</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6">{{ finding.root_cause }}</p>
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Root Cause</div>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ finding.root_cause }}</p>
     </div>
     {% if finding.investigation_notes %}
     <div style="margin-bottom:12px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Investigation Notes</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6">{{ finding.investigation_notes }}</p>
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Investigation Notes</div>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ finding.investigation_notes }}</p>
     </div>
     {% endif %}
     {% if finding.contributing_factors %}
     <div>
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Contributing Factors</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6">{{ finding.contributing_factors }}</p>
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Contributing Factors</div>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ finding.contributing_factors }}</p>
     </div>
     {% endif %}
     {% else %}
@@ -113,18 +113,18 @@
 
   <!-- B. Corrective Actions (Auditee) -->
   <div class="card">
-    <div class="card-title">B. Corrective Actions <span style="font-size:11px;font-weight:400;color:var(--muted)">(Auditee)</span></div>
+    <div class="card-title">B. Corrective Actions <span style="font-size:12px;font-weight:400;color:var(--muted)">(Auditee)</span></div>
     {% if finding.immediate_action or finding.longterm_action %}
     {% if finding.immediate_action %}
     <div style="margin-bottom:12px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Immediate Corrective Action</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6">{{ finding.immediate_action }}</p>
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Immediate Corrective Action</div>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ finding.immediate_action }}</p>
     </div>
     {% endif %}
     {% if finding.longterm_action %}
     <div>
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Long-term Corrective Action</div>
-      <p style="font-size:13px;color:#374151;line-height:1.6">{{ finding.longterm_action }}</p>
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Long-term Corrective Action</div>
+      <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ finding.longterm_action }}</p>
     </div>
     {% endif %}
     {% else %}
@@ -149,8 +149,8 @@
       <tr><td style="color:var(--muted);padding:5px 0">Completion</td>
           <td>
             <div style="display:flex;align-items:center;gap:8px">
-              <div style="flex:1;height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden">
-                <div style="height:100%;width:{{ finding.cap_completion_pct or 0 }}%;background:{% if (finding.cap_completion_pct or 0) == 100 %}#15803d{% else %}#1d4ed8{% endif %};border-radius:99px"></div>
+              <div style="flex:1;height:8px;background:var(--bcy);border-radius:99px;overflow:hidden">
+                <div style="height:100%;width:{{ finding.cap_completion_pct or 0 }}%;background:{% if (finding.cap_completion_pct or 0) == 100 %}var(--fill-grn){% else %}var(--fill-cy){% endif %};border-radius:99px"></div>
               </div>
               <span style="font-size:12px;font-weight:700">{{ finding.cap_completion_pct or 0 }}%</span>
             </div>
@@ -161,12 +161,12 @@
     <form method="POST" style="margin-top:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
       <input type="hidden" name="form_action" value="update_cap_progress"/>
       <div class="fg" style="margin:0;flex:1">
-        <label style="font-size:11px">Update % Complete</label>
+        <label style="font-size:12px">Update % Complete</label>
         <input type="number" name="cap_completion_pct" min="0" max="100"
                value="{{ finding.cap_completion_pct or 0 }}" style="width:80px"/>
       </div>
       <div class="fg" style="margin:0">
-        <label style="font-size:11px">CAP Status</label>
+        <label style="font-size:12px">CAP Status</label>
         <select name="cap_status" style="font-size:12px">
           {% for cs in ['Pending','In Progress','Completed','Overdue'] %}
           <option {% if finding.cap_status==cs %}selected{% endif %}>{{ cs }}</option>
@@ -188,7 +188,7 @@
     <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
       {% for fname in evidence_file_list %}
       <a href="/spi/evidence/{{ fname }}" target="_blank"
-         style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:6px;color:#15803d;font-size:12px;font-weight:600;text-decoration:none">
+         style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bgrn);border:1px solid var(--grn);border-radius:2px;color:var(--grn);font-size:12px;font-weight:600;text-decoration:none">
         📎 {{ fname.split('_',1)[-1] if '_' in fname else fname }}
       </a>
       {% endfor %}
@@ -200,18 +200,18 @@
 
   <!-- E. Safety Review -->
   {% if finding.review_notes or finding.revision_reason %}
-  <div class="card" style="border-left:4px solid {% if finding.status=='Returned for Revision' %}#dc2626{% else %}#15803d{% endif %}">
+  <div class="card" style="border-left:4px solid {% if finding.status=='Returned for Revision' %}var(--red){% else %}var(--grn){% endif %}">
     <div class="card-title">E. Safety Review</div>
     {% if finding.revision_reason %}
-    <div style="background:#fee2e2;border-radius:7px;padding:10px;margin-bottom:10px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#dc2626;margin-bottom:3px">Returned for Revision</div>
-      <p style="font-size:13px;color:#374151">{{ finding.revision_reason }}</p>
+    <div style="background:var(--bred);border-radius:2px;padding:10px;margin-bottom:10px">
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--red);margin-bottom:3px">Returned for Revision</div>
+      <p style="font-size:13px;color:var(--ink)">{{ finding.revision_reason }}</p>
     </div>
     {% endif %}
     {% if finding.review_notes %}
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Review Notes</div>
-    <p style="font-size:13px;color:#374151">{{ finding.review_notes }}</p>
-    <div style="font-size:11px;color:var(--muted);margin-top:6px">
+    <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:3px">Review Notes</div>
+    <p style="font-size:13px;color:var(--ink)">{{ finding.review_notes }}</p>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">
       Reviewed by {{ finding.reviewed_by or '—' }} on {{ finding.review_date or '—' }}
     </div>
     {% endif %}
@@ -220,7 +220,7 @@
 
   <!-- F. Closure -->
   {% if finding.status == 'Closed' %}
-  <div class="card" style="border-left:4px solid #15803d">
+  <div class="card" style="border-left:4px solid var(--grn)">
     <div class="card-title">F. Closure Verification ✅</div>
     <table style="font-size:13px;width:100%">
       <tr><td style="color:var(--muted);padding:5px 0;width:140px">Closed Date</td><td>{{ finding.closure_date or '—' }}</td></tr>
@@ -228,8 +228,8 @@
       <tr><td style="color:var(--muted);padding:5px 0;vertical-align:top">Closure Notes</td><td>{{ finding.closure_notes or '—' }}</td></tr>
     </table>
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Signatures</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:11px">
+      <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:6px">Signatures</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;font-size:12px">
         <div><div style="color:var(--muted)">Dept Manager</div><strong>{{ finding.sig_dept_manager or '—' }}</strong></div>
         <div><div style="color:var(--muted)">Auditor</div><strong>{{ finding.sig_auditor or '—' }}</strong></div>
         <div><div style="color:var(--muted)">Safety Manager</div><strong>{{ finding.sig_safety_manager or '—' }}</strong></div>
@@ -242,14 +242,14 @@
   {% if linked_action %}
   <div class="card">
     <div class="card-title">Linked Action (Main Module)</div>
-    <div style="border:1.5px solid #1e40af;border-radius:7px;padding:10px 12px">
+    <div style="border:1.5px solid var(--cy);border-radius:2px;padding:10px 12px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span class="mono" style="font-size:12px;color:var(--navy)">{{ linked_action.id }}</span>
+        <span class="mono" style="font-size:12px;color:var(--ink)">{{ linked_action.id }}</span>
         {% if linked_action.status=='Closed' %}<span class="badge b-green">Closed</span>
         {% elif linked_action.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
         {% else %}<span class="badge b-yellow">{{ linked_action.status }}</span>{% endif %}
       </div>
-      <div style="font-size:12px;color:#374151">{{ (linked_action.description or '')[:80] }}</div>
+      <div style="font-size:12px;color:var(--ink)">{{ (linked_action.description or '')[:80] }}</div>
       <a href="/actions/{{ linked_action.id }}" class="btn btn-outline btn-sm" style="margin-top:8px">Open Action →</a>
     </div>
   </div>
@@ -264,7 +264,7 @@
 
   <!-- 1. Assign (Auditor) -->
   {% if finding.status in ('Open',) %}
-  <div class="card" style="border-left:4px solid #c9a84c">
+  <div class="card" style="border-left:4px solid var(--cy)">
     <div class="card-title">Step 1 — Assign Finding & Route to SAG Member</div>
     <form method="POST">
       <input type="hidden" name="form_action" value="assign"/>
@@ -278,18 +278,18 @@
           <input type="text" name="assigned_dept" placeholder="e.g. Ground Operations"/>
         </div>
         <div class="fg">
-          <label>🛡 Assign to SAG Member</label>
-          <select name="sag_member" style="border:1.5px solid var(--border);border-radius:7px;padding:8px 12px;font-size:13px;font-family:inherit;background:#fafbfe;width:100%">
+          <label>Assign to SAG Member</label>
+          <select name="sag_member" style="border:1.5px solid var(--border);border-radius:2px;padding:8px 12px;font-size:13px;font-family:inherit;background:var(--p2);width:100%">
             <option value="">— No SAG Assignment —</option>
             {% for u in sag_members %}
             <option value="{{ u.username }}">{{ u.full_name or u.username }} · {{ u.sag_role }}</option>
             {% endfor %}
           </select>
-          <span style="font-size:10px;color:#6b7280">SAG member will receive this finding as an action in their portal</span>
+          <span style="font-size:12px;color:var(--sub)">SAG member will receive this finding as an action in their portal</span>
         </div>
         <div class="fg">
           <label>SAG Department</label>
-          <select name="department_id" style="border:1.5px solid var(--border);border-radius:7px;padding:8px 12px;font-size:13px;font-family:inherit;background:#fafbfe;width:100%">
+          <select name="department_id" style="border:1.5px solid var(--border);border-radius:2px;padding:8px 12px;font-size:13px;font-family:inherit;background:var(--p2);width:100%">
             <option value="">— Select Department —</option>
             {% for d in all_departments %}
             <option value="{{ d.id }}">{{ d.name }}</option>
@@ -304,28 +304,28 @@
 
   <!-- SAG member banner — shown when finding routed to SAG portal -->
   {% if finding.status in ('Assigned','Root Cause Submitted','Returned for Revision') and linked_action and linked_action.sag_member %}
-  <div style="background:#fffbeb;border:2px solid #fde68a;border-radius:10px;padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;gap:14px">
+  <div style="background:var(--byel);border:2px solid var(--yel);border-radius:2px;padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;gap:14px">
     <span style="font-size:28px">🛡</span>
     <div>
-      <div style="font-size:13px;font-weight:800;color:#92400e;margin-bottom:4px">
+      <div style="font-size:13px;font-weight:800;color:var(--amb);margin-bottom:4px">
         Routed to SAG Member Portal
       </div>
-      <div style="font-size:12px;color:#b45309">
+      <div style="font-size:12px;color:var(--amb)">
         This finding has been assigned to <strong>{{ linked_action.sag_member }}</strong> via the SAG Portal.
         The SAG member is responsible for submitting root cause, corrective action, mitigation and evidence
         directly through their portal at <strong>/sag-login</strong>.
       </div>
-      <div style="margin-top:8px;font-size:11px;color:#78350f">
+      <div style="margin-top:8px;font-size:12px;color:var(--amb)">
         Action Reference: <strong>{{ linked_action.id }}</strong> · Status: <strong>{{ linked_action.status }}</strong>
         {% if linked_action.corrective_description %}
-         · <span style="color:#15803d">✓ Corrective action submitted</span>
+         · <span style="color:var(--grn)">✓ Corrective action submitted</span>
         {% else %}
-         · <span style="color:#dc2626">⏳ Awaiting SAG implementation</span>
+         · <span style="color:var(--red)">Awaiting SAG implementation</span>
         {% endif %}
       </div>
     </div>
     <a href="/actions/{{ linked_action.id }}" target="_blank"
-       class="btn btn-sm btn-outline" style="margin-left:auto;white-space:nowrap;font-size:11px">
+       class="btn btn-sm btn-outline" style="margin-left:auto;white-space:nowrap;font-size:12px">
       View Action →
     </a>
   </div>
@@ -341,7 +341,7 @@
       <div class="sec">A. Root Cause Analysis</div>
       <div class="fg"><label>Finding Title (Short Summary)</label>
         <input type="text" name="finding_title" value="{{ finding.finding_title or '' }}"
-               placeholder="e.g. Ramp SOP Non-Compliance — Stand 204" style="border:1.5px solid var(--border);border-radius:7px;padding:8px 12px;font-size:13px;font-family:inherit;width:100%"/>
+               placeholder="e.g. Ramp SOP Non-Compliance — Stand 204" style="border:1.5px solid var(--border);border-radius:2px;padding:8px 12px;font-size:13px;font-family:inherit;width:100%"/>
       </div>
       <div class="fg"><label>Root Cause Description *</label>
         <textarea name="root_cause" required rows="3" placeholder="What is the root cause of this finding?">{{ finding.root_cause or '' }}</textarea></div>
@@ -386,7 +386,7 @@
       <div class="fg"><label>Upload Evidence Files (PDF, DOCX, XLSX, Images)</label>
         <input type="file" name="evidence_files" multiple
                accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif,.mp4,.mov"
-               style="border:1.5px solid var(--border);border-radius:7px;padding:8px;font-size:12px;font-family:inherit;background:#fafbfe"/>
+               style="border:1.5px solid var(--border);border-radius:2px;padding:8px;font-size:12px;font-family:inherit;background:var(--p2)"/>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:12px">
         <input type="checkbox" name="create_action" value="yes" checked style="width:auto"/>
@@ -399,9 +399,9 @@
 
   <!-- 4. Submit for Safety Review -->
   {% if finding.status == 'CAP Submitted' %}
-  <div class="card" style="background:#eff6ff;border:1.5px solid #bfdbfe">
-    <div class="card-title" style="color:#1e40af">Step 4 — Submit for Safety Review</div>
-    <p style="font-size:13px;color:#374151;margin-bottom:12px">
+  <div class="card" style="background:var(--p2);border:1.5px solid var(--cy)">
+    <div class="card-title" style="color:var(--cy)">Step 4 — Submit for Safety Review</div>
+    <p style="font-size:13px;color:var(--ink);margin-bottom:12px">
       Root cause and CAP have been submitted. Click below to formally send to the Safety Department for review.
     </p>
     <form method="POST">
@@ -413,8 +413,8 @@
 
   <!-- 5. Safety Review -->
   {% if finding.status == 'Under Safety Review' %}
-  <div class="card" style="border:2px solid #ea580c">
-    <div class="card-title" style="color:#ea580c">Step 5 — Safety Review</div>
+  <div class="card" style="border:2px solid var(--amb)">
+    <div class="card-title" style="color:var(--amb)">Step 5 — Safety Review</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
       <!-- Accept -->
       <form method="POST">
@@ -423,7 +423,7 @@
           <input type="text" name="reviewed_by" placeholder="Safety Manager name"/></div>
         <div class="fg"><label>Review Notes</label>
           <textarea name="review_notes" rows="2" placeholder="Observations on the submitted CAP…"></textarea></div>
-        <button type="submit" class="btn btn-nav" style="background:#15803d;width:100%">
+        <button type="submit" class="btn btn-nav" style="background:var(--fill-grn);width:100%">
           ✓ Accept CAP
         </button>
       </form>
@@ -444,8 +444,8 @@
 
   <!-- 6. Close Finding (Safety, after Accepted) -->
   {% if finding.status == 'Accepted' %}
-  <div class="card" style="border:2px solid #15803d">
-    <div class="card-title" style="color:#15803d">Step 6 — Close Finding</div>
+  <div class="card" style="border:2px solid var(--grn)">
+    <div class="card-title" style="color:var(--grn)">Step 6 — Close Finding</div>
     <form method="POST">
       <input type="hidden" name="form_action" value="close_finding"/>
       <div class="fg"><label>Closure Notes</label>
@@ -461,8 +461,8 @@
         <div class="fg"><label>Safety Manager</label>
           <input type="text" name="sig_safety_manager"/></div>
       </div>
-      <button type="submit" class="btn btn-nav" style="background:#15803d">
-        ✅ Close Finding
+      <button type="submit" class="btn btn-nav" style="background:var(--fill-grn)">
+        Close Finding
       </button>
     </form>
   </div>

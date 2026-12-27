@@ -33,7 +33,7 @@
 
       <div class="card" style="padding:0;overflow:hidden">
         <div style="background:var(--navy);color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px">
+          <span style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0">
             Checklist Items
           </span>
           <div style="display:flex;gap:8px">
@@ -42,31 +42,31 @@
               + Add Item
             </button>
             <button type="submit" class="btn btn-sm"
-                    style="background:#c9a84c;color:#0f1c3f;font-weight:800">
-              💾 Save & Activate
+                    style="background:var(--cy);color:var(--oncy);font-weight:800">
+              Save & Activate
             </button>
           </div>
         </div>
 
         <!-- Column headers -->
-        <div style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;background:#f0f4ff;border-bottom:1px solid var(--border);font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted)">
+        <div style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;background:var(--p2);border-bottom:1px solid var(--border);font-size:12px;font-weight:700;text-transform:none;color:var(--muted)">
           <span>Ref</span><span>Category</span><span>Question / Requirement</span><span>IOSA Ref</span><span></span>
         </div>
 
         <div id="items-container">
           {% if tmpl and tmpl.items %}
             {% for item in tmpl.items %}
-            <div class="cl-row" style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;border-bottom:1px solid #f0f2f7;align-items:center">
+            <div class="cl-row" style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;border-bottom:1px solid var(--ln);align-items:center">
               <input type="text" name="item_ref" value="{{ item.item_ref }}"
-                     placeholder="FO-1.1" class="cl-input" style="font-family:monospace;font-size:11px"/>
+                     placeholder="FO-1.1" class="cl-input" style="font-family:'B612 Mono',monospace;font-size:12px"/>
               <input type="text" name="category" value="{{ item.category }}"
-                     placeholder="Category" class="cl-input" style="font-size:11px"/>
+                     placeholder="Category" class="cl-input" style="font-size:12px"/>
               <textarea name="question" rows="2" class="cl-input"
                         style="font-size:12px;resize:vertical">{{ item.question }}</textarea>
               <input type="text" name="iosa_ref" value="{{ item.iosa_ref or '' }}"
-                     placeholder="ISM 1.1.1" class="cl-input" style="font-size:10px"/>
+                     placeholder="ISM 1.1.1" class="cl-input" style="font-size:12px"/>
               <button type="button" onclick="removeRow(this)"
-                      style="background:#fee2e2;border:1px solid #fca5a5;border-radius:5px;color:#dc2626;font-size:14px;cursor:pointer;padding:4px 6px;line-height:1">✕</button>
+                      style="background:var(--bred);border:1px solid var(--red);border-radius:2px;color:var(--red);font-size:14px;cursor:pointer;padding:4px 6px;line-height:1">✕</button>
             </div>
             {% endfor %}
           {% else %}
@@ -77,8 +77,8 @@
           {% endif %}
         </div>
 
-        <div style="padding:14px 18px;background:#f8f9fc;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center">
-          <button type="submit" class="btn btn-nav">💾 Save & Activate Checklist</button>
+        <div style="padding:14px 18px;background:var(--p2);border-top:1px solid var(--border);display:flex;gap:10px;align-items:center">
+          <button type="submit" class="btn btn-nav">Save & Activate Checklist</button>
           <button type="button" onclick="addItem()" class="btn btn-outline">+ Add Row</button>
           <span style="font-size:12px;color:var(--muted)">
             Saving creates a new version and immediately activates it for future audits.
@@ -122,9 +122,9 @@
           <span style="color:var(--muted);margin-left:5px">{{ v.items|length }} items</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
-          {% if v.is_active %}<span class="badge b-green" style="font-size:9px">Active</span>
-          {% else %}<span class="badge b-gray" style="font-size:9px">Archived</span>{% endif %}
-          <span style="font-size:10px;color:var(--muted)">
+          {% if v.is_active %}<span class="badge b-green" style="font-size:12px">Active</span>
+          {% else %}<span class="badge b-gray" style="font-size:12px">Archived</span>{% endif %}
+          <span style="font-size:12px;color:var(--muted)">
             {{ v.updated_at.strftime('%d %b') if v.updated_at else '' }}
           </span>
         </div>
@@ -138,12 +138,12 @@
 {% endblock %}
 {% block scripts %}
 <script>
-var rowHtml = `<div class="cl-row" style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;border-bottom:1px solid #f0f2f7;align-items:center">
-  <input type="text" name="item_ref" placeholder="{{ dept.code }}-x.x" class="cl-input" style="font-family:monospace;font-size:11px"/>
-  <input type="text" name="category" placeholder="Category" class="cl-input" style="font-size:11px"/>
+var rowHtml = `<div class="cl-row" style="display:grid;grid-template-columns:90px 120px 1fr 120px 32px;gap:6px;padding:8px 16px;border-bottom:1px solid var(--ln);align-items:center">
+  <input type="text" name="item_ref" placeholder="{{ dept.code }}-x.x" class="cl-input" style="font-family:'B612 Mono',monospace;font-size:12px"/>
+  <input type="text" name="category" placeholder="Category" class="cl-input" style="font-size:12px"/>
   <textarea name="question" rows="2" class="cl-input" style="font-size:12px;resize:vertical" placeholder="Checklist question…"></textarea>
-  <input type="text" name="iosa_ref" placeholder="ISM x.x.x" class="cl-input" style="font-size:10px"/>
-  <button type="button" onclick="removeRow(this)" style="background:#fee2e2;border:1px solid #fca5a5;border-radius:5px;color:#dc2626;font-size:14px;cursor:pointer;padding:4px 6px;line-height:1">✕</button>
+  <input type="text" name="iosa_ref" placeholder="ISM x.x.x" class="cl-input" style="font-size:12px"/>
+  <button type="button" onclick="removeRow(this)" style="background:var(--bred);border:1px solid var(--red);border-radius:2px;color:var(--red);font-size:14px;cursor:pointer;padding:4px 6px;line-height:1">✕</button>
 </div>`;
 
 function addItem() {
@@ -163,12 +163,12 @@ function removeRow(btn) {
 
 // Apply styles to existing inputs
 document.querySelectorAll('.cl-input').forEach(function(el) {
-  el.style.border = '1px solid #e5e7eb';
+  el.style.border = '1px solid var(--ln)';
   el.style.borderRadius = '5px';
   el.style.padding = '5px 7px';
   el.style.fontFamily = 'inherit';
   el.style.width = '100%';
-  el.style.background = '#fff';
+  el.style.background = 'var(--pn)';
 });
 </script>
 {% endblock %}

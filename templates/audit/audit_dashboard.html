@@ -5,7 +5,7 @@
 <!-- Page header -->
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
   <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Assurance · ICAO Annex 19 §5.3 · IOSA ISM 1.1</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Assurance · ICAO Annex 19 §5.3 · IOSA ISM 1.1</div>
     <div class="page-title">Audit Management</div>
     <div class="page-sub" style="margin-bottom:0">Full audit lifecycle — Plan · Schedule · Execute · Findings · CAP · Closure</div>
   </div>
@@ -29,15 +29,15 @@
     ('Close','🔒','/audit-schedule'),
   ] %}
   <a href="{{ href }}" style="text-decoration:none;display:flex;align-items:center">
-    <div style="background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.25);color:var(--gold2);
-                padding:5px 12px;font-size:10.5px;font-weight:700;letter-spacing:.3px;
-                border-radius:3px;white-space:nowrap;transition:.12s"
+    <div style="background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.25);color:var(--cy);
+                padding:5px 12px;font-size:12px;font-weight:700;letter-spacing:0;
+                border-radius:2px;white-space:nowrap;transition:.12s"
          onmouseover="this.style.background='rgba(201,168,76,.25)'" onmouseout="this.style.background='rgba(201,168,76,.12)'">
       {{ icon }} {{ step }}
     </div>
   </a>
   {% if not loop.last %}
-  <span style="color:#334155;font-size:12px;margin:0 3px">→</span>
+  <span style="color:var(--ink);font-size:12px;margin:0 3px">→</span>
   {% endif %}
   {% endfor %}
 </div>
@@ -54,10 +54,10 @@
     ('Observations',   obs,              '#5e6e8c'),
     ('Overdue Actions',overdue_actions,  '#dc2626'),
   ] %}
-  <div style="background:#fff;border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
-              padding:10px 12px;box-shadow:var(--shadow);text-align:center">
-    <div style="font-size:20px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
-    <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ label }}</div>
+  <div style="background:var(--pn);border:1px solid var(--border);border-top:3px solid {{ col }};border-radius:var(--r);
+              padding:10px 12px;box-shadow:none;text-align:center">
+    <div style="font-size:20px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};line-height:1;margin-bottom:3px">{{ val }}</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">{{ label }}</div>
   </div>
   {% endfor %}
 </div>
@@ -68,7 +68,7 @@
             padding:10px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px">
   <span style="font-size:18px">⚠</span>
   <div style="font-size:12.5px;font-weight:700;color:var(--red)">{{ overdue_actions }} overdue CAP action(s) require immediate attention</div>
-  <a href="/audit-actions?status=Overdue" class="btn btn-sm" style="background:var(--red);color:#fff;margin-left:auto;font-size:11px">View Overdue →</a>
+  <a href="/audit-actions?status=Overdue" class="btn btn-sm" style="background:var(--red);color:#fff;margin-left:auto;font-size:12px">View Overdue →</a>
 </div>
 {% endif %}
 
@@ -76,17 +76,17 @@
 <div style="background:linear-gradient(135deg,rgba(31,111,235,.08),rgba(31,111,235,.04));border:1px solid rgba(31,111,235,.3);border-radius:var(--r);padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
   <div style="font-size:22px">⊕</div>
   <div style="flex:1;min-width:200px;">
-    <div style="font-size:12px;font-weight:800;color:#58a6ff;letter-spacing:.3px;">CONTINUOUS COMPLIANCE ASSURANCE ENGINE</div>
-    <div style="font-size:11px;color:#8b949e;margin-top:2px;">ICAO Annex 19 · Doc 9859 · IOSA ISM — Auto-generated verification loops from all SMS modules</div>
+    <div style="font-size:12px;font-weight:800;color:var(--cy);letter-spacing:0;">CONTINUOUS COMPLIANCE ASSURANCE ENGINE</div>
+    <div style="font-size:12px;color:var(--sub);margin-top:2px;">ICAO Annex 19 · Doc 9859 · IOSA ISM — Auto-generated verification loops from all SMS modules</div>
   </div>
   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
     {% if nav_avi_open and nav_avi_open > 0 %}
     <div style="text-align:center;">
-      <div style="font-size:22px;font-weight:800;color:#f85149;line-height:1;">{{ nav_avi_open }}</div>
-      <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#8b949e;">Open Loops</div>
+      <div style="font-size:22px;font-weight:800;color:var(--red);line-height:1;">{{ nav_avi_open }}</div>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--sub);">Open Loops</div>
     </div>
     {% endif %}
-    <a href="/audit-assurance" style="padding:8px 16px;background:#1f6feb;color:#fff;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap;">View Assurance Engine →</a>
+    <a href="/audit-assurance" style="padding:8px 16px;background:var(--fill-cy);color:#fff;border-radius:2px;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap;">View Assurance Engine →</a>
   </div>
 </div>
 
@@ -96,8 +96,8 @@
   <!-- Recent audits -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Recent Audits</div>
-      <a href="/audit-schedule" style="font-size:10.5px;color:var(--navy);font-weight:700;text-decoration:none">View All →</a>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Recent Audits</div>
+      <a href="/audit-schedule" style="font-size:12px;color:var(--ink);font-weight:700;text-decoration:none">View All →</a>
     </div>
     <div class="tbl-wrap">
       <table>
@@ -115,19 +115,19 @@
           {% for a in recent_audits %}
           <tr style="cursor:pointer" onclick="location='/audit-schedule/{{ a.id }}'">
             <td onclick="event.stopPropagation()">
-              <a href="/audit-schedule/{{ a.id }}" class="ctrl-num" style="font-size:9.5px">{{ a.id }}</a>
+              <a href="/audit-schedule/{{ a.id }}" class="ctrl-num" style="font-size:12px">{{ a.id }}</a>
             </td>
-            <td><span class="badge b-blue" style="font-size:9px">{{ a.audit_type }}</span></td>
-            <td style="font-size:11px;font-weight:600">{{ a.department.name[:18] if a.department else '—' }}</td>
-            <td style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)">{{ a.scheduled_date or '—' }}</td>
+            <td><span class="badge b-blue" style="font-size:12px">{{ a.audit_type }}</span></td>
+            <td style="font-size:12px;font-weight:600">{{ a.department.name[:18] if a.department else '—' }}</td>
+            <td style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--muted)">{{ a.scheduled_date or '—' }}</td>
             <td>
-              {% if a.status=='Completed' %}<span class="badge b-green" style="font-size:9px">Completed</span>
-              {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:9px">In Progress</span>
-              {% elif a.status=='Cancelled' %}<span class="badge b-gray" style="font-size:9px">Cancelled</span>
-              {% else %}<span class="badge b-yellow" style="font-size:9px">Planned</span>{% endif %}
+              {% if a.status=='Completed' %}<span class="badge b-green" style="font-size:12px">Completed</span>
+              {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+              {% elif a.status=='Cancelled' %}<span class="badge b-gray" style="font-size:12px">Cancelled</span>
+              {% else %}<span class="badge b-yellow" style="font-size:12px">Planned</span>{% endif %}
             </td>
             <td onclick="event.stopPropagation()">
-              <a href="/audit-schedule/{{ a.id }}" class="btn btn-nav btn-sm" style="font-size:9.5px">→</a>
+              <a href="/audit-schedule/{{ a.id }}" class="btn btn-nav btn-sm" style="font-size:12px">→</a>
             </td>
           </tr>
           {% else %}
@@ -141,8 +141,8 @@
   <!-- Recent findings -->
   <div class="card" style="padding:0">
     <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Recent Findings</div>
-      <a href="/audit-findings-report" style="font-size:10.5px;color:var(--navy);font-weight:700;text-decoration:none">View All →</a>
+      <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted)">Recent Findings</div>
+      <a href="/audit-findings-report" style="font-size:12px;color:var(--ink);font-weight:700;text-decoration:none">View All →</a>
     </div>
     <div class="tbl-wrap">
       <table>
@@ -158,17 +158,17 @@
           {% for f in recent_findings %}
           <tr style="cursor:pointer" onclick="location='/audit-findings/{{ f.id }}'">
             <td onclick="event.stopPropagation()">
-              <a href="/audit-findings/{{ f.id }}" class="ctrl-num" style="font-size:9.5px">{{ f.finding_ref }}</a>
+              <a href="/audit-findings/{{ f.id }}" class="ctrl-num" style="font-size:12px">{{ f.finding_ref }}</a>
             </td>
-            <td style="max-width:180px;font-size:11px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (f.description or '—')[:60] }}</td>
+            <td style="max-width:180px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (f.description or '—')[:60] }}</td>
             <td>
-              {% if f.severity=='Major' %}<span class="badge b-red" style="font-size:9px">Major</span>
-              {% elif f.severity=='Minor' %}<span class="badge b-yellow" style="font-size:9px">Minor</span>
-              {% else %}<span class="badge b-gray" style="font-size:9px">Obs</span>{% endif %}
+              {% if f.severity=='Major' %}<span class="badge b-red" style="font-size:12px">Major</span>
+              {% elif f.severity=='Minor' %}<span class="badge b-yellow" style="font-size:12px">Minor</span>
+              {% else %}<span class="badge b-gray" style="font-size:12px">Obs</span>{% endif %}
             </td>
             <td>
               {% set sb={'Open':'b-yellow','Assigned':'b-blue','CAP Submitted':'b-blue','Under Safety Review':'b-orange','Accepted':'b-green','Closed':'b-green','Overdue':'b-red','Returned for Revision':'b-red'} %}
-              <span class="badge {{ sb.get(f.status,'b-gray') }}" style="font-size:9px">{{ f.status }}</span>
+              <span class="badge {{ sb.get(f.status,'b-gray') }}" style="font-size:12px">{{ f.status }}</span>
             </td>
           </tr>
           {% else %}
@@ -184,7 +184,7 @@
 <!-- Findings severity breakdown -->
 {% if total_findings > 0 %}
 <div class="card">
-  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:14px">Findings Distribution</div>
+  <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:14px">Findings Distribution</div>
   <div style="display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap">
     {% for label, count, col, href in [
       ('Major',       major, '#dc2626',  '/audit-findings-report?severity=Major'),
@@ -193,26 +193,26 @@
     ] %}
     {% if count > 0 %}
     <div style="flex:1;min-width:100px">
-      <div style="font-size:9.5px;font-weight:700;color:{{ col }};text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">{{ label }}</div>
+      <div style="font-size:12px;font-weight:700;color:{{ col }};text-transform:none;letter-spacing:0;margin-bottom:6px">{{ label }}</div>
       <div style="height:8px;background:var(--surface);border-radius:2px;overflow:hidden;border:1px solid var(--border);margin-bottom:6px">
         <div style="height:100%;width:{{ ((count/total_findings)*100)|round }}%;background:{{ col }};border-radius:2px"></div>
       </div>
-      <a href="{{ href }}" style="font-size:24px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:{{ col }};text-decoration:none">{{ count }}</a>
-      <span style="font-size:9.5px;color:var(--muted);margin-left:3px">{{ ((count/total_findings)*100)|round }}%</span>
+      <a href="{{ href }}" style="font-size:24px;font-weight:800;font-family:'B612 Mono',monospace;color:{{ col }};text-decoration:none">{{ count }}</a>
+      <span style="font-size:12px;color:var(--muted);margin-left:3px">{{ ((count/total_findings)*100)|round }}%</span>
     </div>
     {% endif %}
     {% endfor %}
     <div style="width:1px;background:var(--border);align-self:stretch;margin:0 8px"></div>
     <div style="min-width:120px">
-      <div style="font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Open Actions</div>
-      <div style="font-size:32px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:var(--amber)">{{ open_actions }}</div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;margin-bottom:4px">Open Actions</div>
+      <div style="font-size:32px;font-weight:800;font-family:'B612 Mono',monospace;color:var(--amber)">{{ open_actions }}</div>
       {% if overdue_actions > 0 %}
-      <div style="font-size:10px;color:var(--red);font-weight:700;margin-top:2px">{{ overdue_actions }} overdue</div>
+      <div style="font-size:12px;color:var(--red);font-weight:700;margin-top:2px">{{ overdue_actions }} overdue</div>
       {% endif %}
     </div>
     <div style="min-width:100px">
-      <div style="font-size:9.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Total Findings</div>
-      <div style="font-size:32px;font-weight:800;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ total_findings }}</div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:none;letter-spacing:0;margin-bottom:4px">Total Findings</div>
+      <div style="font-size:32px;font-weight:800;font-family:'B612 Mono',monospace;color:var(--ink)">{{ total_findings }}</div>
     </div>
   </div>
 </div>
@@ -220,9 +220,9 @@
 
 <!-- Quick actions -->
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-  <a href="/audit-plans/new" class="btn btn-nav btn-sm">📋 Add to Plan</a>
-  <a href="/audit-schedule/new" class="btn btn-outline btn-sm">🗓 Schedule Audit</a>
-  <a href="/audit-actions" class="btn btn-outline btn-sm">✅ CAP Actions</a>
+  <a href="/audit-plans/new" class="btn btn-nav btn-sm">Add to Plan</a>
+  <a href="/audit-schedule/new" class="btn btn-outline btn-sm">Schedule Audit</a>
+  <a href="/audit-actions" class="btn btn-outline btn-sm">CAP Actions</a>
   <a href="/audit-findings-report" class="btn btn-outline btn-sm">⚠ Findings Register</a>
 </div>
 

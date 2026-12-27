@@ -6,13 +6,13 @@
 <!-- Header -->
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:10px">
   <div>
-    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">Safety Assurance · ICAO Annex 19 §5.3</div>
+    <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">Safety Assurance · ICAO Annex 19 §5.3</div>
     <div class="page-title">Audit Register</div>
     <div class="page-sub" style="margin-bottom:0">Internal, External, IOSA and Regulatory audits</div>
   </div>
   <div style="display:flex;gap:7px">
     <a href="/audit-dashboard" class="btn btn-outline btn-sm">Dashboard</a>
-    <a href="/audits/export-excel" class="btn btn-sm" style="background:#065f46;color:#fff">⬇ Export Excel</a>
+    <a href="/audits/export-excel" class="btn btn-sm" style="background:var(--fill-grn);color:#fff">⬇ Export Excel</a>
     <a href="/audits/new" class="btn btn-gold btn-sm">+ New Audit</a>
   </div>
 </div>
@@ -37,32 +37,32 @@
         {% for a in audits %}
         <tr style="cursor:pointer" onclick="location='/audits/{{ a.id }}'">
           <td onclick="event.stopPropagation()">
-            <a href="/audits/{{ a.id }}" class="ctrl-num" style="font-size:10px">{{ a.id }}</a>
+            <a href="/audits/{{ a.id }}" class="ctrl-num" style="font-size:12px">{{ a.id }}</a>
           </td>
           <td style="max-width:220px">
             <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ a.title or '—' }}</div>
           </td>
-          <td><span class="badge b-blue" style="font-size:9.5px">{{ a.audit_type }}</span></td>
-          <td style="font-size:11px;font-weight:700;color:var(--navy)">{{ a.department.code if a.department else '—' }}</td>
+          <td><span class="badge b-blue" style="font-size:12px">{{ a.audit_type }}</span></td>
+          <td style="font-size:12px;font-weight:700;color:var(--ink)">{{ a.department.code if a.department else '—' }}</td>
           <td style="font-size:12px">{{ a.lead_auditor or '—' }}</td>
-          <td style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)">{{ a.planned_date or '—' }}</td>
+          <td style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--muted)">{{ a.planned_date or '—' }}</td>
           <td style="text-align:center">
             {% if a.findings|length > 0 %}
-            <span class="badge b-orange" style="font-size:10px">{{ a.findings|length }}</span>
+            <span class="badge b-orange" style="font-size:12px">{{ a.findings|length }}</span>
             {% else %}
-            <span style="color:var(--muted2);font-size:11px">—</span>
+            <span style="color:var(--muted2);font-size:12px">—</span>
             {% endif %}
           </td>
           <td>
-            {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:9.5px">Closed</span>
-            {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:9.5px">In Progress</span>
-            {% elif a.status=='Cancelled' %}<span class="badge b-gray" style="font-size:9.5px">Cancelled</span>
-            {% else %}<span class="badge b-yellow" style="font-size:9.5px">Planned</span>{% endif %}
+            {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
+            {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+            {% elif a.status=='Cancelled' %}<span class="badge b-gray" style="font-size:12px">Cancelled</span>
+            {% else %}<span class="badge b-yellow" style="font-size:12px">Planned</span>{% endif %}
           </td>
           <td style="white-space:nowrap" onclick="event.stopPropagation()">
             <a href="/audits/{{ a.id }}" class="btn btn-nav btn-sm">Open →</a>
             <a href="/pdf/audit/{{ a.id }}" target="_blank"
-               class="btn btn-sm" style="background:var(--navy3);color:var(--gold);border:1px solid var(--gold)" title="ICAO PDF">PDF</a>
+               class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)" title="ICAO PDF">PDF</a>
           </td>
         </tr>
         {% else %}

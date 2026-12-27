@@ -31,7 +31,7 @@
     <div class="card">
       <div class="card-title">Findings ({{ a.findings|length }})</div>
       {% for f in a.findings %}
-      <div style="border:1.5px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px">
+      <div style="border:1.5px solid var(--border);border-radius:2px;padding:12px;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;margin-bottom:6px">
           <span class="mono">{{ f.id }}</span>
           {% if f.severity=='Major' %}<span class="badge b-red">Major</span>{% elif f.severity=='Minor' %}<span class="badge b-yellow">Minor</span>{% else %}<span class="badge b-gray">Observation</span>{% endif %}
@@ -39,13 +39,13 @@
         <p style="font-size:13px;margin-bottom:6px">{{ f.description }}</p>
         {% if f.root_cause %}<p style="font-size:12px;color:var(--muted)"><strong>Root Cause:</strong> {{ f.root_cause }}</p>{% endif %}
         {% if f.corrective_action %}<p style="font-size:12px;color:var(--muted)"><strong>Corrective Action:</strong> {{ f.corrective_action }}</p>{% endif %}
-        {% if f.hazard_id %}<p style="font-size:11px;color:#1d4ed8;margin-top:4px">→ Hazard: <a href="/hazard-log/{{ f.hazard_id }}" style="color:#1d4ed8">{{ f.hazard_id }}</a></p>{% endif %}
+        {% if f.hazard_id %}<p style="font-size:12px;color:var(--cy);margin-top:4px">→ Hazard: <a href="/hazard-log/{{ f.hazard_id }}" style="color:var(--cy)">{{ f.hazard_id }}</a></p>{% endif %}
       </div>
       {% else %}<p style="color:var(--muted);font-size:13px">No findings yet.</p>{% endfor %}
 
       <details style="margin-top:10px">
-        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--navy)">+ Add Finding</summary>
-        <form method="POST" action="/audits/{{ a.id }}/add-finding" style="margin-top:12px;padding:14px;background:#f8f9fc;border-radius:8px">
+        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)">+ Add Finding</summary>
+        <form method="POST" action="/audits/{{ a.id }}/add-finding" style="margin-top:12px;padding:14px;background:var(--p2);border-radius:2px">
           <div class="fg"><label>Finding Description *</label><textarea name="description" required rows="3"></textarea></div>
           <div class="g2">
             <div class="fg"><label>Severity</label><select name="severity"><option>Major</option><option>Minor</option><option>Observation</option></select></div>

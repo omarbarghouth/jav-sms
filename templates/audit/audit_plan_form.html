@@ -18,19 +18,19 @@
 <style>
   .pl-wrap{display:grid;grid-template-columns:minmax(0,760px) 300px;gap:20px;align-items:start}
   @media(max-width:1100px){.pl-wrap{grid-template-columns:1fr}}
-  .pl-side{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px;position:sticky;top:12px}
-  .pl-side h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-  .pl-side .big{font-size:13px;color:#374151;line-height:1.5}
+  .pl-side{background:var(--pn);border:1px solid var(--border);border-radius:var(--r);padding:16px;position:sticky;top:12px}
+  .pl-side h4{margin:0 0 8px;font-size:12px;text-transform:none;letter-spacing:0;color:var(--muted)}
+  .pl-side .big{font-size:13px;color:var(--ink);line-height:1.5}
   .crit-grid{display:grid;grid-template-columns:1fr;gap:6px 14px}
-  .crit-grid label{display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:500;text-transform:none;letter-spacing:0;color:#374151;margin:0}
+  .crit-grid label{display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--ink);margin:0}
   .crit-grid input{width:auto;margin:0}
   .prio-opts{display:flex;gap:8px}
-  .prio-opts label{flex:1;border:1.5px solid var(--border);border-radius:8px;padding:9px 10px;cursor:pointer;text-align:center;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0;margin:0}
+  .prio-opts label{flex:1;border:1.5px solid var(--border);border-radius:2px;padding:9px 10px;cursor:pointer;text-align:center;font-size:12.5px;font-weight:700;text-transform:none;letter-spacing:0;margin:0}
   .prio-opts input{display:none}
-  .prio-opts label.on.High{border-color:#dc2626;background:#fef2f2;color:#b91c1c}
-  .prio-opts label.on.Medium{border-color:#d97706;background:#fffbeb;color:#b45309}
-  .prio-opts label.on.Low{border-color:#16a34a;background:#f0fdf4;color:#15803d}
-  .hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+  .prio-opts label.on.High{border-color:var(--red);background:var(--bred);color:var(--red)}
+  .prio-opts label.on.Medium{border-color:var(--amb);background:var(--byel);color:var(--amb)}
+  .prio-opts label.on.Low{border-color:var(--grn);background:var(--bgrn);color:var(--grn)}
+  .hint{font-size:12px;color:var(--muted);margin-top:3px}
 </style>
 
 <div class="pl-wrap">
@@ -200,7 +200,7 @@
   {% endif %}
 
   <div style="display:flex;gap:10px;align-items:center;margin-top:6px">
-    <button type="submit" class="btn btn-nav">{% if edit %}💾 Save Changes{% else %}📋 Save as Draft{% endif %}</button>
+    <button type="submit" class="btn btn-nav">{% if edit %}Save Changes{% else %}Save as Draft{% endif %}</button>
     <a href="/audit-plans" class="btn btn-outline">Cancel</a>
   </div>
 </form>
@@ -219,7 +219,7 @@
 {% if edit %}
 <form method="POST" action="/audit-plans/{{ edit.id }}/delete" style="margin-top:14px"
       onsubmit="return confirm('Delete this audit plan entry? This cannot be undone.')">
-  <button type="submit" class="btn btn-danger btn-sm">🗑 Delete this plan entry</button>
+  <button type="submit" class="btn btn-danger btn-sm">Delete this plan entry</button>
 </form>
 {% endif %}
 
@@ -232,7 +232,7 @@
     if(!v){ return; }
     var i = LAST[v] || {last:null, open:0};
     var last = i.last ? ('Last completed audit: <strong>'+i.last+'</strong>') : '<strong>Never audited</strong> in this system.';
-    var open = i.open ? ('<br><span style="color:#b91c1c;font-weight:700">'+i.open+' finding(s) still open.</span> Verify them in this audit.') : '<br>No open findings.';
+    var open = i.open ? ('<br><span style="color:var(--red);font-weight:700">'+i.open+' finding(s) still open.</span> Verify them in this audit.') : '<br>No open findings.';
     box.innerHTML = '<strong>'+DEPT_NAMES[v]+'</strong><br>'+last+open;
   }
   var CRIT = {{ criteria_map | tojson }};
@@ -247,7 +247,7 @@
     if(!list.length && !extra.length){ box.innerHTML = '<div class="hint">No criteria yet for this department. Add one below, or in the library.</div>'; return; }
     var html = '';
     list.forEach(function(c){
-      html += '<label title="'+esc(c.ref)+'"><input type="checkbox" name="criteria" value="'+esc(c.title)+'"'+(checked.indexOf(c.title)>=0?' checked':'')+'/> '+esc(c.title)+(c.ref?' <span style="color:var(--muted);font-size:11px">· '+esc(c.ref)+'</span>':'')+'</label>';
+      html += '<label title="'+esc(c.ref)+'"><input type="checkbox" name="criteria" value="'+esc(c.title)+'"'+(checked.indexOf(c.title)>=0?' checked':'')+'/> '+esc(c.title)+(c.ref?' <span style="color:var(--muted);font-size:12px">· '+esc(c.ref)+'</span>':'')+'</label>';
     });
     extra.forEach(function(t){ html += '<label><input type="checkbox" name="criteria" value="'+esc(t)+'" checked/> '+esc(t)+'</label>'; });
     box.innerHTML = html;

@@ -23,7 +23,7 @@
           <td><span class="badge b-blue">{{ item.doc.doc_type }}</span></td>
           <td>{{ item.doc.version }}</td>
           <td>{% if item.doc.status=='Approved' %}<span class="badge b-green">Approved</span>{% elif item.doc.status=='Draft' %}<span class="badge b-yellow">Draft</span>{% else %}<span class="badge b-gray">{{ item.doc.status }}</span>{% endif %}</td>
-          <td style="font-size:11px;color:var(--muted)">{{ item.link.link_reason or '—' }}</td>
+          <td style="font-size:12px;color:var(--muted)">{{ item.link.link_reason or '—' }}</td>
           <td><a href="/documents/{{ item.doc.id }}/trace" class="btn btn-nav btn-sm">View</a></td>
         </tr>
         {% endfor %}
@@ -35,8 +35,8 @@
   {% endif %}
 
   <details style="margin-top:14px">
-    <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--navy)">+ Link Document to This Audit</summary>
-    <form method="POST" action="/quick-link" style="margin-top:10px;padding:14px;background:#f8f9fc;border-radius:8px">
+    <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)">+ Link Document to This Audit</summary>
+    <form method="POST" action="/quick-link" style="margin-top:10px;padding:14px;background:var(--p2);border-radius:2px">
       <input type="hidden" name="entity_type" value="audit_schedule"/>
       <input type="hidden" name="entity_id" value="{{ schedule.id }}"/>
       <input type="hidden" name="return_url" value="/audit-schedule/{{ schedule.id }}/documents"/>
@@ -60,7 +60,7 @@
         <tr>
           <td class="mono">{{ item.doc.id }}</td>
           <td style="font-size:12px;font-weight:600">{{ item.doc.title }}</td>
-          <td class="mono" style="font-size:11px">{{ item.finding.finding_ref }}</td>
+          <td class="mono" style="font-size:12px">{{ item.finding.finding_ref }}</td>
           <td>{% if item.finding.severity=='Major' %}<span class="badge b-red">Major</span>{% elif item.finding.severity=='Minor' %}<span class="badge b-yellow">Minor</span>{% else %}<span class="badge b-gray">Obs</span>{% endif %}</td>
           <td>{% if item.doc.status=='Approved' %}<span class="badge b-green">Approved</span>{% else %}<span class="badge b-yellow">{{ item.doc.status }}</span>{% endif %}</td>
           <td><a href="/documents/{{ item.doc.id }}/trace" class="btn btn-nav btn-sm">View</a></td>
