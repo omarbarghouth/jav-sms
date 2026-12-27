@@ -12,7 +12,7 @@ from models import db, ActionHistory, ASRReport, Department, HazardReport, TaskE
 from . import evidence as ev
 from . import records
 from .components import (CYAN, CTL, INK, MARGIN, NOT_RECORDED, S, SUB, LINE, NIGHT, GOLD, MARK, W, WL,
-                         Meta, M, P, Risk, Status, Trace, build, clean, contents, d, fields, matrix_block, mono,
+                         Meta, M, P, Risk, Status, build, clean, contents, d, fields, matrix_block, mono,
                          narrative, new_page, note, section, signoff, subsection, table, title_block, tolerance,
                          landscape_page, _table)
 
@@ -166,31 +166,95 @@ def closure_unknown(c):
     return withheld(c, 'Hazard', 'Risk', 'Action')
 
 
-def trace_steps(c, items, report=None):
-    reports = [r.id for r in c.reports] or ([report.id] if report else [])
+POSITION = {
+    'INTOLERABLE': 'Residual risk is rated intolerable. It needs further mitigation before it can be accepted.',
+    'TOLERABLE': 'Residual risk is rated tolerable. It needs management acceptance and continued monitoring.',
+    'ACCEPTABLE': 'Residual risk is rated acceptable.',
+}
+
+
+def outstanding(c, items):
+    """What still has to happen before the hazard can be closed: (what, who, by when)."""
+    out = []
     ra = c.assessment
-    decisions = sum(len(action_reviews(a)) for a in c.actions)
-    acts = [a.id for a in c.actions]
-    state = closure_state(c)
-    short = lambda ids: ids[0] if len(ids) == 1 else f'{len(ids)} records'
+    if ra is None and not withheld(c, 'Risk assessment'):
+        out.append(('Carry out the risk assessment', 'Safety Department', ''))
+    if ra is not None:
+        a = ra_assignment.lead_of(ra.id)
+        if a and a.manager_id:
+            t, name = ra_assignment.task_of(a), ra_assignment.manager_name(ra.id)
+            status = t.status if t else 'Assigned'
+            if status in ('Assigned', 'In Progress'):
+                out.append(('Responsible Manager to complete the measures and submit them for review', name, a.due_date))
+            elif status == 'Pending Review':
+                out.append(('Safety review of the submitted measures', 'Safety Manager', ''))
+            elif status == 'Returned':
+                out.append((f'Amend and resubmit. Reviewer: {t.review_comments or "no comment"}', name, a.due_date))
+        elif c.actions and any(not manager_of(x) for x in c.actions):
+            out.append(('Assign a Responsible Manager to the assessment', 'Safety Manager', ''))
+        for r in ra.rows:
+            if not r.risk_index_residual:
+                out.append((f'Assess the residual risk of hazard {r.seq_num}', ra.responsible_name, ''))
+            elif tolerance(r.risk_index_residual) == 'INTOLERABLE':
+                out.append((f'Reduce or formally accept the intolerable residual risk of hazard {r.seq_num}',
+                            'Accountable Executive', ''))
+        if not ra.reviewed_by_name or not ra.approved_by_name:
+            out.append(('Record who reviewed and who approved the risk assessment', 'Safety Manager', ''))
+    for act in c.actions:
+        proof = any(act.id in i.related for i in items)
+        if act.status != 'Closed':
+            what = 'Verify effectiveness and close' if act.status == 'Effectiveness Verification' else 'Complete and close'
+            out.append((f'{what} {act.id}', manager_of(act) or 'Not assigned', act.due_date))
+            if not act.due_date:
+                out.append((f'Set a due date on {act.id}', 'Safety Manager', ''))
+        if not proof:
+            out.append((f'Attach evidence of implementation to {act.id}', manager_of(act) or 'Not assigned',
+                        act.due_date))
+        if act.status == 'Closed' and not act.effectiveness:
+            out.append((f'Check the effectiveness of {act.id}', 'Safety Manager', ''))
+    if c.risks and not closure_state(c)['register']:
+        out.append(('Close the risk in the risk register once the above is done', 'Safety Manager', ''))
+    return out
 
-    def step(name, ref, done, *kinds):
-        if not done and withheld(c, *kinds):
-            return name, 'No access', False
-        return name, ref, done
 
-    linked = ('Action', 'Risk assessment')
-    return [
-        step('Report', short(reports) if reports else 'None', bool(reports), 'Hazard report', 'Air safety report'),
-        step('Hazard', c.hazard.id if c.hazard else 'None', bool(c.hazard), 'Hazard'),
-        step('Assessment', (ra.control_number or ra.id) if ra else 'None', bool(ra), 'Risk assessment'),
-        step('Actions', short(acts) if acts else 'None', bool(acts), 'Action'),
-        step('Evidence', f'{len(items)} file{"s" if len(items) != 1 else ""}' if items else 'None', bool(items), *linked),
-        step('Review', f'{decisions} decision{"s" if decisions != 1 else ""}' if decisions else 'None',
-             bool(decisions), *linked),
-        ('Closure', 'No access', False) if closure_unknown(c) else
-        ('Closure', 'Closed' if state['closed'] else 'Open', state['closed']),
-    ]
+def safety_summary(c, items, fields_too=True):
+    """The position of the hazard in one place, from the records only."""
+    ra, state = c.assessment, closure_state(c)
+    initial, residual = chain_worst(c)
+    out = []
+    if fields_too:
+        a = ra_assignment.lead_of(ra.id) if ra is not None else None
+        names = sorted({manager_of(x) for x in c.actions if manager_of(x)})
+        manager = ra_assignment.manager_name(ra.id) if a and a.manager_id else ', '.join(names)
+        open_ = [x for x in c.actions if x.status != 'Closed']
+        late = sum(1 for x in open_ if action_status(x).endswith('overdue'))
+        decisions = sorted((e for x in c.actions for e in action_reviews(x)), key=lambda e: (e.at, e.id))
+        hidden = records.NO_ACCESS
+        out.append(fields([
+            ('Risk before controls', Risk(initial)), ('Risk after controls', Risk(residual)),
+            ('Responsible manager', manager or (hidden if withheld(c, 'Action') else 'Not assigned')),
+            ('Target date', d(a.due_date) if a and a.manager_id else ''),
+            ('Actions', hidden if withheld(c, 'Action') and not c.actions else
+             f'{len(c.actions) - len(open_)} closed, {len(open_)} open, {late} overdue'),
+            ('Evidence files', str(len(items))),
+            ('Last review decision', f'{decisions[-1].event} {d(decisions[-1].at)}, {decisions[-1].by}'
+             if decisions else 'No decision yet'),
+            ('Closure', Status('No access' if closure_unknown(c) else 'Closed' if state['closed'] else 'Open', 'value'))]))
+    position = POSITION.get(tolerance(residual)) if residual else 'Residual risk has not been assessed.'
+    if not (residual == '' and withheld(c, 'Risk assessment', 'Risk')):
+        out.append(note(f'<b>Safety position.</b> {position}',
+                        'red' if residual and tolerance(residual) == 'INTOLERABLE' else 'plain'))
+    todo = [] if state['closed'] and not state['open'] else outstanding(c, items)
+    out += table(['No.', 'What is outstanding', 'Who', 'By when'],
+                 [[str(n), what, who or NOT_RECORDED,
+                   Status(f'{d(due)}, overdue' if when(due) and when(due)[0].date() < date.today() else d(due))
+                   if due else '—'] for n, (what, who, due) in enumerate(todo, 1)],
+                 [6, 56, 22, 16], caption='Outstanding before closure',
+                 empty='Nothing is outstanding on the records shown.')
+    if c.hidden:
+        out.append(note('Some linked records are not included because you may not open them, so this summary and '
+                        'list are not complete.', 'warn'))
+    return out
 
 
 # ── Hazard report ────────────────────────────────────────────────────────────
@@ -245,8 +309,8 @@ def hazard_report(rep, user):
     grid, text = report_fields(rep)
     story = [title_block('Hazard report', rep.generic_hazard or rep.classification or 'Hazard report',
                          rep.status or 'New'),
-             fields(grid[1:10]), Trace(trace_steps(c, items, rep), current=0),
-             section(1, 'What happened')]
+             fields(grid[1:10]), subsection('', 'Safety summary')]
+    story += safety_summary(c, items) + [section(1, 'What happened')]
     story += [narrative(k, v) for k, v in text]
     story += [section(2, 'First safety assessment'), first_assessment(rep), section(3, 'What happens next')]
     story += table(['Step', 'Responsible', 'Due', 'Status'],
@@ -273,6 +337,9 @@ def hazard_report(rep, user):
     story += table(['Date and time', 'Record', 'Event', 'By'],
                    [[d(at, has), mono(ref), what, by] for at, has, ref, what, by in
                     sorted(activity, key=lambda x: x[0])], [22, 20, 38, 20], caption='Activity')
+    story += [subsection('', 'Sign-off'),
+              signoff([('Hazard owner', c.hazard.owner if c.hazard else '', ''), ('Safety review', '', 'Safety Manager'),
+                       ('Accountable Executive', '', 'Accountable Executive')])]
     return build(meta, story)
 
 
@@ -319,21 +386,49 @@ def approval_block(ra, c):
     return out
 
 
-def assignment_block(ra):
+def assignment_block(ra, c):
+    """The assignment as it stands: what has happened, and what the manager has entered for each measure."""
     a = ra_assignment.lead_of(ra.id)
     if not a or not a.manager_id:
         return []
     t = ra_assignment.task_of(a)
-    return [subsection('', 'Responsible Manager for this assessment'),
-            fields([('Responsible manager', ra_assignment.manager_name(ra.id)), ('Assigned by', a.assigned_by),
-                    ('Due date', d(a.due_date)), ('Status', Status(t.status if t else 'Assigned', 'value')),
-                    ('Submitted', d(t.submitted_at, True) if t else ''),
-                    ('Reviewed by', t.reviewed_by if t else ''),
-                    ('Reviewed on', d(t.reviewed_at, True) if t else ''),
-                    ('Completed', d(t.completed_at, True) if t else '')])] + (
-        [narrative('Instructions', a.instructions)] if a.instructions else []) + (
-        [narrative('Implementation comments', t.work_text), narrative('Review comments', t.review_comments)]
-        if t else [])
+    name, status = ra_assignment.manager_name(ra.id), t.status if t else 'Assigned'
+    due = d(a.due_date) or 'no date set'
+    late = status != 'Completed' and when(a.due_date) and when(a.due_date)[0].date() < date.today()
+    state = {
+        'Assigned': f'Assigned to {name}. Work has not been started. Submission is due {due}.',
+        'In Progress': f'Work is under way. Not yet submitted for safety review. Submission is due {due}.',
+        'Pending Review': f'Submitted {d(t.submitted_at, True)} by {t.submitted_by}. Waiting for safety review.'
+        if t else '',
+        'Returned': f'Returned {d(t.reviewed_at, True)} by {t.reviewed_by}. Waiting for resubmission.' if t else '',
+        'Completed': f'Accepted {d(t.reviewed_at, True)} by {t.reviewed_by}.' if t else '',
+    }.get(status, status)
+    pairs = [('Responsible manager', name), ('Assigned by', a.assigned_by), ('Due date', d(a.due_date)),
+             ('Status', Status(status + (', overdue' if late else ''), 'value'))]
+    if t and t.submitted_at:
+        pairs += [('Submitted', d(t.submitted_at, True)), ('Submitted by', t.submitted_by)]
+    if t and t.reviewed_at:
+        pairs += [('Reviewed by', t.reviewed_by), ('Reviewed on', d(t.reviewed_at, True))]
+    out = [subsection('', 'Responsible Manager for this assessment'), fields(pairs),
+           note(clean(state), 'warn' if late or status == 'Returned' else 'plain')]
+    out += [narrative(label, value) for label, value in
+            (('Instructions', a.instructions), ('Implementation comments', t.work_text if t else ''),
+             ('Review comments', t.review_comments if t else '')) if value]
+    visible = {x.id for x in c.actions}
+    rows = []
+    for m in ra_assignment.measures(ra):
+        act = m['action']
+        if act.id not in visible:
+            continue
+        progress = act.mitigation_status if act.mitigation_status not in (None, '', 'Pending') else 'Not started'
+        files = len(m['files'])
+        rows.append([str(m['row'].seq_num), mono(act.id), Status(progress),
+                     act.corrective_description or 'No comment entered', d(act.implementation_date) or '—',
+                     str(files) if files else 'None'])
+    out += table(['No.', 'Action', 'Progress', "Manager's comment", 'Implemented', 'Files'], rows,
+                 [6, 15, 17, 38, 16, 8], caption='Progress entered for each measure',
+                 empty='No measure is linked to an action yet.')
+    return out
 
 
 def responsibility_table(ra, c, width=W):
@@ -387,11 +482,12 @@ def assessment(ra, user):
     if bad:
         story.append(note(f'<b>Risk acceptance is needed.</b> The residual risk of hazard {", ".join(bad)} '
                           'is still intolerable.', 'red'))
+    story += safety_summary(c, items, fields_too=False)
     story += [section(1, 'Scope'), narrative('Description', ra.general_description), narrative('Reason', ra.reasons),
               section(2, 'Risk position')]
     story += [matrix_block(matrix_items(ra))] if ra.rows else [note('No hazard row is recorded.')]
     story += [section(3, 'Existing controls')] + controls_table(ra)
-    story += [section(4, 'Approval')] + approval_block(ra, c) + assignment_block(ra)
+    story += [section(4, 'Approval')] + approval_block(ra, c) + assignment_block(ra, c)
     reviews = ra.reviews
     if reviews:
         story += table(['Mitigation', 'Effectiveness review', 'Rating', 'Completed', 'By'],
@@ -463,18 +559,11 @@ def corrective_action(act, user):
         hazard_ref = mono(hz.id) if probe.allow(hz, 'Hazard') else records.NO_ACCESS
     items = ev.collect(actions=[act])
     meta = Meta(act.id, 'Corrective action record', department(act), INTERNAL, stamp(), user)
-    reviews = action_reviews(act)
-    steps = [('Assigned', d(act.created_at) or 'Recorded', True),
-             ('Implemented', d(act.implementation_date) or 'Waiting', bool(act.implementation_date)),
-             ('Reviewed', d(reviews[-1].at) if reviews else d(act.safety_review_date) or 'Waiting',
-              bool(reviews or act.safety_review_date)),
-             ('Effective', d(act.verified_date) or 'Waiting', bool(act.verified_date)),
-             ('Closed', d(act.closed_date) or 'Open', act.status == 'Closed')]
     heading = act.description or 'Corrective action'
     if len(heading) > 200:
         heading = heading[:200].rsplit(' ', 1)[0] + ' … (full text under Problem)'
     story = [title_block('Corrective action record', heading, action_status(act)),
-             action_fields(act, hazard_ref), Trace(steps, current=None),
+             action_fields(act, hazard_ref),
              section(1, 'Problem and cause'), narrative('Problem', act.description),
              narrative('Root cause', act.root_cause), section(2, 'Work done')]
     story += work_done(act) + evidence_table(items, 'Evidence')
@@ -707,7 +796,6 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
     meta = Meta(start_ref, 'Integrated safety report', start_dept, RESTRICTED, stamp(), user,
                 revision=f'Assessment revision {ra.revision or 0}' if ra else
                 'Assessment: no access' if withheld(c, 'Risk assessment') else 'No risk assessment')
-    steps = trace_steps(c, items)
     closed_actions = sum(1 for a in c.actions if a.status == 'Closed')
 
     missing = []
@@ -750,7 +838,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
         s = [Band(meta), Spacer(1, 26), M('Integrated safety report', 'kind'), P(title, 'cover'), Spacer(1, 6),
              M('The complete record of one hazard: reports, assessment, responsibilities, evidence, review and '
                'the current decision.', 'body'),
-             Trace(steps), Spacer(1, 6),
+             Spacer(1, 6),
              fields([('Current status', Status('No access' if closure_unknown(c) else 'Closed' if state['closed'] else
                                                (c.hazard.status if c.hazard else 'Open'), 'value')),
                      ('Department', start_dept),
@@ -765,6 +853,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
         s += [fields([(k, v or 'None') for k, v in refs], cols=2), subsection('', 'Completeness')] + complete
 
         # contents and the trace matrix
+        s += new_page() + [section('', 'Safety summary')] + safety_summary(c, items)
         s += new_page() + [section('', 'Contents', toc=False), contents(), subsection('', 'How the records connect')]
         rows = []
         for x in (ra_responsibilities.responsibilities(ra) if ra else []):
@@ -788,7 +877,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
 
         # 1 original reports
         s += new_page() + [section(1, 'Original report' if len(c.reports) < 2 else 'Original reports',
-                                   ref=', '.join(r.id for r in c.reports)), Trace(steps, current=0)]
+                                   ref=', '.join(r.id for r in c.reports))]
         if not c.reports:
             s.append(note('No report is linked. The hazard was recorded directly.' if c.hazard else
                           'No report is linked to this record.'))
@@ -807,8 +896,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
                   narrative('Consequences', c.hazard.consequences)]
 
         # 2 assessment
-        s += new_page() + [section(2, 'Linked risk assessment', ref=(ra.control_number or ra.id) if ra else ''),
-                           Trace(steps, current=2)]
+        s += new_page() + [section(2, 'Linked risk assessment', ref=(ra.control_number or ra.id) if ra else '')]
         if ra:
             s += [fields([('Reference', mono(ra.control_number or ra.id)), ('Revision', str(ra.revision or 0)),
                           ('Status', Status(ra.status or 'Draft', 'value')), ('Title', ra.title),
@@ -828,16 +916,14 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
             s += new_page()
 
         # 3 mitigation, 4 actions
-        s += [section(3, 'Mitigation implementation', ref=(ra.control_number or ra.id) if ra else ''),
-              Trace(steps, current=3)]
+        s += [section(3, 'Mitigation implementation', ref=(ra.control_number or ra.id) if ra else '')]
         if ra:
             s += [M('Manager, due date and status come from the action record.', 'body')]
-            s += assignment_block(ra) + responsibility_table(ra, c)
+            s += assignment_block(ra, c) + responsibility_table(ra, c)
         else:
             s.append(note('Mitigations are not included: no access to the risk assessment.'
                           if withheld(c, 'Risk assessment') else 'No mitigation is recorded without a risk assessment.'))
-        s += [section(4, 'Action management', f'{len(c.actions)} action(s), {closed_actions} closed'),
-              Trace(steps, current=3)]
+        s += [section(4, 'Action management', f'{len(c.actions)} action(s), {closed_actions} closed')]
         if not c.actions:
             s.append(note('Actions are not included: no access.' if withheld(c, 'Action') else 'No action has been raised.'))
         for n, a in enumerate(c.actions, 1):
@@ -852,7 +938,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
             s += history_table(action_history(a), f'Assignment and status history, {a.id}')
 
         # 5 evidence register
-        s += [section(5, 'Evidence', f'{len(items)} file(s)'), Trace(steps, current=4),
+        s += [section(5, 'Evidence', f'{len(items)} file(s)'),
               M('Every file held on the linked records. Appendix B shows the files that can be printed.', 'body')]
         s += evidence_table(items, 'Evidence register', with_record=True)
         s.append(note('A file takes the result of the review it was submitted with. "Reference only" marks a file '
@@ -860,8 +946,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
 
         # 6 review and approval
         decisions = [(e.at, e.id, a.id, e) for a in c.actions for e in action_reviews(a)]
-        s += [section(6, 'Safety review and approval', f'{len(decisions)} review decision(s)'),
-              Trace(steps, current=5)]
+        s += [section(6, 'Safety review and approval', f'{len(decisions)} review decision(s)')]
         s += table(['Date', 'Record', 'Reviewer', 'Decision', 'Comments'],
                    [[d(e.at, True), mono(ref), e.by, Status(e.event), e.detail or '—']
                     for _, _, ref, e in sorted(decisions, key=lambda x: (x[0], x[1], x[2]))],
@@ -887,8 +972,7 @@ def integrated(c, start_ref, start_dept, user, with_evidence=True, with_history=
                        caption='Assessment effectiveness reviews')
 
         # 7 closure
-        s += [section(7, 'Final closure and traceability', ref=c.hazard.id if c.hazard else ''),
-              Trace(steps, current=6)]
+        s += [section(7, 'Final closure and traceability', ref=c.hazard.id if c.hazard else '')]
         unknown = closure_unknown(c)
         decision = 'Closed.' if state['closed'] else 'Not closed. This record is still open.'
         if unknown:

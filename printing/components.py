@@ -338,52 +338,6 @@ def note(markup, kind='plain', width=W):
     return t
 
 
-class Trace(Flowable):
-    """The chain of records: solid triangle = exists, ring = this section, hollow = not reached."""
-
-    def __init__(self, steps, current=None, width=W):
-        super().__init__()
-        self.steps, self.current, self.w = steps, current, width
-        self.spaceBefore = 7.5
-
-    def wrap(self, aw, ah):
-        return self.w, 46.5
-
-    def draw(self):
-        c, n = self.canv, len(self.steps)
-        step = self.w / n
-        xs = [step * (i + .5) for i in range(n)]
-        c.setStrokeColor(CTL)
-        c.setLineWidth(1.1)
-        c.line(xs[0], 37, xs[-1], 37)
-        for i, (name, ref, done) in enumerate(self.steps):
-            x, here = xs[i], i == self.current
-            if here:
-                c.setStrokeColor(CYAN)
-                c.setFillColor(white)
-                c.setLineWidth(1.5)
-                c.circle(x, 37, 9, stroke=1, fill=1)
-            color = CYAN if here else INK
-            c.setStrokeColor(color)
-            c.setFillColor(color if done else white)
-            c.setLineWidth(1.1)
-            p = c.beginPath()
-            p.moveTo(x, 42.5)
-            p.lineTo(x + 5.25, 33)
-            p.lineTo(x - 5.25, 33)
-            p.close()
-            c.drawPath(p, stroke=1, fill=1)
-            c.setFillColor(color)
-            c.setFont('B612-Bold' if here else 'B612', 8.6)
-            c.drawCentredString(x, 15, name)
-            c.setFillColor(SUB)
-            size = 8.25
-            while size > 5.5 and pdfmetrics.stringWidth(ref, 'B612Mono', size) > step - 3:
-                size -= .25
-            c.setFont('B612Mono', size)
-            c.drawCentredString(x, 4, ref)
-
-
 class Matrix(Flowable):
     """5 x 5 matrix. markers: (number, initial index, residual index)."""
     CW, CH, NAMES = 40.5, 24, 79.5
