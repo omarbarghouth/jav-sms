@@ -1,0 +1,285 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AviaS Dashboard</title>
+<style>
+:root{--navy:#0f1c3f;--navy2:#162848;--navy3:#06101f;--gold:#c9a84c;--gold2:#ddb95e;--bg:#e9ecf3;--surface:#f2f4fb;--card:#fff;--text:#0f172a;--muted:#5e6e8c;--muted2:#94a3b8;--border:#dde0ef;--border2:#c8cce0;--red:#dc2626;--red-bg:#fff1f1;--red-border:#fecaca;--amber:#c2610a;--amber-bg:#fffbeb;--amber-border:#fde68a;--green:#15803d;--green-bg:#f0fdf4;--green-border:#bbf7d0;--blue:#1d4ed8;--blue-bg:#eff6ff;--blue-border:#bfdbfe;--r:5px;--sb-w:220px;--shadow:0 1px 3px rgba(10,20,50,.07),0 3px 10px rgba(10,20,50,.04)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans','Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:13px;display:flex;min-height:100vh;padding-left:var(--sb-w)}
+/* SIDEBAR */
+.sb{width:var(--sb-w);background:var(--navy3);position:fixed;top:0;left:0;bottom:0;z-index:100;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid rgba(255,255,255,.04)}
+.sb-logo{padding:14px 12px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px}
+.sb-logo-mark{width:28px;height:28px;background:var(--gold);border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:var(--navy);flex-shrink:0}
+.sb-logo-text{font-size:13px;font-weight:800;color:#fff;letter-spacing:.2px}
+.sb-logo-sub{font-size:8px;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:1px}
+.sb-section{padding:10px 12px 3px;font-size:7.5px;font-weight:800;text-transform:uppercase;letter-spacing:1.8px;color:rgba(255,255,255,.2);display:flex;align-items:center;gap:6px}
+.sb-section::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.05)}
+.nav-a{display:flex;align-items:center;gap:8px;padding:6px 12px;color:rgba(255,255,255,.44);font-size:11.5px;font-weight:500;border-left:2px solid transparent;transition:all .1s}
+.nav-a.active{background:rgba(201,168,76,.1);color:var(--gold2);border-left-color:var(--gold);font-weight:600}
+.nav-a:hover{background:rgba(255,255,255,.03);color:rgba(255,255,255,.75)}
+.nav-icon{font-size:12px;width:16px;text-align:center;flex-shrink:0;opacity:.6}
+.nav-a.active .nav-icon{opacity:1}
+.nav-badge{background:#dc2626;color:#fff;font-size:8px;font-weight:800;padding:1px 5px;border-radius:3px;margin-left:auto}
+.sb-foot{margin-top:auto;padding:10px 12px;border-top:1px solid rgba(255,255,255,.05);font-size:9px;color:rgba(255,255,255,.18);line-height:1.8}
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{background:#fff;border-bottom:1px solid var(--border);height:46px;display:flex;align-items:center;gap:10px;padding:0 22px;position:sticky;top:0;z-index:50;box-shadow:0 1px 3px rgba(10,20,50,.05)}
+.topbar-brand{font-weight:800;font-size:12px;color:var(--navy);display:flex;align-items:center;gap:8px}
+.topbar-brand span{color:var(--muted);font-weight:400;font-size:11px;border-left:1px solid var(--border);padding-left:9px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.topbar-date{font-size:10px;color:var(--muted);font-family:monospace}
+.topbar-ref{font-size:9px;font-weight:700;background:var(--navy);color:var(--gold);padding:2px 8px;border-radius:3px;letter-spacing:.5px;font-family:monospace}
+.topbar-user{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:4px;background:var(--surface);border:1px solid var(--border);font-size:11px;font-weight:600;color:var(--navy)}
+.topbar-avatar{width:20px;height:20px;border-radius:3px;background:var(--navy);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800}
+.status-strip{height:3px;background:linear-gradient(90deg,var(--navy3) 0%,#0f2a5c 40%,var(--gold) 100%)}
+.content{padding:20px 26px;flex:1}
+/* CARDS */
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);border:1px solid var(--border);padding:16px;margin-bottom:12px}
+.card-title{font-size:9px;font-weight:800;color:var(--navy);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.card-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.page-title{font-size:18px;font-weight:800;color:var(--navy);margin-bottom:2px}
+.page-sub{color:var(--muted);font-size:11.5px;margin-bottom:16px}
+/* STAT */
+.stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:16px}
+.stat-card{background:var(--card);border-radius:var(--r);border:1px solid var(--border);padding:13px 13px 10px;box-shadow:var(--shadow);border-top:3px solid var(--accent,var(--border2))}
+.stat-val{font-size:26px;font-weight:800;font-family:monospace;margin-bottom:3px;line-height:1}
+.stat-lbl{font-size:9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.stat-sub{font-size:9px;color:var(--muted2);margin-top:2px}
+/* TABLE */
+.tbl-wrap{overflow:hidden;border-radius:4px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{background:#f0f2fa;color:#374151;font-weight:700;font-size:9px;text-transform:uppercase;letter-spacing:.6px;padding:7px 11px;text-align:left;border-bottom:2px solid var(--border)}
+td{padding:7px 11px;border-bottom:1px solid #f0f2f8;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#f5f6fd}
+.badge{display:inline-flex;align-items:center;border-radius:3px;padding:2px 6px;font-size:9.5px;font-weight:700;white-space:nowrap}
+.b-red{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.b-yellow{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.b-green{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.b-blue{background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)}
+.b-gray{background:#f4f6fb;color:var(--muted);border:1px solid var(--border)}
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+/* MINI CHART */
+.mini-bar{display:flex;align-items:flex-end;gap:3px;height:48px;margin-top:6px}
+.bar{flex:1;border-radius:2px 2px 0 0;min-width:8px;background:var(--navy);opacity:.25;transition:opacity .2s}
+.bar.hi{opacity:.85;background:var(--navy)}
+/* RISK MATRIX MINI */
+.risk-mini{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:2px;width:100%;aspect-ratio:1;max-height:140px}
+.rc{border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:700;color:#fff}
+.rc.low{background:#16a34a}
+.rc.med{background:#ca8a04}
+.rc.hi{background:#dc2626}
+.rc.dot{background:rgba(0,0,0,.12);position:relative}
+.rc.dot::after{content:'●';font-size:9px}
+/* ALERT */
+.alert{display:flex;align-items:flex-start;gap:8px;padding:10px 13px;border-radius:var(--r);margin-bottom:12px;border-left:3px solid;font-size:11.5px}
+.alert-danger{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+/* OVERDUE badge strip */
+.overdue-strip{background:#fff1f1;border:1px solid #fecaca;border-radius:4px;padding:8px 12px;display:flex;align-items:center;gap:8px;font-size:11px;color:var(--red);font-weight:600;margin-bottom:12px}
+/* SPI gauge row */
+.spi-row{display:flex;gap:8px;margin-bottom:10px}
+.spi-gauge{flex:1;background:#f4f6fb;border-radius:4px;padding:10px;border:1px solid var(--border)}
+.spi-label{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px}
+.spi-bar-bg{height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden}
+.spi-bar-fill{height:100%;border-radius:99px}
+.spi-num{font-size:15px;font-weight:800;font-family:monospace;margin-bottom:4px}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sb">
+  <div class="sb-logo">
+    <div class="sb-logo-mark">A</div>
+    <div>
+      <div class="sb-logo-text">AviaS</div>
+      <div class="sb-logo-sub">Safety Management</div>
+    </div>
+  </div>
+  <div class="sb-section">Operations</div>
+  <a class="nav-a active"><span class="nav-icon">⊞</span> Dashboard</a>
+  <a class="nav-a"><span class="nav-icon">⚠</span> Hazard Reports <span class="nav-badge">3</span></a>
+  <a class="nav-a"><span class="nav-icon">◈</span> Risk Register</a>
+  <a class="nav-a"><span class="nav-icon">✓</span> Corrective Actions</a>
+  <div class="sb-section">Safety Assurance</div>
+  <a class="nav-a"><span class="nav-icon">◎</span> SPI Monitoring</a>
+  <a class="nav-a"><span class="nav-icon">⊡</span> Audit & Assurance</a>
+  <a class="nav-a"><span class="nav-icon">🔍</span> Investigations</a>
+  <div class="sb-section">Governance</div>
+  <a class="nav-a"><span class="nav-icon">⊟</span> Risk Acceptance</a>
+  <a class="nav-a"><span class="nav-icon">◩</span> SRB Meetings</a>
+  <a class="nav-a"><span class="nav-icon">📋</span> Audit Log</a>
+  <div class="sb-section">System</div>
+  <a class="nav-a"><span class="nav-icon">📄</span> Documents</a>
+  <a class="nav-a"><span class="nav-icon">⚖</span> Compliance</a>
+  <a class="nav-a"><span class="nav-icon">📣</span> Safety Promotion</a>
+  <div class="sb-foot">AviaS SMS v2.4<br><strong>ICAO Doc 9859 · 4th Ed.</strong></div>
+</nav>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-brand">AviaS SMS <span>Safety Dashboard</span></div>
+    <div class="topbar-right">
+      <span class="topbar-date">2026-08-12 08:41 UTC</span>
+      <span class="topbar-ref">ICAO 9859</span>
+      <div class="topbar-user"><div class="topbar-avatar">SA</div> Safety Analyst</div>
+    </div>
+  </div>
+  <div class="status-strip"></div>
+  <div class="content">
+
+    <div class="page-title">Safety Operations Dashboard</div>
+    <div class="page-sub">ICAO Doc 9859 §3.1 — Real-time overview of SMS health, risk posture, and corrective actions</div>
+
+    <div class="overdue-strip">⚠ 2 corrective actions are overdue · <strong>3 unreviewed hazard reports</strong> require immediate attention</div>
+
+    <!-- KPI ROW -->
+    <div class="stat-grid">
+      <div class="stat-card" style="--accent:#dc2626">
+        <div class="stat-val" style="color:#dc2626">3</div>
+        <div class="stat-lbl">Open Hazards</div>
+        <div class="stat-sub">↑ 1 this week</div>
+      </div>
+      <div class="stat-card" style="--accent:#c2610a">
+        <div class="stat-val" style="color:#c2610a">7</div>
+        <div class="stat-lbl">Active Risks</div>
+        <div class="stat-sub">2 high priority</div>
+      </div>
+      <div class="stat-card" style="--accent:#1d4ed8">
+        <div class="stat-val" style="color:#1d4ed8">12</div>
+        <div class="stat-lbl">Actions Open</div>
+        <div class="stat-sub">2 overdue</div>
+      </div>
+      <div class="stat-card" style="--accent:#15803d">
+        <div class="stat-val" style="color:#15803d">94%</div>
+        <div class="stat-lbl">Action Rate</div>
+        <div class="stat-sub">↑ from 88%</div>
+      </div>
+      <div class="stat-card" style="--accent:#c9a84c">
+        <div class="stat-val" style="color:#c9a84c">2</div>
+        <div class="stat-lbl">SRB Pending</div>
+        <div class="stat-sub">Next: Aug 20</div>
+      </div>
+      <div class="stat-card" style="--accent:#0f1c3f">
+        <div class="stat-val" style="color:#0f1c3f">100%</div>
+        <div class="stat-lbl">Compliance</div>
+        <div class="stat-sub">ICAO Annex 19</div>
+      </div>
+    </div>
+
+    <div class="g3">
+      <!-- LEFT: Recent hazards -->
+      <div>
+        <div class="card" style="padding:0">
+          <div style="padding:14px 16px 10px">
+            <div class="card-title">Recent Hazard Reports</div>
+          </div>
+          <div class="tbl-wrap" style="border:none;border-radius:0">
+            <table>
+              <thead><tr>
+                <th>ID</th><th>Hazard</th><th>Location</th><th>Risk</th><th>Status</th>
+              </tr></thead>
+              <tbody>
+                <tr>
+                  <td><code style="font-size:10px;background:#f0f2fa;padding:1px 5px;border-radius:2px">HZD-0041</code></td>
+                  <td style="font-weight:600;max-width:160px">FOD on Runway 28L taxiway edge</td>
+                  <td style="color:var(--muted);font-size:11px">RWY-28L</td>
+                  <td><span class="badge b-red">HIGH</span></td>
+                  <td><span class="badge b-yellow">Under Review</span></td>
+                </tr>
+                <tr>
+                  <td><code style="font-size:10px;background:#f0f2fa;padding:1px 5px;border-radius:2px">HZD-0040</code></td>
+                  <td style="font-weight:600;max-width:160px">De-icing equipment delay — apron</td>
+                  <td style="color:var(--muted);font-size:11px">Apron C</td>
+                  <td><span class="badge b-yellow">MED</span></td>
+                  <td><span class="badge b-blue">In Progress</span></td>
+                </tr>
+                <tr>
+                  <td><code style="font-size:10px;background:#f0f2fa;padding:1px 5px;border-radius:2px">HZD-0039</code></td>
+                  <td style="font-weight:600;max-width:160px">Fuel truck proximity alert during pushback</td>
+                  <td style="color:var(--muted);font-size:11px">Gate B7</td>
+                  <td><span class="badge b-red">HIGH</span></td>
+                  <td><span class="badge b-yellow">Under Review</span></td>
+                </tr>
+                <tr>
+                  <td><code style="font-size:10px;background:#f0f2fa;padding:1px 5px;border-radius:2px">HZD-0038</code></td>
+                  <td style="font-weight:600;max-width:160px">Bird strike report near threshold</td>
+                  <td style="color:var(--muted);font-size:11px">RWY-10R</td>
+                  <td><span class="badge b-yellow">MED</span></td>
+                  <td><span class="badge b-green">Closed</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SPI Mini -->
+        <div class="card">
+          <div class="card-title">Safety Performance Indicators</div>
+          <div class="spi-row">
+            <div class="spi-gauge">
+              <div class="spi-label">Hazard Reporting Rate</div>
+              <div class="spi-num" style="color:#0f1c3f">4.2 <span style="font-size:10px;color:var(--muted);font-weight:400">/1000 ops</span></div>
+              <div class="spi-bar-bg"><div class="spi-bar-fill" style="width:84%;background:#0f1c3f"></div></div>
+            </div>
+            <div class="spi-gauge">
+              <div class="spi-label">Action Closure Rate</div>
+              <div class="spi-num" style="color:#15803d">94% <span style="font-size:10px;color:var(--muted);font-weight:400">target 90%</span></div>
+              <div class="spi-bar-bg"><div class="spi-bar-fill" style="width:94%;background:#16a34a"></div></div>
+            </div>
+            <div class="spi-gauge">
+              <div class="spi-label">Risk Acceptance Rate</div>
+              <div class="spi-num" style="color:#c2610a">12% <span style="font-size:10px;color:var(--muted);font-weight:400">target &lt;15%</span></div>
+              <div class="spi-bar-bg"><div class="spi-bar-fill" style="width:12%;background:#ca8a04"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Risk Matrix + Actions -->
+      <div>
+        <div class="card">
+          <div class="card-title">Risk Matrix</div>
+          <div style="display:flex;gap:4px;margin-bottom:6px">
+            <div style="font-size:9px;color:var(--muted);writing-mode:vertical-rl;text-orientation:mixed;transform:rotate(180deg);text-align:center;text-transform:uppercase;letter-spacing:.8px;font-weight:700">Severity →</div>
+            <div style="flex:1">
+              <div class="risk-mini">
+                <div class="rc hi"></div><div class="rc hi"></div><div class="rc hi" style="position:relative"><span style="font-size:9px">●</span></div><div class="rc hi"></div><div class="rc hi"></div>
+                <div class="rc med"></div><div class="rc hi"></div><div class="rc hi"></div><div class="rc hi" style="position:relative"><span style="font-size:9px">●</span></div><div class="rc hi"></div>
+                <div class="rc low"></div><div class="rc med"></div><div class="rc med"></div><div class="rc hi"></div><div class="rc hi"></div>
+                <div class="rc low"></div><div class="rc low"></div><div class="rc med"></div><div class="rc med"></div><div class="rc hi"></div>
+                <div class="rc low"></div><div class="rc low"></div><div class="rc low"></div><div class="rc med"></div><div class="rc med"></div>
+              </div>
+              <div style="font-size:8px;color:var(--muted);text-align:center;margin-top:4px;text-transform:uppercase;letter-spacing:.6px">Likelihood →</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+            <span style="font-size:9px;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#dc2626;border-radius:1px;display:inline-block"></span>High</span>
+            <span style="font-size:9px;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#ca8a04;border-radius:1px;display:inline-block"></span>Medium</span>
+            <span style="font-size:9px;display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#16a34a;border-radius:1px;display:inline-block"></span>Low</span>
+            <span style="font-size:9px;display:flex;align-items:center;gap:3px"><span style="font-size:10px">●</span> Active risk</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Overdue Actions</div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div style="background:var(--red-bg);border:1px solid var(--red-border);border-radius:4px;padding:9px 11px">
+              <div style="font-weight:700;font-size:12px;color:var(--red);margin-bottom:2px">ACT-0017 — Overdue 5 days</div>
+              <div style="font-size:11px;color:var(--text)">Install perimeter lighting on Taxiway Delta</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:3px">Owner: Safety Dept · Due: 2026-08-07</div>
+            </div>
+            <div style="background:var(--red-bg);border:1px solid var(--red-border);border-radius:4px;padding:9px 11px">
+              <div style="font-weight:700;font-size:12px;color:var(--red);margin-bottom:2px">ACT-0012 — Overdue 12 days</div>
+              <div style="font-size:11px;color:var(--text)">Update emergency response procedure ERP-04</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:3px">Owner: Operations · Due: 2026-07-31</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body></html>
