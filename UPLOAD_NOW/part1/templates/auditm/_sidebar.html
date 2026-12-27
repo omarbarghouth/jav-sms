@@ -1,6 +1,0 @@
-{% import "ui/macros.html" as ui with context %}
-{% if not audit_staff %}
-{{ ui.link('/audit/actions', 'My Audit Findings', 'audit', audit_unread) }}
-{% else %}
-{{ ui.group('Audit', 'audit', [('/audit/dashboard','Audit Dashboard'),('/audit/plan','Annual Audit Plan'),('/audit/schedule','Audit Schedule'),('/audit/checklists','Audit Checklists'),('/audit/findings','Findings & Observations'),('/audit/actions','Corrective Actions'),('/audit/reports','Audit Reports')] + ([('/audit/notifications','Audit Notifications')] if audit_unread else []), audit_unread) }}
-{% endif %}
