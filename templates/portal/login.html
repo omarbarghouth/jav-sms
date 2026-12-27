@@ -1,27 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
+<html {% include "ui/theme_attrs.html" %}>
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>AviaS — Safety Management System</title>
 <link rel="icon" type="image/png" href="/static/favicon.png"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+{% include "ui/theme_head.html" %}
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#0a1428;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Sans',sans-serif}
-  .box{background:#fff;border-radius:14px;padding:44px 44px 36px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+  body{background:var(--solid);min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:B612,Verdana,sans-serif}
+  .box{background:var(--pn);border-radius:2px;padding:44px 44px 36px;width:100%;max-width:400px;box-shadow:none}
   .logo{text-align:center;margin-bottom:28px}
-  .logo-icon{width:100%;max-width:320px;height:auto;display:block;margin:0 auto 12px;border-radius:10px}
-  .logo h1{font-size:15px;font-weight:800;color:#0f1c3f}
-  .logo p{font-size:12px;color:#6b7280;margin-top:3px}
-  .badge{display:inline-block;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;padding:8px 14px;border-radius:7px;font-size:12px;font-weight:700;width:100%;text-align:center;margin-bottom:16px}
+  .logo-icon{width:100%;max-width:320px;height:auto;display:block;margin:0 auto 12px;border-radius:2px}
+  .logo h1{font-size:15px;font-weight:800;color:var(--ink)}
+  .logo p{font-size:12px;color:var(--sub);margin-top:3px}
+  .badge{display:inline-block;background:var(--bred);color:var(--red);border:1px solid var(--red);padding:8px 14px;border-radius:2px;font-size:12px;font-weight:700;width:100%;text-align:center;margin-bottom:16px}
   .fg{margin-bottom:16px}
-  .fg label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#374151;margin-bottom:5px}
-  .fg input{width:100%;border:1.5px solid #e5e7eb;border-radius:8px;padding:11px 14px;font-size:14px;font-family:inherit;transition:border-color .15s}
-  .fg input:focus{border-color:#0f1c3f;outline:none}
-  .btn{width:100%;background:#0f1c3f;color:#fff;border:none;border-radius:8px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s;margin-top:4px}
-  .btn:hover{background:#1a2d5a}
-  .portal-link{text-align:center;margin-top:18px;font-size:12px;color:#9ca3af}
-  .portal-link a{color:#c9a84c;font-weight:700;text-decoration:none}
+  .fg label{display:block;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--ink);margin-bottom:5px}
+  .fg input{width:100%;border:1.5px solid var(--ln);border-radius:2px;padding:11px 14px;font-size:14px;font-family:inherit;transition:border-color .15s}
+  .fg input:focus{border-color:var(--ct);outline:none}
+  .btn{width:100%;background:var(--solid);color:#fff;border:none;border-radius:2px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s;margin-top:4px}
+  .btn:hover{background:var(--solid)}
+  .portal-link{text-align:center;margin-top:18px;font-size:12px;color:var(--sub)}
+  .portal-link a{color:var(--cy);font-weight:700;text-decoration:none}
 </style>
 </head>
 <body>
@@ -42,5 +43,6 @@
     Not an admin? <a href="/portal">Go to Reporting Portal →</a>
   </div>
 </div>
+<button type="button" class="btn i theme-btn" onclick="toggleTheme()" title="Switch between dark and light" aria-label="Switch between dark and light mode" style="position:fixed;right:12px;bottom:12px;z-index:60;background:var(--pn)">&#9680;</button>
 </body>
 </html>

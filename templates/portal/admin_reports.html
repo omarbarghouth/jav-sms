@@ -4,7 +4,7 @@
 
 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:12px">
   <div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:4px">ADMINISTRATION</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:4px">ADMINISTRATION</div>
     <div class="page-title">Reports Inbox</div>
     <div class="page-sub">Public portal submissions · Voluntary · Confidential · Hazard · ASR</div>
   </div>
@@ -14,7 +14,7 @@
     <span style="font-size:14px">🔔</span>
     <div>
       <div style="font-size:13px;font-weight:800;color:var(--red)">{{ total_new }} New Report{{ 's' if total_new != 1 }}</div>
-      <div style="font-size:10px;color:var(--muted)">Awaiting review</div>
+      <div style="font-size:12px;color:var(--muted)">Awaiting review</div>
     </div>
   </div>
   {% endif %}
@@ -23,20 +23,20 @@
 <!-- KPI Strip -->
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px">
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--green);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--green)">{{ vol|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Voluntary</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--green)">{{ vol|length }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Voluntary</div>
   </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid #7c3aed;border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:#7c3aed">{{ conf|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Confidential</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--vio);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--vio)">{{ conf|length }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Confidential</div>
   </div>
   <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--amber)">{{ haz|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">Hazard Reports</div>
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--amber)">{{ haz|length }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">Hazard Reports</div>
   </div>
-  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--navy);border-radius:var(--r);padding:14px 12px">
-    <div style="font-size:24px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--navy)">{{ asr|length }}</div>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">ASR Reports</div>
+  <div style="background:var(--card);border:1px solid var(--border);border-top:3px solid var(--ct);border-radius:var(--r);padding:14px 12px">
+    <div style="font-size:24px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--ink)">{{ asr|length }}</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted)">ASR Reports</div>
   </div>
 </div>
 
@@ -45,16 +45,16 @@
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
   <div style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
     <span style="font-size:14px">📋</span>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--green)">Voluntary Safety Reports</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--green)">Voluntary Safety Reports</div>
     <div style="flex:1;height:1px;background:var(--border)"></div>
-    <span style="font-size:11px;color:var(--muted)">{{ vol|length }}</span>
+    <span style="font-size:12px;color:var(--muted)">{{ vol|length }}</span>
   </div>
   <table style="width:100%;border-collapse:collapse">
     <thead>
       <tr style="background:var(--surface);border-bottom:1px solid var(--border)">
         {% for h in ['Ref No.','Reporter','Type','Location','Date','Status',''] %}
-        <th style="padding:9px 14px;text-align:left;font-size:10px;font-weight:800;
-          text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ h }}</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:800;
+          text-transform:none;letter-spacing:0;color:var(--muted)">{{ h }}</th>
         {% endfor %}
       </tr>
     </thead>
@@ -64,26 +64,26 @@
         onmouseover="this.style.background='var(--surface)'"
         onmouseout="this.style.background=''">
       <td style="padding:10px 14px">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;
-          color:var(--navy)">{{ r.ref_number }}</span>
+        <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;
+          color:var(--ink)">{{ r.ref_number }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px;color:var(--text)">{{ r.reporter_name or 'Anonymous' }}</td>
       <td style="padding:10px 14px">
-        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+        <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
           background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)">
           {{ r.report_type }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px;color:var(--muted)">{{ r.location }}</td>
-      <td style="padding:10px 14px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ r.date }}</td>
+      <td style="padding:10px 14px;font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ r.date }}</td>
       <td style="padding:10px 14px">
         {% if r.status == 'Submitted' %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">New</span>
         {% elif r.status == 'Under Review' %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">In Review</span>
         {% else %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--surface);color:var(--muted);border:1px solid var(--border)">{{ r.status }}</span>
         {% endif %}
       </td>
@@ -92,7 +92,7 @@
           {% if r.status == 'Submitted' %}
           <form method="POST" action="/admin/reports/voluntary/{{ r.id }}/review" style="display:inline">
             <button type="submit" onclick="event.stopPropagation()"
-              style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
+              style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
               cursor:pointer;font-family:inherit;background:var(--blue-bg);
               color:var(--blue);border:1.5px solid var(--blue-border)">
               Mark Reviewing
@@ -100,20 +100,20 @@
           </form>
           {% endif %}
           <a href="/admin/reports/voluntary/{{ r.id }}/print" target="_blank" onclick="event.stopPropagation()"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
-            background:rgba(21,128,61,.1);color:#15803d;border:1.5px solid rgba(21,128,61,.3)">
-            🖨 Print
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
+            background:rgba(21,128,61,.1);color:var(--grn);border:1.5px solid rgba(21,128,61,.3)">
+            Print
           </a>
           <a href="/pdf/voluntary/{{ r.id }}" target="_blank" onclick="event.stopPropagation()"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
-            background:rgba(201,168,76,.1);color:var(--gold);border:1.5px solid rgba(201,168,76,.3)">
-            📄 PDF
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
+            background:rgba(201,168,76,.1);color:var(--cy);border:1.5px solid rgba(201,168,76,.3)">
+            PDF
           </a>
           <form method="POST" action="/admin/reports/voluntary/{{ r.id }}/delete" style="display:inline"
             onsubmit="return confirm('Delete this voluntary report ({{ r.ref_number }})? This cannot be undone.')">
             <button type="submit" onclick="event.stopPropagation()"
-              style="padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-              font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;border:1.5px solid rgba(220,38,38,.3)">
+              style="padding:4px 8px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+              font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);border:1.5px solid rgba(220,38,38,.3)">
               🗑
             </button>
           </form>
@@ -128,19 +128,19 @@
 
 <!-- Confidential Reports -->
 {% if conf %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;border-left:3px solid #7c3aed">
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;border-left:3px solid var(--vio)">
   <div style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
     <span style="font-size:14px">🔒</span>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#7c3aed">Confidential Safety Reports</div>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--vio)">Confidential Safety Reports</div>
     <div style="flex:1;height:1px;background:var(--border)"></div>
-    <span style="font-size:11px;color:var(--muted)">{{ conf|length }}</span>
+    <span style="font-size:12px;color:var(--muted)">{{ conf|length }}</span>
   </div>
   <table style="width:100%;border-collapse:collapse">
     <thead>
       <tr style="background:var(--surface);border-bottom:1px solid var(--border)">
         {% for h in ['Ref No.','Position','Type','Location','Date','Status',''] %}
-        <th style="padding:9px 14px;text-align:left;font-size:10px;font-weight:800;
-          text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ h }}</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:800;
+          text-transform:none;letter-spacing:0;color:var(--muted)">{{ h }}</th>
         {% endfor %}
       </tr>
     </thead>
@@ -150,25 +150,25 @@
         onmouseover="this.style.background='var(--surface)'"
         onmouseout="this.style.background=''">
       <td style="padding:10px 14px">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;
-          color:var(--navy)">{{ r.ref_number }}</span>
+        <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;
+          color:var(--ink)">{{ r.ref_number }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px;color:var(--text)">{{ r.position or 'Not specified' }}</td>
       <td style="padding:10px 14px">
-        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
-          background:#faf5ff;color:#7c3aed;border:1px solid #e9d5ff">{{ r.report_type }}</span>
+        <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
+          background:var(--bvio);color:var(--vio);border:1px solid var(--vio)">{{ r.report_type }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px;color:var(--muted)">{{ r.location }}</td>
-      <td style="padding:10px 14px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ r.date }}</td>
+      <td style="padding:10px 14px;font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ r.date }}</td>
       <td style="padding:10px 14px">
         {% if r.status == 'Submitted' %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">New</span>
         {% elif r.status == 'Under Review' %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">In Review</span>
         {% else %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--surface);color:var(--muted);border:1px solid var(--border)">{{ r.status }}</span>
         {% endif %}
       </td>
@@ -177,7 +177,7 @@
           {% if r.status == 'Submitted' %}
           <form method="POST" action="/admin/reports/confidential/{{ r.id }}/review" style="display:inline">
             <button type="submit"
-              style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
+              style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
               cursor:pointer;font-family:inherit;background:var(--blue-bg);
               color:var(--blue);border:1.5px solid var(--blue-border)">
               Mark Reviewing
@@ -185,20 +185,20 @@
           </form>
           {% endif %}
           <a href="/admin/reports/confidential/{{ r.id }}/print" target="_blank"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
-            background:rgba(21,128,61,.1);color:#15803d;border:1.5px solid rgba(21,128,61,.3)">
-            🖨 Print
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
+            background:rgba(21,128,61,.1);color:var(--grn);border:1.5px solid rgba(21,128,61,.3)">
+            Print
           </a>
           <a href="/pdf/confidential/{{ r.id }}" target="_blank"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
-            background:rgba(201,168,76,.1);color:var(--gold);border:1.5px solid rgba(201,168,76,.3)">
-            📄 PDF
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
+            background:rgba(201,168,76,.1);color:var(--cy);border:1.5px solid rgba(201,168,76,.3)">
+            PDF
           </a>
           <form method="POST" action="/admin/reports/confidential/{{ r.id }}/delete" style="display:inline"
             onsubmit="return confirm('Delete confidential report {{ r.ref_number }}? This cannot be undone.')">
             <button type="submit"
-              style="padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-              font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;border:1.5px solid rgba(220,38,38,.3)">
+              style="padding:4px 8px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+              font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);border:1.5px solid rgba(220,38,38,.3)">
               🗑
             </button>
           </form>
@@ -216,17 +216,17 @@
 <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;border-left:3px solid var(--amber)">
   <div style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
     <span style="font-size:14px">⚠️</span>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--amber)">Hazard Reports</div>
-    <span style="font-size:10px;color:var(--muted);font-style:italic">(latest 20)</span>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--amber)">Hazard Reports</div>
+    <span style="font-size:12px;color:var(--muted);font-style:italic">(latest 20)</span>
     <div style="flex:1;height:1px;background:var(--border)"></div>
-    <span style="font-size:11px;color:var(--muted)">{{ haz|length }}</span>
+    <span style="font-size:12px;color:var(--muted)">{{ haz|length }}</span>
   </div>
   <table style="width:100%;border-collapse:collapse">
     <thead>
       <tr style="background:var(--surface);border-bottom:1px solid var(--border)">
         {% for h in ['ID','Reporter','Location','Classification','Date','Status',''] %}
-        <th style="padding:9px 14px;text-align:left;font-size:10px;font-weight:800;
-          text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ h }}</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:800;
+          text-transform:none;letter-spacing:0;color:var(--muted)">{{ h }}</th>
         {% endfor %}
       </tr>
     </thead>
@@ -237,37 +237,37 @@
         onmouseover="this.style.background='var(--surface)'"
         onmouseout="this.style.background=''">
       <td style="padding:10px 14px">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--navy)">{{ r.id }}</span>
+        <span style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--ink)">{{ r.id }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px">{{ r.reporter or 'Anonymous' }}</td>
       <td style="padding:10px 14px;font-size:12px;color:var(--muted)">{{ r.location }}</td>
       <td style="padding:10px 14px">
-        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+        <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
           background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">
           {{ r.classification }}</span>
       </td>
-      <td style="padding:10px 14px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ r.date }}</td>
+      <td style="padding:10px 14px;font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ r.date }}</td>
       <td style="padding:10px 14px">
         {% if r.status == 'Submitted' %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)">New</span>
         {% else %}
-          <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+          <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
             background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">{{ r.status }}</span>
         {% endif %}
       </td>
       <td style="padding:10px 14px">
         <div style="display:flex;gap:6px;align-items:center">
           <a href="/hazard-reports/{{ r.id }}" onclick="event.stopPropagation()"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
             background:var(--navy);color:#fff;border:none;display:inline-block">
             Detail →
           </a>
           <form method="POST" action="/admin/reports/hazard/{{ r.id }}/delete" style="display:inline"
             onsubmit="return confirm('Delete hazard report {{ r.id }}? This cannot be undone.')">
             <button type="submit" onclick="event.stopPropagation()"
-              style="padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-              font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;border:1.5px solid rgba(220,38,38,.3)">
+              style="padding:4px 8px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+              font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);border:1.5px solid rgba(220,38,38,.3)">
               🗑
             </button>
           </form>
@@ -282,20 +282,20 @@
 
 <!-- ASR Reports -->
 {% if asr %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;border-left:3px solid var(--navy)">
+<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px;border-left:3px solid var(--ct)">
   <div style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
     <span style="font-size:14px">✈️</span>
-    <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--navy)">Air Safety Reports</div>
-    <span style="font-size:10px;color:var(--muted);font-style:italic">(latest 20)</span>
+    <div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink)">Air Safety Reports</div>
+    <span style="font-size:12px;color:var(--muted);font-style:italic">(latest 20)</span>
     <div style="flex:1;height:1px;background:var(--border)"></div>
-    <span style="font-size:11px;color:var(--muted)">{{ asr|length }}</span>
+    <span style="font-size:12px;color:var(--muted)">{{ asr|length }}</span>
   </div>
   <table style="width:100%;border-collapse:collapse">
     <thead>
       <tr style="background:var(--surface);border-bottom:1px solid var(--border)">
         {% for h in ['ID','Filed By','Occurrence','Flight No.','Date','Status',''] %}
-        <th style="padding:9px 14px;text-align:left;font-size:10px;font-weight:800;
-          text-transform:uppercase;letter-spacing:.5px;color:var(--muted)">{{ h }}</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:800;
+          text-transform:none;letter-spacing:0;color:var(--muted)">{{ h }}</th>
         {% endfor %}
       </tr>
     </thead>
@@ -306,29 +306,29 @@
         onmouseover="this.style.background='var(--surface)'"
         onmouseout="this.style.background=''">
       <td style="padding:10px 14px">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--navy)">{{ r.id }}</span>
+        <span style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--ink)">{{ r.id }}</span>
       </td>
       <td style="padding:10px 14px;font-size:12px">{{ r.filed_by or '—' }}</td>
       <td style="padding:10px 14px;font-size:12px;color:var(--muted)">{{ r.occurrence_type or '—' }}</td>
-      <td style="padding:10px 14px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text)">{{ r.flight_number or '—' }}</td>
-      <td style="padding:10px 14px;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ r.date }}</td>
+      <td style="padding:10px 14px;font-family:'B612 Mono',monospace;font-size:12px;color:var(--text)">{{ r.flight_number or '—' }}</td>
+      <td style="padding:10px 14px;font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ r.date }}</td>
       <td style="padding:10px 14px">
-        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px;
+        <span style="font-size:12px;font-weight:700;padding:2px 8px;border-radius:2px;
           background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border)">
           {{ r.status or 'Submitted' }}</span>
       </td>
       <td style="padding:10px 14px">
         <div style="display:flex;gap:6px;align-items:center">
           <a href="/asr/{{ r.id }}" onclick="event.stopPropagation()"
-            style="padding:4px 10px;border-radius:5px;font-size:10px;font-weight:700;
+            style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
             background:var(--navy);color:#fff;border:none;display:inline-block">
             Detail →
           </a>
           <form method="POST" action="/admin/reports/asr/{{ r.id }}/delete" style="display:inline"
             onsubmit="return confirm('Delete ASR report {{ r.id }}? This cannot be undone.')">
             <button type="submit" onclick="event.stopPropagation()"
-              style="padding:4px 8px;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer;
-              font-family:inherit;background:rgba(220,38,38,.1);color:#ef4444;border:1.5px solid rgba(220,38,38,.3)">
+              style="padding:4px 8px;border-radius:2px;font-size:12px;font-weight:700;cursor:pointer;
+              font-family:inherit;background:rgba(220,38,38,.1);color:var(--red);border:1.5px solid rgba(220,38,38,.3)">
               🗑
             </button>
           </form>
@@ -344,7 +344,7 @@
 {% if not vol and not conf and not haz and not asr %}
 <div class="card" style="text-align:center;padding:60px;border:2px dashed var(--border)">
   <div style="font-size:48px;margin-bottom:14px">📥</div>
-  <div style="font-size:18px;font-weight:800;color:var(--navy);margin-bottom:6px">Inbox Empty</div>
+  <div style="font-size:18px;font-weight:800;color:var(--ink);margin-bottom:6px">Inbox Empty</div>
   <div style="color:var(--muted);font-size:13px">No portal submissions yet. Reports will appear here when staff submit from the mobile app or public portal.</div>
 </div>
 {% endif %}

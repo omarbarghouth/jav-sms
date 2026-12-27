@@ -1,75 +1,76 @@
 <!DOCTYPE html>
-<html lang="en">
+<html {% include "ui/theme_attrs.html" %}>
 <head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>SAG Dashboard — AviaS</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+{% include "ui/theme_head.html" %}
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'IBM Plex Sans',sans-serif;background:#e9ecf3;color:#0f172a;font-size:14px;min-height:100vh}
+body{font-family:B612,Verdana,sans-serif;background:var(--bcy);color:var(--ink);font-size:14px;min-height:100vh}
 a{text-decoration:none;color:inherit}
 
 /* ── Header ── */
-.hdr{background:#0f1c3f;border-bottom:3px solid #c9a84c}
+.hdr{background:var(--solid);border-bottom:3px solid var(--cy)}
 .hdr-in{max-width:1060px;margin:0 auto;padding:0 22px;height:54px;display:flex;align-items:center;gap:14px}
-.logo{height:38px;width:auto;display:block;flex-shrink:0;border-radius:6px}
-.hdr-title{color:#fff;font-size:13px;font-weight:800;letter-spacing:-.2px}
-.hdr-sub{color:rgba(255,255,255,.45);font-size:10px;margin-top:1px;font-weight:600;text-transform:uppercase;letter-spacing:.6px}
+.logo{height:38px;width:auto;display:block;flex-shrink:0;border-radius:2px}
+.hdr-title{color:#fff;font-size:13px;font-weight:800;letter-spacing:0}
+.hdr-sub{color:rgba(255,255,255,.45);font-size:12px;margin-top:1px;font-weight:600;text-transform:none;letter-spacing:0}
 .user-pill{margin-left:auto;display:flex;align-items:center;gap:10px}
 .user-name{color:rgba(255,255,255,.85);font-size:12px;font-weight:700}
-.user-role{background:rgba(201,168,76,.15);color:#c9a84c;border:1px solid rgba(201,168,76,.3);padding:3px 10px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.3px}
-.lnk{color:rgba(255,255,255,.4);font-size:11px;padding:5px 10px;border:1px solid rgba(255,255,255,.12);border-radius:5px;transition:.12s;font-weight:600}
+.user-role{background:rgba(201,168,76,.15);color:var(--cy);border:1px solid rgba(201,168,76,.3);padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;letter-spacing:0}
+.lnk{color:rgba(255,255,255,.4);font-size:12px;padding:5px 10px;border:1px solid rgba(255,255,255,.12);border-radius:2px;transition:.12s;font-weight:600}
 .lnk:hover{color:#fff;border-color:rgba(255,255,255,.35)}
 
 /* ── Layout ── */
 .wrap{max-width:1060px;margin:0 auto;padding:26px 22px}
 
 /* ── Page header ── */
-.page-eyebrow{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#5e6e8c;margin-bottom:4px}
-.page-title{font-size:22px;font-weight:800;color:#0f1c3f;letter-spacing:-.4px;margin-bottom:3px}
-.page-sub{color:#5e6e8c;font-size:12.5px;margin-bottom:20px}
+.page-eyebrow{font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--sub);margin-bottom:4px}
+.page-title{font-size:22px;font-weight:800;color:var(--ink);letter-spacing:0;margin-bottom:3px}
+.page-sub{color:var(--sub);font-size:12.5px;margin-bottom:20px}
 
 /* ── KPI strip ── */
 .kpi-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:20px}
-.kpi{background:#fff;border:1px solid #dde0ef;border-radius:5px;padding:14px 12px;border-top:3px solid var(--c,#dde0ef)}
-.kv{font-size:26px;font-weight:900;font-family:'IBM Plex Mono',monospace;color:var(--c,#0f1c3f);margin-bottom:3px}
-.kl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#5e6e8c}
+.kpi{background:var(--pn);border:1px solid var(--ln);border-radius:2px;padding:14px 12px;border-top:3px solid var(--c,var(--ln))}
+.kv{font-size:26px;font-weight:900;font-family:'B612 Mono',monospace;color:var(--c,var(--ink));margin-bottom:3px}
+.kl{font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--sub)}
 
 /* ── Cards ── */
-.card{background:#fff;border-radius:5px;border:1px solid #dde0ef;padding:0;margin-bottom:14px;overflow:hidden}
-.card-hdr{padding:12px 17px;border-bottom:1px solid #dde0ef;display:flex;align-items:center;justify-content:space-between}
-.card-ttl{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#0f1c3f}
+.card{background:var(--pn);border-radius:2px;border:1px solid var(--ln);padding:0;margin-bottom:14px;overflow:hidden}
+.card-hdr{padding:12px 17px;border-bottom:1px solid var(--ln);display:flex;align-items:center;justify-content:space-between}
+.card-ttl{font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--ink)}
 
 /* ── Table ── */
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-th{background:#f2f4fb;color:#5e6e8c;font-weight:800;font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:9px 14px;text-align:left;border-bottom:1px solid #dde0ef;white-space:nowrap}
-td{padding:10px 14px;border-bottom:1px solid #e9ecf3;vertical-align:middle}
+th{background:var(--p2);color:var(--sub);font-weight:800;font-size:12px;text-transform:none;letter-spacing:0;padding:9px 14px;text-align:left;border-bottom:1px solid var(--ln);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--ln);vertical-align:middle}
 tr:last-child td{border-bottom:none}
-tbody tr:hover td{background:#f8f9fd}
-.rd td{background:#fff8f8!important}
-.ry td{background:#fffbeb!important}
+tbody tr:hover td{background:var(--p2)}
+.rd td{background:var(--bred)!important}
+.ry td{background:var(--byel)!important}
 
 /* ── Buttons ── */
-.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:5px;font-weight:700;font-size:12px;cursor:pointer;border:none;font-family:inherit;transition:.12s;white-space:nowrap}
-.btn-navy{background:#0f1c3f;color:#fff}.btn-navy:hover{background:#162848}
-.btn-sm{padding:4px 10px;font-size:11px;border-radius:4px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:2px;font-weight:700;font-size:12px;cursor:pointer;border:none;font-family:inherit;transition:.12s;white-space:nowrap}
+.btn-navy{background:var(--solid);color:#fff}.btn-navy:hover{background:var(--solid)}
+.btn-sm{padding:4px 10px;font-size:12px;border-radius:2px}
 
 /* ── Badges ── */
-.badge{display:inline-flex;align-items:center;gap:4px;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:2px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
-.b-red{background:#fff1f1;color:#dc2626;border:1px solid #fecaca}
-.b-amber{background:#fffbeb;color:#c2610a;border:1px solid #fde68a}
-.b-green{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
-.b-blue{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
-.b-purple{background:#faf5ff;color:#7c3aed;border:1px solid #e9d5ff}
-.b-navy{background:#0f1c3f;color:#fff}
-.b-gray{background:#f8f9fc;color:#5e6e8c;border:1px solid #dde0ef}
+.b-red{background:var(--bred);color:var(--red);border:1px solid var(--red)}
+.b-amber{background:var(--byel);color:var(--amb);border:1px solid var(--yel)}
+.b-green{background:var(--bgrn);color:var(--grn);border:1px solid var(--grn)}
+.b-blue{background:var(--p2);color:var(--cy);border:1px solid var(--cy)}
+.b-purple{background:var(--bvio);color:var(--vio);border:1px solid var(--vio)}
+.b-navy{background:var(--solid);color:#fff}
+.b-gray{background:var(--p2);color:var(--sub);border:1px solid var(--ln)}
 
 /* ── Flash messages ── */
-.flash-s{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:10px 14px;border-radius:5px;font-size:12.5px;font-weight:600;margin-bottom:14px}
-.flash-e{background:#fff1f1;color:#dc2626;border:1px solid #fecaca;padding:10px 14px;border-radius:5px;font-size:12.5px;font-weight:600;margin-bottom:14px}
+.flash-s{background:var(--bgrn);color:var(--grn);border:1px solid var(--grn);padding:10px 14px;border-radius:2px;font-size:12.5px;font-weight:600;margin-bottom:14px}
+.flash-e{background:var(--bred);color:var(--red);border:1px solid var(--red);padding:10px 14px;border-radius:2px;font-size:12.5px;font-weight:600;margin-bottom:14px}
 
-.mono{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:#0f1c3f}
+.mono{font-family:'B612 Mono',monospace;font-size:12px;font-weight:600;color:var(--ink)}
 
 @media(max-width:680px){.kpi-strip{grid-template-columns:repeat(3,1fr)}.wrap{padding:14px}}
 </style>
@@ -118,23 +119,23 @@ tbody tr:hover td{background:#f8f9fd}
   </div>
 
   {% if overdue_c > 0 %}
-  <div style="background:#fff1f1;border:1.5px solid #fecaca;border-left:4px solid #dc2626;border-radius:5px;
+  <div style="background:var(--bred);border:1.5px solid var(--red);border-left:4px solid var(--red);border-radius:2px;
     padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
     <span style="font-size:16px">⚠️</span>
     <div>
-      <div style="font-weight:800;font-size:13px;color:#dc2626">{{ overdue_c }} overdue action{{ 's' if overdue_c != 1 }}</div>
-      <div style="font-size:11px;color:#5e6e8c;margin-top:1px">Past due date — immediate action required</div>
+      <div style="font-weight:800;font-size:13px;color:var(--red)">{{ overdue_c }} overdue action{{ 's' if overdue_c != 1 }}</div>
+      <div style="font-size:12px;color:var(--sub);margin-top:1px">Past due date — immediate action required</div>
     </div>
   </div>
   {% endif %}
 
   {% if returned_c > 0 %}
-  <div style="background:#fffbeb;border:1.5px solid #fde68a;border-left:4px solid #c2610a;border-radius:5px;
+  <div style="background:var(--byel);border:1.5px solid var(--yel);border-left:4px solid var(--amb);border-radius:2px;
     padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
     <span style="font-size:16px">↩️</span>
     <div>
-      <div style="font-weight:800;font-size:13px;color:#c2610a">{{ returned_c }} action{{ 's' if returned_c != 1 }} returned for revision</div>
-      <div style="font-size:11px;color:#5e6e8c;margin-top:1px">Review Safety Manager feedback and resubmit</div>
+      <div style="font-weight:800;font-size:13px;color:var(--amb)">{{ returned_c }} action{{ 's' if returned_c != 1 }} returned for revision</div>
+      <div style="font-size:12px;color:var(--sub);margin-top:1px">Review Safety Manager feedback and resubmit</div>
     </div>
   </div>
   {% endif %}
@@ -144,7 +145,7 @@ tbody tr:hover td{background:#f8f9fd}
   <div class="card">
     <div class="card-hdr">
       <div class="card-ttl">Active Actions</div>
-      <span style="font-size:11px;color:#5e6e8c">{{ active_actions|length }} action(s)</span>
+      <span style="font-size:12px;color:var(--sub)">{{ active_actions|length }} action(s)</span>
     </div>
     <table>
       <thead>
@@ -164,11 +165,11 @@ tbody tr:hover td{background:#f8f9fd}
       <tr class="{{ row_cls }}" style="cursor:pointer" onclick="location='/sag/action/{{ a.id }}'">
         <td><span class="mono">{{ a.id }}</span></td>
         <td>
-          <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;
-            background:#f2f4fb;color:#5e6e8c;border:1px solid #dde0ef">
+          <span style="font-size:12px;font-weight:700;padding:2px 7px;border-radius:2px;
+            background:var(--p2);color:var(--sub);border:1px solid var(--ln)">
             {{ a.source or 'Manual' }}</span>
         </td>
-        <td style="max-width:220px;font-size:12px;color:#0f172a">
+        <td style="max-width:220px;font-size:12px;color:var(--ink)">
           {{ (a.description or '')[:60] }}{% if a.description and a.description|length > 60 %}…{% endif %}
         </td>
         <td>
@@ -176,8 +177,8 @@ tbody tr:hover td{background:#f8f9fd}
           {% elif a.priority == 'Medium' %}<span class="badge b-amber">{{ a.priority }}</span>
           {% else %}<span class="badge b-gray">{{ a.priority or 'Normal' }}</span>{% endif %}
         </td>
-        <td style="font-size:11px;font-family:'IBM Plex Mono',monospace;
-          {{ 'color:#dc2626;font-weight:700' if a.status=='Overdue' else 'color:#5e6e8c' }}">
+        <td style="font-size:12px;font-family:'B612 Mono',monospace;
+          {{ 'color:var(--red);font-weight:700' if a.status=='Overdue' else 'color:#5e6e8c' }}">
           {{ a.due_date or '—' }}
         </td>
         <td>
@@ -198,10 +199,10 @@ tbody tr:hover td{background:#f8f9fd}
     </table>
   </div>
   {% else %}
-  <div style="text-align:center;padding:56px;background:#fff;border-radius:5px;border:2px dashed #dde0ef">
+  <div style="text-align:center;padding:56px;background:var(--pn);border-radius:2px;border:2px dashed var(--ln)">
     <div style="font-size:42px;margin-bottom:12px">✅</div>
-    <div style="font-size:16px;font-weight:800;color:#0f1c3f;margin-bottom:5px">No open actions</div>
-    <div style="font-size:13px;color:#5e6e8c">All your assigned actions are complete or closed.</div>
+    <div style="font-size:16px;font-weight:800;color:var(--ink);margin-bottom:5px">No open actions</div>
+    <div style="font-size:13px;color:var(--sub)">All your assigned actions are complete or closed.</div>
   </div>
   {% endif %}
 
@@ -224,15 +225,15 @@ tbody tr:hover td{background:#f8f9fd}
       {% for a in closed_actions %}
       <tr>
         <td><span class="mono">{{ a.id }}</span></td>
-        <td style="font-size:12px;color:#0f172a">{{ (a.description or '')[:60] }}</td>
-        <td style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:#5e6e8c">{{ a.closed_date or '—' }}</td>
+        <td style="font-size:12px;color:var(--ink)">{{ (a.description or '')[:60] }}</td>
+        <td style="font-size:12px;font-family:'B612 Mono',monospace;color:var(--sub)">{{ a.closed_date or '—' }}</td>
         <td>
           {% if a.effectiveness == 'Effective' %}
             <span class="badge b-green">✓ Effective</span>
           {% elif a.effectiveness %}
             <span class="badge b-amber">{{ a.effectiveness }}</span>
           {% else %}
-            <span style="color:#94a3b8;font-size:11px">Pending</span>
+            <span style="color:var(--sub);font-size:12px">Pending</span>
           {% endif %}
         </td>
       </tr>
@@ -243,5 +244,6 @@ tbody tr:hover td{background:#f8f9fd}
   {% endif %}
 
 </div>
+<button type="button" class="btn i theme-btn" onclick="toggleTheme()" title="Switch between dark and light" aria-label="Switch between dark and light mode" style="position:fixed;right:12px;bottom:12px;z-index:60;background:var(--pn)">&#9680;</button>
 </body>
 </html>
