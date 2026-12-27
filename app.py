@@ -5048,7 +5048,9 @@ def _record_department(rec):
 
 
 import risk_register as risk_register_module
+import ra_assignment
 risk_register_module.init_app(app, new_id, get_tolerance, _is_scoped, lambda: _user_dept_id(), require_login)
+ra_assignment.init_app(app, require_login)
 
 
 def _named_on(rec, names):
@@ -15179,6 +15181,7 @@ def new_ra():
                     status='Open'
                 )
                 db.session.add(action)
+                db.session.flush()   # so the next measure gets its own number
             seq += 1
 
         # Update page 2 summary levels
@@ -15191,6 +15194,7 @@ def new_ra():
             auto_link_document(None, 'hazard', ra.hazard_id, f'Risk Assessment {ra.control_number}')
 
         db.session.commit()
+        ra_assignment.save_from_form(ra, f)
         flash(f'✓ Risk Assessment {ra.control_number} created. {seq-1} risk row(s) added. Assign it to the Safety Action Group below.', 'success')
         return redirect(url_for('ra_assign_sag', ra_id=ra_id))
 
@@ -15798,6 +15802,7 @@ def ra_wizard_step(hid, step):
                             status='Open'
                         )
                         db.session.add(action)
+                        db.session.flush()   # so the next measure gets its own number
             db.session.commit()
 
         elif step == 6:

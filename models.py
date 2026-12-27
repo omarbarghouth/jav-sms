@@ -3130,3 +3130,18 @@ class RiskHistory(db.Model):
     by      = db.Column(db.String(100))
     event   = db.Column(db.String(60))
     detail  = db.Column(db.Text)
+
+
+class RAAssignment(db.Model):
+    """The Responsible Manager of a whole Risk Assessment (optional)."""
+    __tablename__ = 'ra_assignments'
+    id            = db.Column(db.Integer, primary_key=True)
+    assessment_id = db.Column(db.String(30), db.ForeignKey('risk_assessments.id'), nullable=False, unique=True)
+    department_id = db.Column(db.Integer)
+    manager_id    = db.Column(db.Integer, index=True)
+    due_date      = db.Column(db.String(20))
+    instructions  = db.Column(db.Text)
+    assigned_by   = db.Column(db.String(100))
+    updated_at    = db.Column(db.DateTime, default=datetime.utcnow)
+    assessment    = db.relationship('RiskAssessment', backref=db.backref(
+        'assignment_rec', uselist=False, cascade='all, delete-orphan'))

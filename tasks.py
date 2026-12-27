@@ -97,6 +97,7 @@ class Source:
     text_label = 'Work done / comments'
     root_cause = False
     person_column = True          # the assignee is typed on the record
+    template = 'tasks/detail.html'
 
     def read(self, o):
         raise NotImplementedError
@@ -109,6 +110,15 @@ class Source:
 
     def reassign(self, o, u):
         pass
+
+    def extra(self, o, t):
+        return {}
+
+    def prepare(self, o, t, step):
+        return []
+
+    def can_take(self, o, user):
+        return True
 
 
 class ActionSource(Source):
@@ -686,7 +696,7 @@ PROGRESS_PCT = {ASSIGNED: 0, RETURNED: 50, PROGRESS: 50, PENDING: 80, DONE: 100}
 
 
 def _listing(rows, scope):
-    current = request.args.get('f', 'open')
+    current = request.args.get('f', 'all' if scope == 'ra' else 'open')
     test = {k: fn for k, _, fn in FILTERS}.get(current, FILTERS[0][2])
     counts = {k: sum(1 for t in rows if fn(t)) for k, _, fn in FILTERS}
     shown = sorted([t for t in rows if test(t)], key=lambda t: (t.due_date or '9999', t.id))
@@ -702,6 +712,13 @@ def _listing(rows, scope):
                            modules=sorted({t.module for t in rows if t.module}),
                            scope=scope, users=users, depts=depts, notices=notices,
                            days_left=days_left, is_overdue=is_overdue)
+
+
+@tasks.route('/risk-assessments')
+def risk_assessments():
+    rows = TaskAssignment.query.filter(TaskAssignment.assigned_to == me().id, TaskAssignment.source_type == 'ra',
+                                       TaskAssignment.status != CANCELLED).all()
+    return _listing(rows, 'ra')
 
 
 @tasks.route('/')
@@ -747,8 +764,9 @@ def detail(tid):
         obj = record_obj(t.record_type, t.record_id)
         spec = RECORDS.get(t.record_type)
         context = [(spec[1], spec[2](obj))] + spec[3](obj) if obj else []
+    extra = src.extra(obj, t) if src and obj is not None else {}
     return render_template(
-        'tasks/detail.html', t=t, src=src, context=[(k, v) for k, v in context if v],
+        src.template if extra else 'tasks/detail.html', **extra, t=t, src=src, context=[(k, v) for k, v in context if v],
         assignee=User.query.get(t.assigned_to), dept=Department.query.get(t.department_id) if t.department_id else None,
         files=AuditFile.query.filter_by(entity='task', entity_id=str(t.id)).order_by(AuditFile.id).all(),
         history=TaskEvent.query.filter_by(task_id=t.id).order_by(TaskEvent.id.desc()).all(),
@@ -795,7 +813,8 @@ def work(tid):
     db.session.flush()
     files = AuditFile.query.filter_by(entity='task', entity_id=str(t.id)).count()
     t.work_text = text
-    missing = []
+    obj = source_obj(t) if src else None
+    missing = src.prepare(obj, t, step) if obj is not None else []
     if step == 'submit':
         if not text:
             missing.append((src.text_label if src else 'Work done').lower())
@@ -823,7 +842,6 @@ def work(tid):
             notify(rid, t, f'blocked:{datetime.utcnow().timestamp()}', 'An assignee cannot complete a task')
     if src and src.root_cause:
         extra['root_cause'] = request.form.get('root_cause', '').strip()
-    obj = source_obj(t) if src else None
     if obj is not None:
         src.apply(obj, t, step, text, extra)
     elif step == 'submit' and not t.review_required:
@@ -849,8 +867,11 @@ def review(tid):
     t = get_task(tid)
     if not can_review(t) or t.status != PENDING:
         abort(403)
-    step = 'return' if request.form.get('do') == 'return' else 'accept'
+    choice = request.form.get('do')
+    step = 'return' if choice in ('return', 'evidence') else 'accept'
     comments = request.form.get('comments', '').strip()
+    if choice == 'evidence' and comments:
+        comments = f'More evidence needed: {comments}'
     if step == 'return' and not comments:
         flash('Write what must be amended before returning the task.', 'error')
         return redirect(url_for('tasks.detail', tid=t.id))
@@ -897,9 +918,12 @@ def reassign(tid):
     src = SOURCES.get(t.source_type)
     obj = source_obj(t) if src else None
     previous = t.assigned_to
+    if obj is not None and not src.can_take(obj, u):
+        flash(f'{person(u)} does not manage this department.', 'error')
+        return redirect(url_for('tasks.detail', tid=t.id))
     if obj is not None:
         src.reassign(obj, u)                  # the record changes; the task follows it
-        if due and t.source_type == 'action':
+        if due and t.source_type in ('action', 'ra'):
             obj.due_date = due
         db.session.commit()
         process_pending()

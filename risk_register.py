@@ -159,6 +159,7 @@ def ensure_action(row, text, manager='', due=''):
                      status='Open', department_id=ra.department_id)
         db.session.add(act)
         mit.action_id = act.id
+        db.session.flush()                      # so the next measure gets its own number
     elif act.status != 'Closed' and text and text != mit.mitigation:
         act.description = f'[{ra.control_number}] Seq {row.seq_num}: {text}'
     if text:
@@ -171,6 +172,14 @@ def after_assessment_save(ra_id, edited_row_id=None):
     if not ra:
         return
     link(ra, update=True)
+    parent = db.session.get(RiskAssessment, ra.parent_ra_id) if ra.parent_ra_id else None
+    if parent and parent.assignment_rec and not ra.assignment_rec:
+        parent.assignment_rec.assessment = ra         # a new revision keeps its manager and task
+        db.session.flush()
+    if ra.assignment_rec:
+        for row in ra.rows:
+            if (row.further_mitigations or '').strip() and not mitigation_for(row):
+                ensure_action(row, row.further_mitigations.strip())
     if edited_row_id:
         row = db.session.get(RARow, edited_row_id)
         if row and row.assessment_id == ra.id and (row.further_mitigations or '').strip():
@@ -240,6 +249,10 @@ def build(risk, row, e, users, depts):
         manager = hits[0] if len(hits) == 1 else None
     manager_name = person(manager) or (mit.responsible_manager if mit else '') or \
         ', '.join(sorted({a.owner for a in actions if a.owner}))
+    lead = ra.assignment_rec if ra else None          # unnamed measures belong to the assessment manager
+    if not manager_name and lead and lead.manager_id:
+        manager = users.get(lead.manager_id)
+        manager_name = person(manager)
     dept_id = (e.department_id if e else None) or (h.department_id if h else None) or (ra.department_id if ra else None)
     impl = implementation(actions, bool((mitigation or '').strip()))
     stamps = [risk.created_at, e.updated_at if e else None, getattr(ra, 'created_at', None)]
@@ -303,14 +316,17 @@ def one(rid):
 
 def _tasks_of(item):
     ids = [a.id for a in item['actions']]
-    return TaskAssignment.query.filter(TaskAssignment.source_type == 'action',
-                                       TaskAssignment.source_id.in_(ids or [''])).all()
+    lead = item['ra'].assignment_rec if item['ra'] else None
+    return TaskAssignment.query.filter(db.or_(
+        db.and_(TaskAssignment.source_type == 'action', TaskAssignment.source_id.in_(ids or [''])),
+        db.and_(TaskAssignment.source_type == 'ra', TaskAssignment.source_id == str(lead.id if lead else 0)))).all()
 
 
 def _files_of(item):
     task_ids = [str(t.id) for t in _tasks_of(item)]
     return AuditFile.query.filter(db.or_(
         db.and_(AuditFile.entity == 'task', AuditFile.entity_id.in_(task_ids or [''])),
+        db.and_(AuditFile.entity == 'measure', AuditFile.entity_id.in_([a.id for a in item['actions']] or [''])),
         db.and_(AuditFile.entity == 'risk', AuditFile.entity_id == item['id']))).order_by(AuditFile.id).all()
 
 
@@ -386,7 +402,10 @@ def assign(rid):
             history(rid, 'Mitigation updated', text)
             row.further_mitigations = text
         mit, act = ensure_action(row, text, item['mit'].responsible_manager if item['mit'] else '', due)
-        if u and act.status != 'Closed':
+        lead = item['ra'].assignment_rec if item['ra'] else None
+        if u and lead and lead.manager_id == u.id:    # already covered by the assessment task
+            act.owner = act.sag_member = mit.responsible_manager = ''
+        elif u and act.status != 'Closed':
             name = person(u)
             found = task_module.find_user(name)
             mit.responsible_manager = name
