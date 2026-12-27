@@ -306,3 +306,16 @@ button.mc-cl:hover{outline:2px solid var(--ink);outline-offset:-1px}
 @media(max-width:1100px){.rec{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.stp{grid-auto-flow:row;gap:4px}.stp li{display:flex;gap:12px;text-align:left;align-items:center}.stp li::before{display:none}.stp i{margin:4px}.reg-scroll{padding:0}}
 @media(max-width:900px){.reg-tb td.t{display:block!important;text-align:left!important}.reg-tb td.t::before{display:none!important}}
+
+/* ── Wide register (all risk columns) ── */
+.reg-wide .reg-scroll{max-height:70vh;overflow:auto;padding:0}
+.reg-wide table.reg-tb{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
+.reg-wide .reg-tb th{position:sticky;top:0;z-index:2;background:var(--p2);white-space:nowrap}
+.reg-wide .reg-tb td{vertical-align:top;white-space:pre-line;min-width:90px;max-width:260px;overflow-wrap:anywhere;background:var(--pn)}
+.reg-wide .reg-tb td.wide{min-width:220px}
+@media(min-width:901px){
+  .reg-wide .reg-tb th:nth-child(1),.reg-wide .reg-tb td:nth-child(1){position:sticky;left:0;width:56px;min-width:56px;max-width:56px;z-index:1}
+  .reg-wide .reg-tb th:nth-child(2),.reg-wide .reg-tb td:nth-child(2){position:sticky;left:56px;min-width:150px;z-index:1;border-right:1px solid var(--ct)}
+  .reg-wide .reg-tb th:nth-child(1),.reg-wide .reg-tb th:nth-child(2){z-index:3}
+}
+@media(max-width:900px){.reg-wide .reg-scroll{max-height:none}.reg-wide .reg-tb{width:100%}.reg-wide .reg-tb td{max-width:none;min-width:0}}

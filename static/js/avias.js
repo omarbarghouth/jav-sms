@@ -179,6 +179,7 @@
     body.addEventListener('click', function (e) {
       var row = e.target.closest('tr[data-href]');
       if (!row || e.target.closest('a,button,input,select,form,label')) return;
+      if (reg.hasAttribute('data-open')) { location.href = row.getAttribute('data-href'); return; }
       drawer(row, heads, row.querySelector('a'));
     });
     draw();
