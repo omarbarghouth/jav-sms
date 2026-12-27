@@ -21,8 +21,8 @@
       <input type="text" name="change_summary" placeholder="{% if next_ver == 0 %}Initial issue{% else %}What changed in this revision?{% endif %}"/></div>
   </div>
   <div class="sec">Policy Statement</div>
-  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:12px;font-size:12px;color:#1e40af">
-    💡 The safety policy must express management's commitment to safety, define objectives, and be communicated to all staff. (ICAO Doc 9859 §3.2)
+  <div style="background:var(--p2);border:1px solid var(--cy);border-radius:2px;padding:12px;margin-bottom:12px;font-size:12px;color:var(--cy)">
+    The safety policy must express management's commitment to safety, define objectives, and be communicated to all staff. (ICAO Doc 9859 §3.2)
   </div>
   {% if latest %}
   <div class="fg">
@@ -46,8 +46,8 @@ All personnel are responsible for safety within their area of authority and are 
 This policy is reviewed annually or following any significant change in operations.</textarea>
   </div>
   {% endif %}
-  <div style="background:#fef9c3;border:1px solid #fde68a;border-radius:8px;padding:12px;font-size:12px;color:#b45309">
-    ⚡ After creating, the policy will be in <strong>Draft</strong> status. Activate it from the Safety Policy page to make it official.
+  <div style="background:var(--byel);border:1px solid var(--yel);border-radius:2px;padding:12px;font-size:12px;color:var(--amb)">
+    After creating, the policy will be in <strong>Draft</strong> status. Activate it from the Safety Policy page to make it official.
   </div>
   <button type="submit" class="btn btn-nav">Create Policy REV{{ next_ver }}</button>
 </form>

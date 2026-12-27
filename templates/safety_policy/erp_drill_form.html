@@ -3,10 +3,10 @@
 {% block content %}
 
 <div style="margin-bottom:14px">
-  <a href="/erp/{{ erp.id }}" style="color:var(--muted);font-size:11px;font-weight:600;text-decoration:none">← {{ erp.erp_ref }} — {{ erp.title }}</a>
+  <a href="/erp/{{ erp.id }}" style="color:var(--muted);font-size:12px;font-weight:600;text-decoration:none">← {{ erp.erp_ref }} — {{ erp.title }}</a>
 </div>
 <div style="margin-bottom:20px">
-  <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:3px">ICAO Annex 19 §8.3 · Emergency Drill Record</div>
+  <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:3px">ICAO Annex 19 §8.3 · Emergency Drill Record</div>
   <div class="page-title">Record ERP Drill</div>
   <div class="page-sub" style="margin-bottom:0">{{ erp.erp_ref }} — {{ erp.title }} · {{ erp.scenario_type }}</div>
 </div>
