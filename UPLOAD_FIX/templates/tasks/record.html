@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "tasks/_macros.html" as m %}
+{% block title %}Assignments{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<a href="javascript:history.back()" class="au-muted">← Back</a>
+<div class="au-head" style="margin-top:6px"><div><h2 style="margin:0">Assignments</h2><div class="au-muted">{{ title }}</div></div></div>
+<div class="au-card"><div class="au-scroll"><table style="font-size:12.5px">
+  <thead><tr><th>Reference</th><th>Task</th><th>Assigned to</th><th>Due</th><th>Status</th></tr></thead><tbody>
+  {% for t in rows %}<tr><td><a href="/tasks/{{ t.id }}"><strong>{{ t.ref }}</strong></a></td><td>{{ t.title|truncate(100) }}</td>
+    <td>{% set u = users.get(t.assigned_to) %}{{ (u.full_name or u.username) if u else '—' }}</td>
+    <td>{{ t.due_date or '—' }}<div>{{ m.due(t, days_left, is_overdue) }}</div></td><td>{{ m.badge(t.status) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="au-muted" style="padding:18px;text-align:center">Nothing assigned on this record yet.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% if manual %}
+<form method="POST">
+<div class="au-card"><h3>Assign a task on this record</h3><div class="au-body">
+  <div class="au-grid">
+    <div><label>Person *</label><select name="user_id" required><option value="">Select…</option>{% for u in assignable %}<option value="{{ u.id }}">{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
+    <div><label>Due date *</label><input type="date" name="due_date" required/></div>
+    <div><label>Priority</label><select name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+  </div>
+  <label class="au-lbl" style="margin-top:8px">Task title *</label><input type="text" name="title" maxlength="200" required/>
+  <label class="au-lbl" style="margin-top:8px">What they need to do</label><textarea name="description" rows="3"></textarea>
+  <label class="au-lbl" style="margin-top:8px">Completion requirements</label><textarea name="requirements" rows="2"></textarea>
+  <div style="margin-top:8px;font-size:12.5px;display:flex;gap:16px">
+    <label><input type="checkbox" name="review_required" checked/> Needs my review</label>
+    <label><input type="checkbox" name="evidence_required"/> Evidence file required</label></div>
+  <button class="btn btn-primary btn-sm" type="submit" style="margin-top:10px">Assign</button>
+</div></div></form>
+{% endif %}
+{% endblock %}

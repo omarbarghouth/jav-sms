@@ -1,0 +1,502 @@
+{% extends "base.html" %}
+{% block title %}{{ a.id }} — Action Detail{% endblock %}
+{% block content %}
+
+<!-- Breadcrumb + actions -->
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+    <a href="/actions" style="color:var(--muted);font-size:12px">← Action Register</a>
+    {% if a.linked_ref_id %}
+    <span style="color:var(--border2)">·</span>
+    <a href="/audit-findings/{{ a.linked_ref_id }}" style="color:var(--blue);font-size:12px">Finding {{ a.linked_ref_id }}</a>
+    {% endif %}
+    {% if a.hazard_id %}
+    <span style="color:var(--border2)">·</span>
+    <a href="/hazard-log/{{ a.hazard_id }}" style="color:var(--red);font-size:12px">⚠ {{ a.hazard_id }}</a>
+    {% endif %}
+    {% if a.spi_id %}
+    <span style="color:var(--border2)">·</span>
+    <a href="/spi" style="color:#7c3aed;font-size:12px">📈 SPI Alert</a>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:7px;flex-wrap:wrap">
+    <a href="/actions/{{ a.id }}/report" target="_blank" class="btn btn-sm" style="background:#065f46;color:#fff">🖨 Print</a>
+    <a href="/pdf/action/{{ a.id }}" target="_blank" class="btn btn-sm" style="background:var(--navy3);color:var(--gold);border:1px solid var(--gold)">📄 ICAO PDF</a>
+    {% if a.status == 'Closed' %}
+    <form method="POST" action="/actions/{{ a.id }}/update" onsubmit="return confirm('Reopen this action?')" style="display:inline">
+      <input type="hidden" name="status" value="Open"/>
+      <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
+      <button type="submit" class="btn btn-outline btn-sm">↩ Reopen</button>
+    </form>
+    {% endif %}
+    <form method="POST" action="/delete/action/{{ a.id }}" style="display:inline"
+          onsubmit="return confirm('Permanently delete Action {{ a.id }}?')">
+      <button class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
+    </form>
+  </div>
+</div>
+
+<!-- Title + meta -->
+<div class="page-title">{{ a.id }}</div>
+<div class="page-sub">{{ a.source or 'Manual' }} action · Created {{ a.created_at.strftime('%d %b %Y') }}
+  {% if a.priority == 'High' %} · <span class="badge b-red" style="font-size:10px">High Priority</span>{% endif %}
+</div>
+
+<!-- ── LIFECYCLE TIMELINE ─────────────────────────────────────────── -->
+{% set STAGES = ['Open','In Progress','Mitigation Implemented','Under Safety Review','Closed'] %}
+{% set STAGE_IDX = {'Open':0,'In Progress':1,'Mitigation Implemented':2,'Under Safety Review':3,'Closed':4,'Overdue':0,'Returned':1} %}
+{% set cur_idx = STAGE_IDX.get(a.status, 0) %}
+<div class="card" style="padding:14px 20px;margin-bottom:16px;border-left:4px solid {% if a.status=='Overdue' %}var(--red){% elif a.status=='Closed' %}var(--green){% else %}var(--gold){% endif %}">
+  <div style="display:flex;align-items:center;gap:0;position:relative">
+    {% for s in STAGES %}
+    {% set i = loop.index0 %}
+    {% set is_done   = i < cur_idx %}
+    {% set is_active = i == cur_idx %}
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;position:relative">
+      {% if not loop.first %}
+      <div style="position:absolute;top:12px;right:50%;width:100%;height:2px;
+                  background:{% if i <= cur_idx %}var(--navy){% else %}var(--border){% endif %};z-index:0"></div>
+      {% endif %}
+      <div style="width:24px;height:24px;border-radius:50%;z-index:1;display:flex;align-items:center;justify-content:center;
+                  font-size:10.5px;font-weight:800;
+                  background:{% if is_done %}var(--navy){% elif is_active %}{% if a.status=='Overdue' %}var(--red){% else %}var(--gold){% endif %}{% else %}var(--border){% endif %};
+                  color:{% if is_done %}var(--gold){% elif is_active %}var(--navy){% else %}var(--muted2){% endif %};
+                  border:2px solid {% if is_active %}{% if a.status=='Overdue' %}var(--red){% else %}var(--gold){% endif %}{% elif is_done %}var(--navy){% else %}var(--border){% endif %}">
+        {% if is_done %}✓{% else %}{{ loop.index }}{% endif %}
+      </div>
+      <div style="margin-top:5px;font-size:9px;font-weight:{% if is_active %}800{% else %}500{% endif %};
+                  color:{% if is_active %}{% if a.status=='Overdue' %}var(--red){% else %}var(--navy){% endif %}{% elif is_done %}var(--text){% else %}var(--muted2){% endif %};
+                  text-align:center;line-height:1.3;max-width:66px">{{ s }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if a.status == 'Overdue' %}
+  <div style="text-align:center;margin-top:10px;font-size:11.5px;font-weight:700;color:var(--red)">
+    ⚠ OVERDUE — was due {{ a.due_date }}
+  </div>
+  {% endif %}
+</div>
+
+<!-- ════ SPLIT LAYOUT ════════════════════════════════════════════ -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+
+<!-- ── LEFT COLUMN ─────────────────────────────────────────────── -->
+<div>
+
+  <!-- Responsible Person -->
+  <div class="card" style="border-left:4px solid var(--gold)">
+    <div class="card-title">Responsible Person &amp; Department</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Assigned To</div>
+        {% if a.owner %}
+        <div style="font-size:13px;font-weight:700;color:var(--navy)">{{ a.owner }}</div>
+        {% else %}
+        <div style="font-size:12px;color:var(--red);font-weight:600">⚠ Unassigned</div>
+        {% endif %}
+      </div>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Department</div>
+        <div style="font-size:12px;color:var(--text)">
+          {% if a.department %}{{ a.department.name }}{% else %}—{% endif %}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Due Date</div>
+        <div style="font-size:12px;font-family:'IBM Plex Mono',monospace;color:{% if a.status=='Overdue' %}var(--red){% else %}var(--text){% endif %};font-weight:{% if a.status=='Overdue' %}700{% else %}400{% endif %}">
+          {{ a.due_date or '—' }}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Status</div>
+        {% if a.status=='Closed' %}<span class="badge b-green">Closed</span>
+        {% elif a.status=='Overdue' %}<span class="badge b-red">Overdue</span>
+        {% elif a.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
+        {% else %}<span class="badge b-yellow">{{ a.status }}</span>{% endif %}
+      </div>
+    </div>
+    {% if a.hazard_id %}
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+      <a href="/hazard-log/{{ a.hazard_id }}" class="btn btn-outline btn-sm">← Back to Hazard {{ a.hazard_id }}</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Source Record Panel -->
+  {% if finding or hazard_rep or investigation or spi_ind or ra %}
+  <div class="card" style="border-left:4px solid var(--blue)">
+    <div class="card-title">Source Record — {{ a.source or 'Linked Record' }}</div>
+
+    {% if finding %}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Finding Ref</div><div class="mono">{{ finding.finding_ref or finding.id }}</div></div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Severity</div>
+        {% if finding.severity=='Major' or finding.severity=='Critical' %}<span class="badge b-red">{{ finding.severity }}</span>
+        {% elif finding.severity=='Minor' %}<span class="badge b-yellow">Minor</span>
+        {% else %}<span class="badge b-gray">{{ finding.severity or '—' }}</span>{% endif %}
+      </div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Category</div><div style="font-size:12px">{{ finding.category or '—' }}</div></div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Standard Ref</div><div class="mono">{{ finding.standard_ref or '—' }}</div></div>
+      <div style="grid-column:span 2">
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Finding</div>
+        <div style="background:var(--surface);border-radius:var(--r2);padding:9px 11px;font-size:12.5px;color:var(--text);line-height:1.6;border-left:3px solid var(--red)">{{ finding.description or '—' }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if hazard_rep %}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Report ID</div><div class="mono">{{ hazard_rep.id }}</div></div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Location</div><div style="font-size:12px">{{ hazard_rep.location or '—' }}</div></div>
+      <div style="grid-column:span 2">
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Hazard Description</div>
+        <div style="background:var(--surface);border-radius:var(--r2);padding:9px 11px;font-size:12.5px;color:var(--text);line-height:1.6;border-left:3px solid var(--red)">{{ hazard_rep.description or '—' }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if investigation %}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Investigation</div><div class="mono">{{ investigation.id }}</div></div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Status</div><span class="badge b-blue">{{ investigation.status or '—' }}</span></div>
+      <div style="grid-column:span 2">
+        <div style="background:var(--surface);border-radius:var(--r2);padding:9px 11px;font-size:12.5px;color:var(--text);line-height:1.6">{{ investigation.description or '—' }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if spi_ind %}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">SPI Indicator</div><div class="mono">{{ spi_ind.ref_code }}</div></div>
+      <div><div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Alert Level</div>
+        <span class="badge {% if a.spi_alert_level=='L3' %}b-red{% elif a.spi_alert_level=='L2' %}b-yellow{% else %}b-blue{% endif %}">{{ a.spi_alert_level or 'L1' }}</span>
+      </div>
+    </div>
+    {% endif %}
+
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;gap:7px;flex-wrap:wrap">
+      {% if hazard_rep %}<a href="/hazard-reports/{{ hazard_rep.id }}" target="_blank" class="btn btn-outline btn-sm">Full Hazard Report →</a>{% endif %}
+      {% if finding %}<a href="/audit-findings/{{ finding.id }}" target="_blank" class="btn btn-outline btn-sm">Full Finding →</a>{% endif %}
+      {% if investigation %}<a href="/investigations/{{ investigation.id }}" target="_blank" class="btn btn-outline btn-sm">Full Investigation →</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Action summary -->
+  <div class="card">
+    <div class="card-title">Action Details</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+      {% for label, val in [
+        ('Source', a.source or 'Manual'),
+        ('Priority', a.priority),
+        ('Status', a.status),
+        ('Due Date', a.due_date or '—'),
+        ('Owner', a.owner or '—'),
+        ('Assigned By', a.assigned_by or '—'),
+      ] %}
+      <div>
+        <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:2px">{{ label }}</div>
+        <div style="font-size:12.5px;font-weight:600;color:{% if label=='Due Date' and a.status=='Overdue' %}var(--red){% else %}var(--text){% endif %}">{{ val }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Description</div>
+    <p style="font-size:13px;color:var(--text);line-height:1.7;white-space:pre-wrap;background:var(--surface);border-radius:var(--r2);padding:10px 12px;border:1px solid var(--border)">{{ a.description or '—' }}</p>
+  </div>
+
+</div>
+
+<!-- ── RIGHT COLUMN ─────────────────────────────────────────────── -->
+<div>
+
+  <!-- Step 2: Corrective + Mitigation -->
+  <div class="card" style="border-left:4px solid {% if a.corrective_description %}var(--blue){% else %}var(--border){% endif %}">
+    <div class="card-title" style="color:{% if a.corrective_description %}var(--blue){% else %}var(--navy){% endif %}">
+      Step 2 — Corrective &amp; Mitigation
+      {% if not a.corrective_description %}<span class="badge b-yellow" style="font-size:9.5px">Pending</span>
+      {% else %}<span class="badge b-green" style="font-size:9.5px">✓ Submitted</span>{% endif %}
+    </div>
+    {% if a.corrective_description %}
+    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Corrective Action</div>
+    <p style="font-size:12.5px;color:var(--text);line-height:1.6;white-space:pre-wrap;margin-bottom:10px;background:var(--surface);border-radius:var(--r2);padding:9px 11px">{{ a.corrective_description }}</p>
+    {% endif %}
+    {% if a.mitigation_description %}
+    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Mitigation Implemented</div>
+    <p style="font-size:12.5px;color:var(--text);line-height:1.6;white-space:pre-wrap;margin-bottom:10px;background:var(--surface);border-radius:var(--r2);padding:9px 11px">{{ a.mitigation_description }}</p>
+    {% endif %}
+    {% if a.safety_notes %}
+    <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Safety Improvement Notes</div>
+    <p style="font-size:12.5px;color:var(--text);line-height:1.6;white-space:pre-wrap;background:var(--surface);border-radius:var(--r2);padding:9px 11px">{{ a.safety_notes }}</p>
+    {% endif %}
+    {% if a.implementation_date %}
+    <div style="background:var(--blue-bg);border:1px solid var(--blue-border);border-radius:var(--r2);padding:7px 11px;font-size:11.5px;margin-top:8px">
+      ✅ Implemented on: <strong>{{ a.implementation_date }}</strong>
+      {% if a.mitigation_status %} · <span class="badge b-blue" style="font-size:9.5px">{{ a.mitigation_status }}</span>{% endif %}
+    </div>
+    {% elif not a.corrective_description %}
+    <p style="color:var(--muted);font-size:12px;font-style:italic">Not yet submitted by responsible person.</p>
+    {% endif %}
+    {% if a.follow_up_notes %}
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+      <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:3px">Follow-up Notes</div>
+      <p style="font-size:12.5px;color:var(--text);white-space:pre-wrap">{{ a.follow_up_notes }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Step 3: Evidence -->
+  <div class="card" style="border-left:4px solid {% if a.evidence_filename %}var(--green){% else %}var(--border){% endif %}">
+    <div class="card-title" style="color:{% if a.evidence_filename %}var(--green){% else %}var(--navy){% endif %}">
+      Step 3 — Evidence &amp; Attachments
+      {% if a.evidence_filename %}<span class="badge b-green" style="font-size:9.5px">✓ Attached</span>
+      {% else %}<span class="badge b-gray" style="font-size:9.5px">No file yet</span>{% endif %}
+    </div>
+    {% if a.evidence %}<div style="font-size:12.5px;color:var(--text);line-height:1.6;background:var(--surface);border-radius:var(--r2);padding:9px 11px;margin-bottom:8px">{{ a.evidence }}</div>{% endif %}
+    {% if a.evidence_filename %}
+    <div style="border:1px solid var(--green-border);border-radius:var(--r2);padding:11px 14px;background:var(--green-bg)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="font-size:22px">📄</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:700;color:var(--green);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+            {{ a.evidence_filename.split('_',1)[-1] if '_' in a.evidence_filename else a.evidence_filename }}
+          </div>
+          <div style="font-size:9.5px;color:var(--muted);margin-top:1px">Evidence linked to {{ a.id }}</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <a href="/spi/evidence/{{ a.evidence_filename }}" target="_blank" class="btn btn-sm" style="background:var(--green);color:#fff">View</a>
+          <a href="/spi/evidence/{{ a.evidence_filename }}" download class="btn btn-outline btn-sm">⬇</a>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div style="border:1.5px dashed var(--border);border-radius:var(--r2);padding:18px;text-align:center;color:var(--muted)">
+      <div style="font-size:24px;margin-bottom:6px">📁</div>
+      <div style="font-size:12px;font-weight:600">No evidence uploaded yet</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Step 4: Safety Review -->
+  <div class="card" style="border-left:4px solid {% if a.status=='Under Safety Review' %}#c2410c{% elif a.safety_reviewer %}var(--green){% else %}var(--border){% endif %}">
+    <div class="card-title">
+      Step 4 — Safety Department Review
+      {% if a.status=='Under Safety Review' %}<span class="badge b-orange" style="font-size:9.5px">⚠ Awaiting</span>
+      {% elif a.safety_reviewer %}<span class="badge b-green" style="font-size:9.5px">✓ Reviewed</span>
+      {% else %}<span class="badge b-gray" style="font-size:9.5px">Pending</span>{% endif %}
+    </div>
+    {% if a.safety_review_notes %}
+    <div style="background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--r2);padding:9px 11px;margin-bottom:8px">
+      <div style="font-size:9.5px;font-weight:700;text-transform:uppercase;color:var(--amber);margin-bottom:3px">Review Notes</div>
+      <p style="font-size:12.5px;color:var(--text);line-height:1.6">{{ a.safety_review_notes }}</p>
+    </div>
+    {% endif %}
+    {% if a.safety_reviewer %}
+    <div style="font-size:11.5px;color:var(--muted)">
+      Reviewed by <strong>{{ a.safety_reviewer }}</strong>{% if a.safety_review_date %} on {{ a.safety_review_date }}{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Step 5: Closure -->
+  <div class="card" style="border-left:4px solid {% if a.status=='Closed' %}var(--green){% else %}var(--border){% endif %}">
+    <div class="card-title" style="color:{% if a.status=='Closed' %}var(--green){% else %}var(--navy){% endif %}">
+      Step 5 — Effectiveness &amp; Closure
+      {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:9.5px">✓ Closed</span>
+      {% else %}<span class="badge b-gray" style="font-size:9.5px">Pending</span>{% endif %}
+    </div>
+    {% if a.effectiveness %}
+    <div style="margin-bottom:8px">
+      {% if a.effectiveness=='Effective' %}<span class="badge b-green">✓ Effective</span>
+      {% elif a.effectiveness=='Partially Effective' %}<span class="badge b-yellow">~ Partially Effective</span>
+      {% elif a.effectiveness=='Ineffective' %}<span class="badge b-red">✗ Ineffective</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if a.effectiveness_review %}
+    <div style="background:var(--surface);border-radius:var(--r2);padding:9px 11px;font-size:12px;color:var(--text);line-height:1.6;border:1px solid var(--border)">{{ a.effectiveness_review }}</div>
+    {% endif %}
+    {% if a.verified_by %}
+    <div style="font-size:11.5px;color:var(--muted);margin-top:6px">
+      Verified by <strong>{{ a.verified_by }}</strong>{% if a.verified_date %} · {{ a.verified_date }}{% endif %}
+    </div>
+    {% endif %}
+    {% if a.status == 'Closed' %}
+    <div style="background:var(--green-bg);border:1px solid var(--green-border);border-radius:var(--r2);padding:11px 14px;margin-top:10px">
+      <div style="font-size:12px;font-weight:800;color:var(--green);margin-bottom:4px">✅ Action Closed</div>
+      <div style="font-size:11px;color:var(--text)">
+        Closed {{ a.closed_date or '—' }}{% if a.closure_by %} · Approved by <strong>{{ a.closure_by }}</strong>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div><!-- /right -->
+</div><!-- /grid -->
+
+<!-- ── AUDIT TRAIL ─────────────────────────────────────────────── -->
+{% if history %}
+<div class="card" style="padding:0;margin-top:14px">
+  <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+    <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.8px">Audit Trail</div>
+    <a href="/actions/{{ a.id }}/history" class="btn btn-outline btn-sm">Full History →</a>
+  </div>
+  <div class="tbl-wrap" style="border:none">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:130px">Date/Time</th>
+          <th style="width:100px">By</th>
+          <th style="width:90px">Field</th>
+          <th style="width:100px">From</th>
+          <th style="width:120px">To</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for h in history[:8] %}
+      <tr>
+        <td style="font-family:'IBM Plex Mono',monospace;font-size:10.5px">{{ h.changed_at.strftime('%d %b %Y %H:%M') if h.changed_at else '—' }}</td>
+        <td style="font-size:11.5px;font-weight:600">{{ h.changed_by or '—' }}</td>
+        <td><span class="badge b-gray" style="font-size:9.5px">{{ h.field_changed or 'status' }}</span></td>
+        <td style="font-size:11px;color:var(--muted)">{{ h.from_status or '—' }}</td>
+        <td>
+          {% set sc={'Open':'b-yellow','Assigned':'b-navy','In Progress':'b-blue','Overdue':'b-red','Returned':'b-yellow','Closed':'b-green','Mitigation Implemented':'b-purple','Under Safety Review':'b-orange'} %}
+          <span class="badge {{ sc.get(h.to_status,'b-gray') }}" style="font-size:9.5px">{{ h.to_status or '—' }}</span>
+        </td>
+        <td style="font-size:11px;color:var(--text);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (h.notes or '')[:60] }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── WORKFLOW ACTION FORMS ───────────────────────────────────── -->
+{% if a.status != 'Closed' %}
+<div style="margin-top:16px">
+
+  <!-- Submit corrective action — visible to the assigned owner and admins -->
+  {% if a.status in ('Open','In Progress','Overdue') and
+        (may('actions.verify') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
+  <div class="card" style="border:2px solid var(--blue)">
+    <div class="card-title" style="color:var(--blue)">Submit Corrective Action &amp; Evidence</div>
+    <p style="font-size:11.5px;color:var(--muted);margin-bottom:14px">Complete implementation details and upload supporting evidence before submitting for Safety review.</p>
+    <form method="POST" action="/actions/{{ a.id }}/update" enctype="multipart/form-data">
+      <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
+      <div class="sec">A. Corrective &amp; Mitigation Details</div>
+      <div class="fg"><label>Corrective Action Taken *</label>
+        <textarea name="corrective_description" required rows="3" placeholder="Describe exactly what corrective action was taken…">{{ a.corrective_description or '' }}</textarea></div>
+      <div class="fg"><label>Mitigation Description</label>
+        <textarea name="mitigation_description" rows="2" placeholder="What mitigation was implemented to prevent recurrence?">{{ a.mitigation_description or '' }}</textarea></div>
+      <div class="fg"><label>Safety Improvement Notes</label>
+        <textarea name="safety_notes" rows="2" placeholder="How does this improve safety performance?">{{ a.safety_notes or '' }}</textarea></div>
+      <div class="g2">
+        <div class="fg"><label>Implementation Date</label><input type="date" name="implementation_date" value="{{ a.implementation_date or '' }}"/></div>
+        <div class="fg"><label>Mitigation Status</label>
+          <select name="mitigation_status">
+            {% for ms in ['Pending','Active','Under Review','Completed'] %}
+            <option {% if a.mitigation_status==ms %}selected{% endif %}>{{ ms }}</option>
+            {% endfor %}
+          </select></div>
+      </div>
+      <div class="sec">B. Evidence Upload</div>
+      <div class="fg"><label>Evidence Description</label>
+        <textarea name="evidence" rows="2" placeholder="Describe the evidence (e.g. 'Revised SOP-GR-004 v2.0 attached')">{{ a.evidence or '' }}</textarea></div>
+      <div class="fg"><label>Upload Evidence File</label>
+        <input type="file" name="evidence_file" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg,.gif,.mp4"
+               style="border:1.5px solid var(--border);border-radius:var(--r2);padding:8px;font-size:12.5px;font-family:inherit"/>
+        <div style="font-size:10.5px;color:var(--muted);margin-top:3px">PDF, DOCX, XLSX, PNG, JPG, GIF accepted</div>
+        {% if a.evidence_filename %}
+        <div style="margin-top:4px;font-size:11.5px;color:var(--green)">
+          Current: <a href="/spi/evidence/{{ a.evidence_filename }}" target="_blank">📎 {{ a.evidence_filename.split('_',1)[-1] if '_' in a.evidence_filename else a.evidence_filename }}</a>
+        </div>
+        {% endif %}
+      </div>
+      <div class="sec">C. Follow-up</div>
+      <div class="fg"><label>Follow-up / Monitoring Notes</label>
+        <textarea name="follow_up_notes" rows="2" placeholder="How will effectiveness be monitored?">{{ a.follow_up_notes or '' }}</textarea></div>
+      <div class="g2">
+        <div class="fg"><label>Owner</label><input type="text" name="owner" value="{{ a.owner or '' }}"/></div>
+        <div class="fg"><label>Due Date</label><input type="date" name="due_date" value="{{ a.due_date or '' }}"/></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="submit" name="status" value="In Progress" class="btn btn-nav btn-sm">💾 Save Progress</button>
+        <button type="submit" name="status" value="Mitigation Implemented" class="btn btn-nav btn-sm" style="background:var(--blue)"
+                onclick="return confirm('Submit for Safety review?')">✓ Submit for Safety Review →</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Trigger safety review — owner can submit, admins can also trigger -->
+  {% if a.status == 'Mitigation Implemented' and
+        (may('actions.verify') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
+  <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg)">
+    <div class="card-title" style="color:var(--amber)">Ready for Safety Department Review</div>
+    <p style="font-size:12.5px;color:var(--text);margin-bottom:12px">Mitigation has been marked implemented. Safety Department must review evidence before closure is approved.</p>
+    <form method="POST" action="/actions/{{ a.id }}/update">
+      <input type="hidden" name="status" value="Under Safety Review"/>
+      <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
+      <button type="submit" class="btn btn-sm" style="background:var(--amber);color:#fff">📨 Send to Safety Department →</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Waiting notice for non-admin users -->
+  {% if a.status == 'Under Safety Review' and not may('actions.verify') %}
+  <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg);text-align:center;padding:20px">
+    <div style="font-size:22px;margin-bottom:8px">⏳</div>
+    <div style="font-size:13px;font-weight:700;color:var(--amber)">Under Safety Department Review</div>
+    <div style="font-size:11.5px;color:var(--muted);margin-top:4px">The Safety Department is reviewing your submission. You will be notified of the outcome.</div>
+  </div>
+  {% endif %}
+
+  <!-- Safety review form — ADMIN / SAFETY MANAGER ONLY -->
+  {% if a.status == 'Under Safety Review' and may('actions.verify') %}
+  <div class="card" style="border:2px solid #c2410c">
+    <div class="card-title" style="color:#c2410c">Safety Department Review</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <!-- Approve and close -->
+      <form method="POST" action="/actions/{{ a.id }}/update" enctype="multipart/form-data">
+        <input type="hidden" name="status" value="Closed"/>
+        <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
+        <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--green);margin-bottom:8px">Approve &amp; Close</div>
+        <div class="fg"><label>Safety Reviewer *</label><input type="text" name="safety_reviewer" required placeholder="Safety Manager"/></div>
+        <div class="fg"><label>Review Notes</label><textarea name="safety_review_notes" rows="2" placeholder="Observations…"></textarea></div>
+        <div class="fg"><label>Effectiveness *</label>
+          <select name="effectiveness" required>
+            <option value="">— Select —</option>
+            <option value="Effective">✓ Effective</option>
+            <option value="Partially Effective">~ Partially Effective</option>
+            <option value="Ineffective">✗ Ineffective (will reopen)</option>
+          </select></div>
+        <div class="fg"><label>Effectiveness Review *</label>
+          <textarea name="effectiveness_review" required rows="2" placeholder="Describe verification findings…"></textarea></div>
+        <div class="g2">
+          <div class="fg"><label>Verified By</label><input type="text" name="verified_by" placeholder="Safety Manager"/></div>
+          <div class="fg"><label>Verified Date</label><input type="date" name="verified_date"/></div>
+        </div>
+        <div class="fg"><label>Closure Approved By</label><input type="text" name="closure_by" placeholder="Accountable Manager"/></div>
+        <button type="submit" class="btn btn-sm" style="background:var(--green);color:#fff;width:100%"
+                onclick="return confirm('Approve closure of this action?')">✅ Approve &amp; Close Action</button>
+      </form>
+      <!-- Return for revision -->
+      <form method="POST" action="/actions/{{ a.id }}/update">
+        <input type="hidden" name="status" value="In Progress"/>
+        <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
+        <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--red);margin-bottom:8px">Return for Revision</div>
+        <div class="fg"><label>Reviewer Name</label><input type="text" name="safety_reviewer" placeholder="Safety Manager"/></div>
+        <div class="fg"><label>Reason for Returning *</label>
+          <textarea name="safety_review_notes" required rows="8" placeholder="Explain what additional evidence or action is needed…"></textarea></div>
+        <button type="submit" class="btn btn-sm btn-danger" style="width:100%"
+                onclick="return confirm('Return this action for revision?')">↩ Return for Revision</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endif %}
+
+{% include 'spi/_spi_link_modal.html' %}
+{% endblock %}
