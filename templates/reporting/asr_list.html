@@ -15,14 +15,14 @@
 <div class="card" style="padding:0;overflow:hidden">
   <table style="width:100%;border-collapse:collapse">
     <thead>
-      <tr style="background:var(--navy);border-bottom:2px solid var(--gold)">
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Ref</th>
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Category</th>
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Flight</th>
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Date</th>
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Severity</th>
-        <th style="padding:12px 16px;text-align:left;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Type</th>
-        <th style="padding:12px 16px;text-align:center;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.6)">Actions</th>
+      <tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Ref</th>
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Category</th>
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Flight</th>
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Date</th>
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Severity</th>
+        <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Type</th>
+        <th style="padding:12px 16px;text-align:center;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.6)">Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -31,7 +31,7 @@
           onmouseover="this.style.background='rgba(255,255,255,.03)'"
           onmouseout="this.style.background='transparent'">
         <td style="padding:12px 16px">
-          <span style="font-family:monospace;font-size:12px;font-weight:700;color:var(--gold)">{{ a.id }}</span>
+          <span style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--cy)">{{ a.id }}</span>
         </td>
         <td style="padding:12px 16px">
           <span style="font-size:13px;font-weight:600;color:var(--text)">{{ a.occurrence_type or '—' }}</span>
@@ -39,39 +39,39 @@
         <td style="padding:12px 16px">
           <div style="font-size:13px;font-weight:700;color:var(--text)">{{ a.flight_no or '—' }}</div>
           {% if a.route_from or a.route_to %}
-          <div style="font-size:11px;color:var(--muted)">{{ a.route_from or '' }} → {{ a.route_to or '' }}</div>
+          <div style="font-size:12px;color:var(--muted)">{{ a.route_from or '' }} → {{ a.route_to or '' }}</div>
           {% endif %}
         </td>
         <td style="padding:12px 16px;font-size:13px;color:var(--muted)">{{ a.date or '—' }}</td>
         <td style="padding:12px 16px">
-          {% set sev_colors = {'E':'#dc2626','D':'#ea580c','C':'#d97706','B':'#16a34a','A':'#6b7280'} %}
+          {% set sev_colors = {'E':'var(--red)','D':'var(--amb)','C':'var(--amb)','B':'var(--grn)','A':'var(--sub)'} %}
           {% set sev_labels = {'E':'Catastrophic','D':'Hazardous','C':'Major','B':'Minor','A':'Negligible'} %}
           <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;
-            font-size:11px;font-weight:800;
-            background:{{ sev_colors.get(a.severity,'#6b7280') }}22;
+            font-size:12px;font-weight:800;
+            background:{{ sev_colors.get(a.severity,'var(--fill-gry)') }}22;
             color:{{ sev_colors.get(a.severity,'#6b7280') }};
-            border:1px solid {{ sev_colors.get(a.severity,'#6b7280') }}44">
+            border:1px solid {{ sev_colors.get(a.severity,'var(--ct)') }}44">
             {{ a.severity or '?' }} — {{ sev_labels.get(a.severity,'Unknown') }}
           </span>
         </td>
         <td style="padding:12px 16px">
-          <span style="font-size:11px;font-weight:700;color:var(--muted)">{{ a.report_type or 'Voluntary' }}</span>
+          <span style="font-size:12px;font-weight:700;color:var(--muted)">{{ a.report_type or 'Voluntary' }}</span>
         </td>
         <td style="padding:12px 16px;text-align:center">
           <div style="display:flex;gap:6px;justify-content:center">
             <a href="/asr/{{ a.id }}/print" target="_blank"
-               style="padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;
-                 background:rgba(201,168,76,.12);color:var(--gold);border:1px solid rgba(201,168,76,.3);
+               style="padding:5px 12px;border-radius:2px;font-size:12px;font-weight:700;
+                 background:rgba(201,168,76,.12);color:var(--cy);border:1px solid rgba(201,168,76,.3);
                  text-decoration:none">View</a>
             <a href="/pdf/asr/{{ a.id }}" target="_blank"
-               style="padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;
-                 background:rgba(10,22,40,.12);color:#0a1628;border:1px solid rgba(10,22,40,.3);
-                 text-decoration:none" title="Export ICAO PDF">📄 PDF</a>
+               style="padding:5px 12px;border-radius:2px;font-size:12px;font-weight:700;
+                 background:rgba(10,22,40,.12);color:var(--ink);border:1px solid rgba(10,22,40,.3);
+                 text-decoration:none" title="Export ICAO PDF">PDF</a>
             <form method="POST" action="/delete/asr/{{ a.id }}"
                   onsubmit="return confirm('Delete ASR {{ a.id }}? This cannot be undone.')">
               <button type="submit"
-                style="padding:5px 12px;border-radius:6px;font-size:11px;font-weight:700;
-                  background:rgba(220,38,38,.12);color:#ef4444;border:1px solid rgba(220,38,38,.3);
+                style="padding:5px 12px;border-radius:2px;font-size:12px;font-weight:700;
+                  background:rgba(220,38,38,.12);color:var(--red);border:1px solid rgba(220,38,38,.3);
                   cursor:pointer;font-family:inherit">Delete</button>
             </form>
           </div>
@@ -85,7 +85,7 @@
 {% else %}
 <div class="card" style="text-align:center;padding:48px;border:2px dashed var(--border)">
   <div style="font-size:40px;margin-bottom:12px">✈️</div>
-  <div style="font-size:17px;font-weight:700;color:var(--navy);margin-bottom:8px">No ASR Reports</div>
+  <div style="font-size:17px;font-weight:700;color:var(--ink);margin-bottom:8px">No ASR Reports</div>
   <div style="color:var(--muted);font-size:13px;margin-bottom:20px">Air Safety Reports submitted via the mobile app will appear here.</div>
   <a href="/asr/new" class="btn btn-nav">+ Submit ASR</a>
 </div>

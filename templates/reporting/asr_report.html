@@ -13,11 +13,11 @@
 <form method="POST" style="max-width:960px">
 
 <!-- ═══ CLASSIFICATION BAR ═══════════════════════════════════════════════════ -->
-<div class="card" style="background:linear-gradient(135deg,#0f1c3f,#1a2d5a);border:none;margin-bottom:16px">
+<div class="card" style="background:linear-gradient(135deg,var(--solid),var(--solid));border:none;margin-bottom:16px">
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
     <div class="fg">
       <label style="color:rgba(255,255,255,.6)">Report Type</label>
-      <select name="report_type" style="background:#1a2846;color:#fff;border-color:#2a3a5c">
+      <select name="report_type" style="background:var(--solid);color:#fff;border-color:var(--ct)">
         <option value="Voluntary">Voluntary</option>
         <option value="Mandatory">Mandatory</option>
         <option value="Confidential">Confidential</option>
@@ -26,7 +26,7 @@
     <div class="fg">
       <label style="color:rgba(255,255,255,.6)">Occurrence Category *</label>
       <select name="occurrence_type" id="occ-type" required onchange="showDynamic(this.value)"
-              style="background:#1a2846;color:#fff;border-color:#2a3a5c">
+              style="background:var(--solid);color:#fff;border-color:var(--ct)">
         <option value="">— Select —</option>
         <optgroup label="Flight Operations">
           <option value="Air Miss / TCAS RA">AM — Air Miss / TCAS RA</option>
@@ -66,7 +66,7 @@
     </div>
     <div class="fg">
       <label style="color:rgba(255,255,255,.6)">Severity</label>
-      <select name="severity" style="background:#1a2846;color:#fff;border-color:#2a3a5c">
+      <select name="severity" style="background:var(--solid);color:#fff;border-color:var(--ct)">
         <option value="E">E — Catastrophic</option>
         <option value="D">D — Hazardous</option>
         <option value="C" selected>C — Major</option>
@@ -76,7 +76,7 @@
     </div>
     <div class="fg">
       <label style="color:rgba(255,255,255,.6)">Likelihood</label>
-      <select name="likelihood" style="background:#1a2846;color:#fff;border-color:#2a3a5c">
+      <select name="likelihood" style="background:var(--solid);color:#fff;border-color:var(--ct)">
         <option value="5">5 — Frequent</option>
         <option value="4">4 — Probable</option>
         <option value="3" selected>3 — Remote</option>
@@ -142,7 +142,7 @@
   <div style="display:flex;flex-wrap:wrap;gap:8px">
     {% for wx in ['Fog','Drizzle','Rain','Heavy Rain','Snow','Ice','Turbulence (Light)','Turbulence (Moderate)','Turbulence (Severe)','Hail','Standing Water','Windshear','Icing Conditions','Thunderstorm'] %}
     <label class="wx-chip" style="display:flex;align-items:center;gap:5px;cursor:pointer;
-      padding:6px 12px;border:1.5px solid var(--border);border-radius:7px;
+      padding:6px 12px;border:1.5px solid var(--border);border-radius:2px;
       font-size:12px;font-weight:700;color:var(--muted)">
       <input type="checkbox" name="sig_weather" value="{{ wx }}" style="display:none"/>
       {{ wx }}
@@ -180,7 +180,7 @@
   <div style="display:flex;flex-wrap:wrap;gap:8px">
     {% for sys in ['Auto Pilot Engaged','Auto Thrust Engaged','TCAS Active','GPWS Active','Gear Down','Flaps Extended','Slats Extended','Speed Brake Deployed','Spoilers Active','Anti-Ice On','Pressurization Normal'] %}
     <label class="sys-chip" style="display:flex;align-items:center;gap:5px;cursor:pointer;
-      padding:6px 12px;border:1.5px solid var(--border);border-radius:7px;
+      padding:6px 12px;border:1.5px solid var(--border);border-radius:2px;
       font-size:12px;font-weight:700;color:var(--muted)">
       <input type="checkbox" name="aircraft_systems" value="{{ sys }}"/>
       {{ sys }}
@@ -192,8 +192,8 @@
 <!-- ═══ SECTION 6: DYNAMIC OCCURRENCE SECTIONS ══════════════════════════════ -->
 
 <!-- TCAS RA / Air Miss -->
-<div id="dyn-tcas" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:#dc2626">
-  <div class="sec" style="margin-top:0;color:#dc2626">TCAS RA / Air Miss Details</div>
+<div id="dyn-tcas" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:var(--red)">
+  <div class="sec" style="margin-top:0;color:var(--red)">TCAS RA / Air Miss Details</div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
     <div class="fg"><label>Vertical Separation</label><input type="text" name="extra_vertical_sep" placeholder="500 ft"/></div>
     <div class="fg"><label>Horizontal Separation</label><input type="text" name="extra_horizontal_sep" placeholder="0.5 nm"/></div>
@@ -214,8 +214,8 @@
 </div>
 
 <!-- Bird Strike -->
-<div id="dyn-bird" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:#d97706">
-  <div class="sec" style="margin-top:0;color:#d97706">Bird Strike Details</div>
+<div id="dyn-bird" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:var(--amb)">
+  <div class="sec" style="margin-top:0;color:var(--amb)">Bird Strike Details</div>
   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
     <div class="fg"><label>No. Birds Seen</label><input type="number" name="extra_birds_seen" placeholder="0" min="0"/></div>
     <div class="fg"><label>No. Birds Struck</label><input type="number" name="extra_birds_struck" placeholder="0" min="0"/></div>
@@ -247,8 +247,8 @@
 </div>
 
 <!-- Technical Failure -->
-<div id="dyn-tech" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:#6366f1">
-  <div class="sec" style="margin-top:0;color:#6366f1">Technical Event Details</div>
+<div id="dyn-tech" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:var(--cy)">
+  <div class="sec" style="margin-top:0;color:var(--cy)">Technical Event Details</div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
     <div class="fg"><label>Affected System</label>
       <select name="extra_system">
@@ -278,8 +278,8 @@
 </div>
 
 <!-- Weather Deviation -->
-<div id="dyn-wx" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:#0ea5e9">
-  <div class="sec" style="margin-top:0;color:#0ea5e9">Weather Event Details</div>
+<div id="dyn-wx" class="card dyn-section" style="display:none;margin-bottom:14px;border-color:var(--cy)">
+  <div class="sec" style="margin-top:0;color:var(--cy)">Weather Event Details</div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
     <div class="fg"><label>Turbulence Severity</label>
       <select name="extra_turb_severity">
@@ -342,7 +342,7 @@
 </div>
 
 <!-- ═══ SUBMIT ═══════════════════════════════════════════════════════════════ -->
-<div style="background:#fffbeb;border:1.5px solid #fde68a;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:12.5px;color:#92400e">
+<div style="background:var(--byel);border:1.5px solid var(--yel);border-radius:2px;padding:12px 16px;margin-bottom:16px;font-size:12.5px;color:var(--amb)">
   ⚠ <strong>After submission:</strong> This report will automatically create a Hazard record and trigger the Risk Assessment workflow.
   The Safety Department will review within 24 hours.
 </div>
@@ -358,9 +358,9 @@
 
 <style>
 .dyn-section{transition:.2s}
-.phase-sel{border-color:var(--gold)!important;color:var(--gold)!important;background:rgba(201,168,76,.08)}
-.wx-chip:has(input:checked){border-color:#0ea5e9!important;color:#0ea5e9!important;background:rgba(14,165,233,.08)}
-.sys-chip:has(input:checked){border-color:#6366f1!important;color:#6366f1!important;background:rgba(99,102,241,.08)}
+.phase-sel{border-color:var(--cy)!important;color:var(--cy)!important;background:rgba(201,168,76,.08)}
+.wx-chip:has(input:checked){border-color:var(--cy)!important;color:var(--cy)!important;background:rgba(14,165,233,.08)}
+.sys-chip:has(input:checked){border-color:var(--cy)!important;color:var(--cy)!important;background:rgba(99,102,241,.08)}
 </style>
 
 <script>

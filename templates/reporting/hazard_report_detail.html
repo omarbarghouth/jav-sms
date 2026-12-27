@@ -6,9 +6,9 @@
   <a href="/hazard-reports" style="color:var(--muted);font-size:13px">← All Hazard Reports</a>
   <div style="display:flex;gap:8px">
     <a href="/hazard-reports/{{ rep.id }}/print" target="_blank"
-       class="btn btn-nav" style="background:#065f46">🖨 Print Report</a>
+       class="btn btn-nav" style="background:var(--fill-grn)">Print Report</a>
     <a href="/pdf/hazard-report/{{ rep.id }}" target="_blank"
-       class="btn btn-sm" style="background:#0a1628;color:#c9a84c;border:1.5px solid #c9a84c" title="Export ICAO/IOSA PDF">📄 ICAO PDF</a>
+       class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="Export ICAO/IOSA PDF">ICAO PDF</a>
     {% if rep.hazard_id %}
     <a href="/hazard-log/{{ rep.hazard_id }}"
        class="btn btn-outline">⚠ View Hazard →</a>
@@ -19,15 +19,15 @@
 <!-- Header card -->
 <div class="card" style="padding:18px 22px;margin-bottom:18px;
             border-left:4px solid
-            {% if rep.reporter_severity=='Critical' %}#dc2626
-            {% elif rep.reporter_severity=='High' %}#d97706
-            {% else %}var(--navy){% endif %}">
+            {% if rep.reporter_severity=='Critical' %}var(--red)
+            {% elif rep.reporter_severity=='High' %}var(--amb)
+            {% else %}var(--ct){% endif %}">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
     <div>
-      <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:var(--muted);margin-bottom:4px">
+      <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:4px">
         Hazard Report
       </div>
-      <div style="font-size:22px;font-weight:800;color:var(--navy);margin-bottom:4px">
+      <div style="font-size:22px;font-weight:800;color:var(--ink);margin-bottom:4px">
         {{ rep.generic_hazard or 'Untitled Report' }}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -50,7 +50,7 @@
       <div>📅 {{ rep.date or '—' }}</div>
       <div>📍 {{ rep.location or '—' }}</div>
       <div>👤 {{ rep.reporter or 'Anonymous' }}</div>
-      <div style="font-size:10px;margin-top:4px">Submitted: {{ rep.created_at.strftime('%d %b %Y %H:%M') }}</div>
+      <div style="font-size:12px;margin-top:4px">Submitted: {{ rep.created_at.strftime('%d %b %Y %H:%M') }}</div>
     </div>
   </div>
 </div>
@@ -90,20 +90,20 @@
       <div class="card-title">Additional Information</div>
       {% if rep.consequences %}
       <div style="margin-bottom:14px">
-        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Potential Consequences</div>
-        <p style="font-size:13px;color:#374151;line-height:1.6">{{ rep.consequences }}</p>
+        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Potential Consequences</div>
+        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.consequences }}</p>
       </div>
       {% endif %}
       {% if rep.immediate_action %}
       <div style="margin-bottom:14px">
-        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Immediate Action Taken</div>
-        <p style="font-size:13px;color:#374151;line-height:1.6">{{ rep.immediate_action }}</p>
+        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Immediate Action Taken</div>
+        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.immediate_action }}</p>
       </div>
       {% endif %}
       {% if rep.suggested_mitigation %}
       <div>
-        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px">Reporter's Suggestion</div>
-        <p style="font-size:13px;color:#374151;line-height:1.6">{{ rep.suggested_mitigation }}</p>
+        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Reporter's Suggestion</div>
+        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.suggested_mitigation }}</p>
       </div>
       {% endif %}
     </div>
@@ -115,7 +115,7 @@
       <div class="card-title">Reporter's Severity Perception</div>
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:32px;font-weight:800;
-          color:{% if rep.reporter_severity=='Critical' %}#7f1d1d{% elif rep.reporter_severity=='High' %}#dc2626{% elif rep.reporter_severity=='Medium' %}#d97706{% else %}#15803d{% endif %}">
+          color:{% if rep.reporter_severity=='Critical' %}var(--red){% elif rep.reporter_severity=='High' %}var(--red){% elif rep.reporter_severity=='Medium' %}var(--amb){% else %}var(--grn){% endif %}">
           {{ rep.reporter_severity }}
         </span>
         <span style="font-size:12px;color:var(--muted)">
@@ -131,22 +131,22 @@
   <div>
     <!-- Linked Hazard -->
     <div class="card">
-      <div class="card-title">🔗 SMS Integration</div>
+      <div class="card-title">SMS Integration</div>
       {% if hazard %}
-      <div style="border:1.5px solid #d97706;border-radius:8px;padding:14px;margin-bottom:12px">
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#d97706;margin-bottom:6px">
+      <div style="border:1.5px solid var(--amb);border-radius:2px;padding:14px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--amb);margin-bottom:6px">
           ⚠ Linked Hazard Record
         </div>
         <a href="/hazard-log/{{ hazard.id }}" class="mono"
-           style="color:#1d4ed8;font-size:13px;font-weight:700">{{ hazard.id }}</a>
-        <div style="font-size:12px;color:#374151;margin-top:5px">
+           style="color:var(--cy);font-size:13px;font-weight:700">{{ hazard.id }}</a>
+        <div style="font-size:12px;color:var(--ink);margin-top:5px">
           {{ hazard.generic_hazard or '—' }}
         </div>
         <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
           {% if hazard.risks %}
           {% set r = hazard.risks[0] %}
-          <span style="font-size:15px;font-weight:800;font-family:'IBM Plex Mono',monospace;
-            color:{% if r.initial_tolerance=='INTOLERABLE' %}#dc2626{% elif r.initial_tolerance=='TOLERABLE' %}#d97706{% else %}#15803d{% endif %}">
+          <span style="font-size:15px;font-weight:800;font-family:'B612 Mono',monospace;
+            color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
             {{ r.initial_risk_index }}
           </span>
           <span class="badge {% if r.initial_tolerance=='INTOLERABLE' %}b-red{% elif r.initial_tolerance=='TOLERABLE' %}b-yellow{% else %}b-green{% endif %}">
@@ -156,9 +156,9 @@
           <span class="badge b-yellow">Awaiting Risk Assessment</span>
           {% endif %}
         </div>
-        <div style="margin-top:10px;font-size:11.5px">
+        <div style="margin-top:10px;font-size:12px">
           Status:
-          <strong style="color:{% if hazard.status=='Open' %}#d97706{% elif hazard.status in ('Actioned','Awaiting Safety Approval') %}#2563eb{% elif hazard.status in ('Controlled','Closed') %}#15803d{% else %}#6b7280{% endif %}">
+          <strong style="color:{% if hazard.status=='Open' %}var(--amb){% elif hazard.status in ('Actioned','Awaiting Safety Approval') %}var(--cy){% elif hazard.status in ('Controlled','Closed') %}var(--grn){% else %}var(--sub){% endif %}">
             {% if hazard.status=='Awaiting Safety Approval' %}Actioned{% else %}{{ hazard.status }}{% endif %}
           </strong>
         </div>
@@ -167,19 +167,19 @@
         </a>
       </div>
       {% else %}
-      <div style="background:#f8f9fc;border-radius:8px;padding:12px;font-size:13px;color:var(--muted);text-align:center">
+      <div style="background:var(--p2);border-radius:2px;padding:12px;font-size:13px;color:var(--muted);text-align:center">
         No hazard record linked yet.
       </div>
       {% endif %}
 
       <!-- Risk Assessment -->
       {% if ra %}
-      <div style="border:1.5px solid #7c3aed;border-radius:8px;padding:12px;margin-bottom:12px">
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#7c3aed;margin-bottom:5px">
-          📝 Risk Assessment
+      <div style="border:1.5px solid var(--vio);border-radius:2px;padding:12px;margin-bottom:12px">
+        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--vio);margin-bottom:5px">
+          Risk Assessment
         </div>
         <a href="/risk-assessments/{{ ra.id }}" class="mono"
-           style="color:#1d4ed8;font-size:12px">{{ ra.control_number or ra.id }}</a>
+           style="color:var(--cy);font-size:12px">{{ ra.control_number or ra.id }}</a>
         <div style="font-size:12px;color:var(--muted);margin-top:3px">
           {{ ra.status }} · REV{{ ra.revision or 0 }}
         </div>
@@ -191,21 +191,21 @@
 
       <!-- Actions -->
       {% if actions %}
-      <div style="border:1.5px solid #1e40af;border-radius:8px;padding:12px">
-        <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#1e40af;margin-bottom:8px">
-          ✅ Linked Actions ({{ actions|length }})
+      <div style="border:1.5px solid var(--cy);border-radius:2px;padding:12px">
+        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--cy);margin-bottom:8px">
+          Linked Actions ({{ actions|length }})
         </div>
         {% for a in actions %}
         <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;
                     display:flex;justify-content:space-between;align-items:center">
           <div>
-            <span class="mono" style="font-size:10px;color:var(--muted)">{{ a.id }}</span>
-            <div style="color:#374151;margin-top:1px">{{ (a.description or '—')[:50] }}</div>
+            <span class="mono" style="font-size:12px;color:var(--muted)">{{ a.id }}</span>
+            <div style="color:var(--ink);margin-top:1px">{{ (a.description or '—')[:50] }}</div>
           </div>
-          {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:10px">Closed</span>
-          {% elif a.status=='Overdue' %}<span class="badge b-red" style="font-size:10px">Overdue</span>
-          {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:10px">In Progress</span>
-          {% else %}<span class="badge b-yellow" style="font-size:10px">Open</span>{% endif %}
+          {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
+          {% elif a.status=='Overdue' %}<span class="badge b-red" style="font-size:12px">Overdue</span>
+          {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
+          {% else %}<span class="badge b-yellow" style="font-size:12px">Open</span>{% endif %}
         </div>
         {% endfor %}
         <a href="/actions?source=Hazard+Report" class="btn btn-outline btn-sm" style="margin-top:8px">
