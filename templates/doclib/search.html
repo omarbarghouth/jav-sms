@@ -4,7 +4,7 @@
 
 <div class="page-header" style="margin-bottom:20px">
   <div>
-    <div class="page-title">🔍 Search Documents</div>
+    <div class="page-title">Search Documents</div>
     {% if q %}<div class="page-sub">{{ files|length }} result{{ 's' if files|length != 1 else '' }} for "{{ q }}"</div>{% endif %}
   </div>
   <a href="{{ url_for('doclib_index') }}" class="btn-outline">← Library</a>
@@ -39,16 +39,16 @@
           <a href="{{ url_for('doclib_file_detail', file_id=f.id) }}" class="link-primary" style="font-weight:600">
             {{ f.doc_title or f.file_name }}
           </a>
-          {% if f.manual_type %}<span class="pill pill-blue" style="margin-left:6px;font-size:9px">{{ f.manual_type }}</span>{% endif %}
+          {% if f.manual_type %}<span class="pill pill-blue" style="margin-left:6px;font-size:12px">{{ f.manual_type }}</span>{% endif %}
         </td>
         <td>
           {% if f.folder %}
-          <a href="{{ url_for('doclib_folder', folder_id=f.folder.id) }}" class="link-primary" style="font-size:11px">
+          <a href="{{ url_for('doclib_folder', folder_id=f.folder.id) }}" class="link-primary" style="font-size:12px">
             {{ f.folder.name }}
           </a>
           {% else %}—{% endif %}
         </td>
-        <td><code style="font-size:11px">{{ f.doc_number or '—' }}</code></td>
+        <td><code style="font-size:12px">{{ f.doc_number or '—' }}</code></td>
         <td>{{ f.issue_number or '—' }}</td>
         <td>{{ f.revision_number or '—' }}</td>
         <td>{{ f.revision_date.strftime('%d %b %Y') if f.revision_date else '—' }}</td>
@@ -71,7 +71,7 @@
 {% elif q %}
 <div class="card" style="text-align:center;padding:50px 24px">
   <div style="font-size:40px;margin-bottom:14px">🔍</div>
-  <div style="font-weight:600;color:var(--navy);margin-bottom:8px">No results for "{{ q }}"</div>
+  <div style="font-weight:600;color:var(--ink);margin-bottom:8px">No results for "{{ q }}"</div>
   <div class="empty-sub">Try different keywords or browse folders directly.</div>
   <a href="{{ url_for('doclib_index') }}" class="btn-primary" style="margin-top:18px">Browse Library</a>
 </div>

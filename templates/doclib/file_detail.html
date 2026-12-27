@@ -17,9 +17,9 @@
     <div class="page-title" style="display:flex;align-items:center;gap:10px">
       {{ f.doc_title or f.file_name }}
       {% if f.manual_type %}<span class="pill pill-blue">{{ f.manual_type }}</span>{% endif %}
-      {% if f.ai_confidence == 'High' %}<span class="pill pill-green" style="font-size:9px">AI HIGH</span>
-      {% elif f.ai_confidence == 'Medium' %}<span class="pill pill-amber" style="font-size:9px">AI MED</span>
-      {% elif f.ai_confidence == 'Low' %}<span class="pill pill-muted" style="font-size:9px">AI LOW</span>{% endif %}
+      {% if f.ai_confidence == 'High' %}<span class="pill pill-green" style="font-size:12px">AI HIGH</span>
+      {% elif f.ai_confidence == 'Medium' %}<span class="pill pill-amber" style="font-size:12px">AI MED</span>
+      {% elif f.ai_confidence == 'Low' %}<span class="pill pill-muted" style="font-size:12px">AI LOW</span>{% endif %}
     </div>
     {% if f.doc_number %}<div class="page-sub"><code>{{ f.doc_number }}</code></div>{% endif %}
   </div>
@@ -80,7 +80,7 @@
       </div>
       {% if f.notes %}
       <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.8px">Notes</div>
+        <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:none;letter-spacing:0">Notes</div>
         <div style="font-size:13px;color:var(--text);line-height:1.6">{{ f.notes }}</div>
       </div>
       {% endif %}
@@ -88,7 +88,7 @@
 
     {# Edit Metadata #}
     <details id="editPanel" class="card" style="padding:0;margin-bottom:16px">
-      <summary style="padding:16px 20px;font-weight:700;cursor:pointer;color:var(--navy)">✏ Edit Metadata</summary>
+      <summary style="padding:16px 20px;font-weight:700;cursor:pointer;color:var(--ink)">✏ Edit Metadata</summary>
       <div style="padding:0 20px 20px">
         <form method="post" action="{{ url_for('doclib_file_edit', file_id=f.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -198,7 +198,7 @@
             <td>{{ ver.revision_number or '—' }}</td>
             <td>{{ ver.issue_date.strftime('%d %b %Y') if ver.issue_date else '—' }}</td>
             <td>{{ ver.revision_date.strftime('%d %b %Y') if ver.revision_date else '—' }}</td>
-            <td style="font-size:11px;color:var(--muted)">{{ ver.uploaded_at.strftime('%d %b %Y') if ver.uploaded_at else '—' }}</td>
+            <td style="font-size:12px;color:var(--muted)">{{ ver.uploaded_at.strftime('%d %b %Y') if ver.uploaded_at else '—' }}</td>
             <td>
               {% if ver.file_url %}
               <a href="{{ ver.file_url }}" target="_blank" class="btn-xs">↓</a>
@@ -228,8 +228,8 @@
       </a>
       {% if f.file_type == 'pdf' %}
       <a href="{{ f.file_url }}" target="_blank"
-         style="display:block;text-align:center;padding:6px;border:1px solid var(--border);border-radius:var(--r);font-size:12px;color:var(--navy)">
-        🔍 Open / Preview
+         style="display:block;text-align:center;padding:6px;border:1px solid var(--border);border-radius:var(--r);font-size:12px;color:var(--ink)">
+        Open / Preview
       </a>
       {% endif %}
       {% else %}
@@ -242,16 +242,16 @@
       <div class="card-title" style="margin-bottom:12px">Record Info</div>
       <div class="ig-row"><span class="ig-l">Folder</span><span class="ig-v"><a href="{{ url_for('doclib_folder', folder_id=folder.id) }}" class="link-primary">{{ folder.name }}</a></span></div>
       <div class="ig-row"><span class="ig-l">Versions</span><span class="ig-v">{{ all_versions|length }}</span></div>
-      <div class="ig-row"><span class="ig-l">Uploaded</span><span class="ig-v" style="font-size:11px">{{ f.uploaded_at.strftime('%d %b %Y') if f.uploaded_at else '—' }}</span></div>
+      <div class="ig-row"><span class="ig-l">Uploaded</span><span class="ig-v" style="font-size:12px">{{ f.uploaded_at.strftime('%d %b %Y') if f.uploaded_at else '—' }}</span></div>
       <div class="ig-row"><span class="ig-l">By</span><span class="ig-v">{{ f.uploaded_by or '—' }}</span></div>
       {% if f.updated_at and f.updated_at != f.uploaded_at %}
-      <div class="ig-row"><span class="ig-l">Updated</span><span class="ig-v" style="font-size:11px">{{ f.updated_at.strftime('%d %b %Y') }}</span></div>
+      <div class="ig-row"><span class="ig-l">Updated</span><span class="ig-v" style="font-size:12px">{{ f.updated_at.strftime('%d %b %Y') }}</span></div>
       {% endif %}
     </div>
 
     {# Move file #}
     <details class="card" style="padding:0">
-      <summary style="padding:14px 18px;font-weight:600;cursor:pointer;font-size:12px;color:var(--navy)">↷ Move to Another Folder</summary>
+      <summary style="padding:14px 18px;font-weight:600;cursor:pointer;font-size:12px;color:var(--ink)">↷ Move to Another Folder</summary>
       <div style="padding:0 18px 16px">
         <form method="post" action="{{ url_for('doclib_file_move', file_id=f.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
