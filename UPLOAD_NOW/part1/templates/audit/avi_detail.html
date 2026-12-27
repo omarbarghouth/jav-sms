@@ -1,0 +1,609 @@
+{% extends "base.html" %}
+{% block title %}AVI-{{ '%04d'|format(avi.id) }} — Assurance Verification{% endblock %}
+
+{% block content %}
+<style>
+  :root {
+    --avi-bg: #0d1117;
+    --avi-card: #161b22;
+    --avi-card2: #1c2128;
+    --avi-border: #30363d;
+    --avi-accent: #1f6feb;
+    --avi-accent2: #388bfd;
+    --avi-text: #e6edf3;
+    --avi-muted: #8b949e;
+    --avi-success: #3fb950;
+    --avi-warning: #d29922;
+    --avi-danger: #f85149;
+    --avi-info: #58a6ff;
+    --avi-purple: #bc8cff;
+    --avi-orange: #ffa657;
+  }
+
+  .avid-page { background: var(--avi-bg); min-height: 100vh; padding: 24px; color: var(--avi-text); font-family: B612,Verdana,sans-serif; }
+  .avid-layout { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  @media (max-width: 1024px) { .avid-layout { grid-template-columns: 1fr; } }
+
+  .avid-header { margin-bottom: 24px; }
+  .avid-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--avi-muted); margin-bottom: 10px; }
+  .avid-breadcrumb a { color: var(--avi-muted); text-decoration: none; } .avid-breadcrumb a:hover { color: var(--avi-info); }
+  .avid-breadcrumb span { opacity: .4; }
+  .avid-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .avid-id { font-family: 'B612 Mono',monospace; font-size: 28px; font-weight: 800; color: var(--avi-info); }
+  .avid-area { font-size: 16px; font-weight: 600; color: var(--avi-text); margin-top: 4px; }
+  .avid-module-tag { display: inline-block; background: rgba(31,111,235,.15); border: 1px solid rgba(31,111,235,.3); color: var(--avi-info); font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 2px; margin-top: 8px; }
+
+  .avid-card { background: var(--avi-card); border: 1px solid var(--avi-border); border-radius: 2px; padding: 20px; margin-bottom: 16px; }
+  .avid-card-title { font-size: 12px; font-weight: 700; color: var(--avi-muted); text-transform: none; letter-spacing: 0; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .avid-card-title::after { content: ''; flex: 1; height: 1px; background: var(--avi-border); }
+
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 13px; border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+  .status-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .sb-pending { background: rgba(139,148,158,.15); color: var(--sub); }
+  .sb-scheduled { background: rgba(88,166,255,.15); color: var(--cy); }
+  .sb-in-review { background: rgba(210,153,34,.15); color: var(--cy); }
+  .sb-verified { background: rgba(63,185,80,.15); color: var(--grn); }
+  .sb-ineffective { background: rgba(248,81,73,.15); color: var(--red); }
+  .sb-escalated { background: rgba(188,140,255,.15); color: var(--vio); }
+  .sb-closed { background: rgba(63,185,80,.12); color: var(--grn); }
+
+  .risk-badge { display: inline-block; padding: 4px 10px; border-radius: 2px; font-size: 12px; font-weight: 700; }
+  .rb-critical { background: rgba(248,81,73,.2); color: var(--red); border: 1px solid rgba(248,81,73,.3); }
+  .rb-high { background: rgba(255,166,87,.2); color: var(--amb); border: 1px solid rgba(255,166,87,.3); }
+  .rb-medium { background: rgba(210,153,34,.2); color: var(--cy); border: 1px solid rgba(210,153,34,.3); }
+  .rb-low { background: rgba(63,185,80,.2); color: var(--grn); border: 1px solid rgba(63,185,80,.3); }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field-item label { font-size: 12px; color: var(--avi-muted); font-weight: 600; text-transform: none; letter-spacing: 0; display: block; margin-bottom: 4px; }
+  .field-item p { font-size: 14px; color: var(--avi-text); margin: 0; font-weight: 500; }
+  .field-item.full { grid-column: 1/-1; }
+  .field-text-block { font-size: 13px; color: var(--avi-text); line-height: 1.6; background: var(--solid); border: 1px solid var(--avi-border); border-radius: 2px; padding: 12px 14px; margin-top: 4px; }
+
+  .recur-alert { background: rgba(248,81,73,.08); border: 1px solid rgba(248,81,73,.35); border-radius: 2px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 12px; }
+  .recur-alert-icon { font-size: 22px; flex-shrink: 0; }
+  .recur-alert-text strong { display: block; color: var(--red); font-size: 14px; margin-bottom: 4px; }
+  .recur-alert-text p { font-size: 13px; color: var(--avi-muted); margin: 0; }
+
+  .systemic-banner { background: rgba(188,140,255,.08); border: 1px solid rgba(188,140,255,.3); border-radius: 2px; padding: 14px 18px; margin-bottom: 16px; }
+  .systemic-banner strong { color: var(--avi-purple); font-size: 14px; display: block; margin-bottom: 4px; }
+  .systemic-banner p { font-size: 13px; color: var(--avi-muted); margin: 0; }
+
+  .intel-item { background: var(--solid); border: 1px solid var(--avi-border); border-radius: 2px; padding: 12px 14px; margin-bottom: 8px; }
+  .intel-item:last-child { margin-bottom: 0; }
+  .intel-label { font-size: 12px; color: var(--avi-muted); font-weight: 600; text-transform: none; letter-spacing: 0; margin-bottom: 6px; }
+  .intel-link { color: var(--avi-info); text-decoration: none; font-size: 13px; font-weight: 600; }
+  .intel-link:hover { text-decoration: underline; }
+  .intel-desc { font-size: 12px; color: var(--avi-muted); margin-top: 4px; }
+  .no-intel { font-size: 13px; color: var(--avi-muted); font-style: italic; text-align: center; padding: 20px; }
+
+  .action-tabs { display: flex; gap: 0; margin-bottom: 18px; border: 1px solid var(--avi-border); border-radius: 2px; overflow: hidden; }
+  .action-tab { flex: 1; padding: 10px 8px; background: var(--solid); border: none; color: var(--avi-muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .2s; border-right: 1px solid var(--avi-border); text-align: center; }
+  .action-tab:last-child { border-right: none; }
+  .action-tab.active { background: var(--avi-accent); color: #fff; }
+  .action-tab:hover:not(.active) { background: var(--avi-card2); color: var(--avi-text); }
+  .action-panel { display: none; }
+  .action-panel.active { display: block; }
+
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 12px; color: var(--avi-muted); font-weight: 600; text-transform: none; letter-spacing: 0; margin-bottom: 6px; }
+  .form-group select, .form-group textarea, .form-group input[type="date"], .form-group input[type="text"] {
+    width: 100%; background: var(--solid); border: 1px solid var(--avi-border); border-radius: 2px;
+    color: var(--avi-text); padding: 9px 12px; font-size: 13px; box-sizing: border-box; font-family: inherit;
+  }
+  .form-group select:focus, .form-group textarea:focus, .form-group input:focus { outline: none; border-color: var(--avi-accent); }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-btn { width: 100%; padding: 11px; border: none; border-radius: 2px; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .2s; margin-top: 4px; }
+  .btn-verify { background: var(--fill-cy); color: #fff; }
+  .btn-verify:hover { background: var(--fill-cy); }
+  .btn-schedule { background: rgba(88,166,255,.15); color: var(--cy); border: 1px solid rgba(88,166,255,.3); }
+  .btn-schedule:hover { background: rgba(88,166,255,.25); }
+  .btn-escalate { background: rgba(188,140,255,.15); color: var(--vio); border: 1px solid rgba(188,140,255,.3); }
+  .btn-escalate:hover { background: rgba(188,140,255,.25); }
+  .btn-close { background: rgba(63,185,80,.15); color: var(--grn); border: 1px solid rgba(63,185,80,.3); }
+  .btn-close:hover { background: rgba(63,185,80,.25); }
+
+  .evidence-list { list-style: none; padding: 0; margin: 0; }
+  .evidence-list li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(48,54,61,.5); font-size: 13px; color: var(--avi-muted); }
+  .evidence-list li:last-child { border-bottom: none; }
+  .evidence-list li::before { content: '☐'; color: var(--avi-warning); font-size: 16px; }
+
+  .trail-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(48,54,61,.4); }
+  .trail-item:last-child { border-bottom: none; }
+  .trail-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--avi-accent); flex-shrink: 0; margin-top: 5px; }
+  .trail-content { flex: 1; }
+  .trail-action { font-size: 13px; font-weight: 600; color: var(--avi-text); }
+  .trail-meta { font-size: 12px; color: var(--avi-muted); margin-top: 2px; }
+  .trail-note { font-size: 12px; color: var(--avi-muted); margin-top: 4px; font-style: italic; }
+
+  .meta-item { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid rgba(48,54,61,.4); }
+  .meta-item:last-child { border-bottom: none; }
+  .meta-key { font-size: 12px; color: var(--avi-muted); font-weight: 500; }
+  .meta-val { font-size: 12px; color: var(--avi-text); font-weight: 600; text-align: right; max-width: 55%; word-break: break-word; }
+
+  .flash-success { background: rgba(63,185,80,.12); border: 1px solid rgba(63,185,80,.3); color: var(--grn); border-radius: 2px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; }
+  .flash-error { background: rgba(248,81,73,.12); border: 1px solid rgba(248,81,73,.3); color: var(--red); border-radius: 2px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; }
+
+  .effectiveness-result { border-radius: 2px; padding: 14px 18px; margin-bottom: 16px; }
+  .er-effective { background: rgba(63,185,80,.08); border: 1px solid rgba(63,185,80,.3); }
+  .er-effective strong { color: var(--grn); }
+  .er-ineffective { background: rgba(248,81,73,.08); border: 1px solid rgba(248,81,73,.3); }
+  .er-ineffective strong { color: var(--red); }
+  .er-partial { background: rgba(210,153,34,.08); border: 1px solid rgba(210,153,34,.3); }
+  .er-partial strong { color: var(--cy); }
+  .er-val { font-size: 13px; color: var(--avi-muted); margin: 4px 0 0; }
+
+  .srb-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(188,140,255,.1); border: 1px solid rgba(188,140,255,.35); color: var(--avi-purple); border-radius: 2px; padding: 8px 14px; font-size: 12px; font-weight: 700; }
+</style>
+
+{% set today_str = now.strftime('%Y-%m-%d') %}
+{% set due_str = (avi.due_date|string)[:10] if avi.due_date else '' %}
+{% set is_overdue = due_str and due_str < today_str and avi.status not in ('Verified Effective','Closed') %}
+
+<div class="avid-page">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}{% for category, message in messages %}
+  <div class="flash-{{ 'success' if category in ('success','message') else 'error' }}">{{ message }}</div>
+  {% endfor %}{% endif %}
+  {% endwith %}
+
+  <!-- Header -->
+  <div class="avid-header">
+    <div class="avid-breadcrumb">
+      <a href="{{ url_for('audit_assurance_dashboard') }}">Assurance Engine</a>
+      <span>›</span>
+      <a href="{{ url_for('avi_list') }}">Verification Items</a>
+      <span>›</span>
+      <span style="color:var(--avi-text);">AVI-{{ '%04d'|format(avi.id) }}</span>
+    </div>
+    <div class="avid-title-row">
+      <div>
+        <div class="avid-id">AVI-{{ '%04d'|format(avi.id) }}</div>
+        <div class="avid-area">{{ avi.verification_area or 'Verification Item' }}</div>
+        <div>
+          <span class="avid-module-tag">{{ avi.source_module|replace('_',' ')|title }}</span>
+          {% if avi.department_id %}
+          <span style="display:inline-block;margin-left:6px;background:rgba(255,255,255,.06);border:1px solid var(--avi-border);border-radius:2px;padding:4px 12px;font-size:12px;color:var(--avi-muted);">Dept #{{ avi.department_id }}</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
+        {% set s = avi.status %}
+        {% if s == 'Pending' %}<span class="status-badge sb-pending">{{ s }}</span>
+        {% elif s == 'Scheduled' %}<span class="status-badge sb-scheduled">{{ s }}</span>
+        {% elif s == 'In Verification' %}<span class="status-badge sb-in-review">{{ s }}</span>
+        {% elif s == 'Verified Effective' %}<span class="status-badge sb-verified">{{ s }}</span>
+        {% elif s == 'Verified Ineffective' %}<span class="status-badge sb-ineffective">{{ s }}</span>
+        {% elif s == 'Escalated' %}<span class="status-badge sb-escalated">{{ s }}</span>
+        {% elif s == 'Closed' %}<span class="status-badge sb-closed">{{ s }}</span>
+        {% else %}<span class="status-badge sb-pending">{{ s }}</span>
+        {% endif %}
+        {% set r = avi.operational_risk or 'Medium' %}
+        <span class="risk-badge rb-{{ r|lower }}">{{ r }} Risk</span>
+        {% if avi.escalated_to_srb %}
+        <span class="srb-badge">▲ Escalated to SRB</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  {% if is_recurring %}
+  <div class="recur-alert">
+    <div class="recur-alert-icon">↺</div>
+    <div class="recur-alert-text">
+      <strong>Recurrence Detected — {{ recurrence_count }} occurrences in this area</strong>
+      <p>This verification area has generated {{ recurrence_count }} AVIs. Patterns meeting the threshold (≥3) are flagged as systemic and require SRB escalation under ICAO Doc 9859 §6.4.</p>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if avi.is_systemic %}
+  <div class="systemic-banner">
+    <strong>⚠ Systemic Issue — Safety Review Board Attention Required</strong>
+    <p>{{ avi.recurrence_notes or 'Root cause investigation and organizational corrective action required.' }}</p>
+  </div>
+  {% endif %}
+
+  {% if avi.effectiveness_result %}
+  {% set er_cls = 'er-effective' if avi.effectiveness_result == 'Effective' else ('er-ineffective' if avi.effectiveness_result == 'Ineffective' else 'er-partial') %}
+  <div class="effectiveness-result {{ er_cls }}">
+    <strong>Effectiveness Determination: {{ avi.effectiveness_result }}</strong>
+    <p class="er-val">{{ avi.effectiveness_notes or 'No additional notes recorded.' }}</p>
+  </div>
+  {% endif %}
+
+  <!-- Two-column layout -->
+  <div class="avid-layout">
+
+    <!-- LEFT -->
+    <div>
+
+      <!-- Verification Specification -->
+      <div class="avid-card">
+        <div class="avid-card-title">Verification Specification</div>
+        <div class="field-grid">
+          <div class="field-item">
+            <label>Due Cycle</label>
+            <p style="font-family:'B612 Mono',monospace;font-size:15px;color:var(--avi-info);">{{ avi.due_audit_cycle or '—' }}</p>
+          </div>
+          <div class="field-item">
+            <label>Due Date</label>
+            <p style="color:{% if is_overdue %}var(--red){% else %}var(--avi-text){% endif %};">
+              {{ due_str or '—' }}
+              {% if is_overdue %} ⚠ OVERDUE{% endif %}
+            </p>
+          </div>
+          <div class="field-item">
+            <label>Status</label>
+            <p>{{ avi.status }}</p>
+          </div>
+          <div class="field-item">
+            <label>Risk Level</label>
+            <p>{{ avi.operational_risk or '—' }}</p>
+          </div>
+          <div class="field-item full">
+            <label>Verification Objective</label>
+            <div class="field-text-block">{{ avi.verification_objective or 'No objective specified.' }}</div>
+          </div>
+          <div class="field-item full">
+            <label>Effectiveness Criteria</label>
+            <div class="field-text-block">{{ avi.effectiveness_criteria or 'No criteria defined.' }}</div>
+          </div>
+          <div class="field-item full">
+            <label>Required Evidence</label>
+            {% if avi.required_evidence %}
+            <ul class="evidence-list">
+              {% for ev in avi.required_evidence.split(';') %}
+              {% set ev_str = ev.strip() %}
+              {% if ev_str %}<li>{{ ev_str }}</li>{% endif %}
+              {% endfor %}
+            </ul>
+            {% else %}
+            <div class="field-text-block" style="color:var(--avi-muted);">No evidence requirements specified.</div>
+            {% endif %}
+          </div>
+          {% if avi.evidence_collected %}
+          <div class="field-item full">
+            <label>Evidence Collected</label>
+            <div class="field-text-block">{{ avi.evidence_collected }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Cross-Module Intelligence -->
+      <div class="avid-card">
+        <div class="avid-card-title">Cross-Module Intelligence</div>
+
+        {% if related_findings %}
+        <div class="intel-item">
+          <div class="intel-label">Related Audit Findings ({{ related_findings|length }})</div>
+          {% for f in related_findings %}
+          <div style="margin-bottom:6px;">
+            <a href="{{ url_for('finding_detail', fid=f.id) }}" class="intel-link">Finding #{{ f.id }}</a>
+            <span class="intel-desc"> — {{ f.description[:100] if f.description else 'No description' }}{% if f.description and f.description|length > 100 %}…{% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if related_actions %}
+        <div class="intel-item">
+          <div class="intel-label">Related Corrective Actions ({{ related_actions|length }})</div>
+          {% for a in related_actions %}
+          <div style="margin-bottom:6px;">
+            <a href="{{ url_for('action_detail', aid=a.id) }}" class="intel-link">CAP #{{ a.id }}</a>
+            <span class="intel-desc"> — {{ a.description[:100] if a.description else 'No description' }}{% if a.description and a.description|length > 100 %}…{% endif %}</span>
+            {% if a.status %}<span style="margin-left:8px;font-size:12px;color:var(--avi-muted);">{{ a.status }}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if related_spi %}
+        <div class="intel-item">
+          <div class="intel-label">Linked SPI Indicator</div>
+          <div>
+            <a href="/spi/indicators/{{ related_spi.id }}/detail" class="intel-link">{{ related_spi.code or 'SPI' }} — {{ related_spi.name or '' }}</a>
+            <span class="intel-desc">{{ related_spi.description[:80] if related_spi.description else '' }}</span>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if not related_findings and not related_actions and not related_spi %}
+        <div class="no-intel">No cross-module references found for this record.</div>
+        {% endif %}
+
+        {% if avi.source_record_id %}
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--avi-border);">
+          <span style="font-size:12px;color:var(--avi-muted);">Origin Record:</span>
+          <span style="font-size:12px;color:var(--avi-text);margin-left:6px;font-weight:600;">{{ avi.source_module|replace('_',' ')|title }} #{{ avi.source_record_id }}</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Audit Trail -->
+      <div class="avid-card">
+        <div class="avid-card-title">Audit Trail</div>
+        <div>
+          <div class="trail-item">
+            <div class="trail-dot" style="background:var(--fill-grn);"></div>
+            <div class="trail-content">
+              <div class="trail-action">AVI Created — Auto-generated by {{ avi.source_module|replace('_',' ')|title }} module</div>
+              <div class="trail-meta">{{ (avi.created_at|string)[:16] if avi.created_at else 'Unknown' }}</div>
+              {% if avi.source_description %}
+              <div class="trail-note">"{{ avi.source_description[:120] }}"</div>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if avi.effectiveness_notes %}
+          <div class="trail-item">
+            <div class="trail-dot" style="background:var(--cy);"></div>
+            <div class="trail-content">
+              <div class="trail-action">Verification Notes Recorded</div>
+              <div class="trail-note">"{{ avi.effectiveness_notes }}"</div>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if avi.effectiveness_result %}
+          <div class="trail-item">
+            <div class="trail-dot" style="background:{% if avi.effectiveness_result=='Effective' %}var(--fill-grn){% elif avi.effectiveness_result=='Ineffective' %}var(--fill-red){% else %}var(--cy){% endif %};"></div>
+            <div class="trail-content">
+              <div class="trail-action">Effectiveness Determined: {{ avi.effectiveness_result }}</div>
+              <div class="trail-meta">{{ (avi.verified_at|string)[:16] if avi.verified_at else '' }} — By: {{ avi.verified_by or 'Unknown' }}</div>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if avi.escalation_required or avi.escalated_to_srb %}
+          <div class="trail-item">
+            <div class="trail-dot" style="background:var(--fill-vio);"></div>
+            <div class="trail-content">
+              <div class="trail-action">{% if avi.escalated_to_srb %}Escalated to Safety Review Board{% else %}Escalation Required{% endif %}</div>
+              <div class="trail-meta">{{ (avi.escalation_date|string)[:10] if avi.escalation_date else '' }}</div>
+              {% if avi.recurrence_notes %}
+              <div class="trail-note">"{{ avi.recurrence_notes }}"</div>
+              {% endif %}
+            </div>
+          </div>
+          {% endif %}
+
+          {% if avi.status in ('Verified Effective', 'Closed') and avi.verified_at %}
+          <div class="trail-item">
+            <div class="trail-dot" style="background:var(--fill-grn);"></div>
+            <div class="trail-content">
+              <div class="trail-action">Verification Completed — Loop Closed</div>
+              <div class="trail-meta">{{ (avi.verified_at|string)[:16] }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Audit Schedules -->
+      {% if audit_schedules %}
+      <div class="avid-card">
+        <div class="avid-card-title">Active Audit Schedules</div>
+        {% for sched in audit_schedules %}
+        <div style="padding:10px 0;border-bottom:1px solid rgba(48,54,61,.4);display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--avi-text);">{{ sched.audit_type or sched.id or 'Audit Schedule' }}</div>
+            <div style="font-size:12px;color:var(--avi-muted);">{{ (sched.scheduled_date|string)[:10] if sched.scheduled_date else '—' }} — {{ sched.lead_auditor or 'Unassigned' }}</div>
+          </div>
+          <span style="font-size:12px;font-weight:700;padding:3px 9px;border-radius:2px;background:rgba(88,166,255,.15);color:var(--cy);">{{ sched.status or 'Scheduled' }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+    </div>
+
+    <!-- RIGHT: Actions sidebar -->
+    <div>
+
+      <!-- Metadata -->
+      <div class="avid-card">
+        <div class="avid-card-title">Item Metadata</div>
+        <div>
+          <div class="meta-item">
+            <span class="meta-key">AVI ID</span>
+            <span class="meta-val" style="font-family:'B612 Mono',monospace;color:var(--avi-info);">AVI-{{ '%04d'|format(avi.id) }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Status</span>
+            <span class="meta-val">{{ avi.status }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Source Module</span>
+            <span class="meta-val">{{ avi.source_module|replace('_',' ')|title }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Source Record</span>
+            <span class="meta-val">#{{ avi.source_record_id or '—' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Risk Level</span>
+            <span class="meta-val">{{ avi.operational_risk or '—' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Cycle</span>
+            <span class="meta-val" style="font-family:'B612 Mono',monospace;">{{ avi.due_audit_cycle or '—' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Due Date</span>
+            <span class="meta-val" style="color:{% if is_overdue %}var(--red){% else %}var(--avi-text){% endif %};">{{ due_str or '—' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Recurring</span>
+            <span class="meta-val" style="color:{% if is_recurring %}var(--red){% else %}var(--avi-muted){% endif %};">
+              {% if is_recurring %}Yes ({{ recurrence_count }}×){% else %}No{% endif %}
+            </span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Systemic</span>
+            <span class="meta-val" style="color:{% if avi.is_systemic %}var(--vio){% else %}var(--avi-muted){% endif %};">
+              {{ 'Yes' if avi.is_systemic else 'No' }}
+            </span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-key">Created</span>
+            <span class="meta-val">{{ (avi.created_at|string)[:10] if avi.created_at else '—' }}</span>
+          </div>
+          {% if avi.verified_at %}
+          <div class="meta-item">
+            <span class="meta-key">Verified</span>
+            <span class="meta-val">{{ (avi.verified_at|string)[:10] }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Action panel -->
+      {% if avi.status not in ('Verified Effective', 'Closed') %}
+      <div class="avid-card">
+        <div class="avid-card-title">Auditor Actions</div>
+        <form method="post" action="{{ url_for('avi_detail', avi_id=avi.id) }}" id="avi-action-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" id="action-field" value="">
+
+          <div class="action-tabs">
+            <button type="button" class="action-tab active" onclick="switchTab('verify')">✓ Verify</button>
+            <button type="button" class="action-tab" onclick="switchTab('schedule')">Schedule</button>
+            <button type="button" class="action-tab" onclick="switchTab('escalate')">▲ Escalate</button>
+            <button type="button" class="action-tab" onclick="switchTab('close')">✕ Close</button>
+          </div>
+
+          <!-- Verify -->
+          <div class="action-panel active" id="panel-verify">
+            <div class="form-group">
+              <label>Effectiveness Determination *</label>
+              <select name="effectiveness_result" required>
+                <option value="">— Select —</option>
+                <option value="Effective">Effective — Controls working</option>
+                <option value="Partially Effective">Partially Effective</option>
+                <option value="Ineffective">Ineffective — CAP failed</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Verification Notes *</label>
+              <textarea name="effectiveness_notes" placeholder="Document evidence reviewed, findings, and basis for determination…" required>{{ avi.effectiveness_notes or '' }}</textarea>
+            </div>
+            <div class="form-group">
+              <label>Evidence Gathered</label>
+              <textarea name="evidence_collected" placeholder="List documents, records, observations reviewed…">{{ avi.evidence_collected or '' }}</textarea>
+            </div>
+            <button type="submit" class="form-btn btn-verify" onclick="setAction('verify')">Submit Verification</button>
+            <p style="font-size:12px;color:var(--avi-muted);margin-top:8px;text-align:center;">If Ineffective, source CAP is flagged for re-investigation.</p>
+          </div>
+
+          <!-- Schedule -->
+          <div class="action-panel" id="panel-schedule">
+            {% if audit_schedules %}
+            <div class="form-group">
+              <label>Link to Audit Schedule <span style="color:var(--avi-muted);font-weight:400">(optional)</span></label>
+              <select name="scheduled_audit_id" style="background:var(--avi-card2);border:1px solid var(--avi-border);border-radius:2px;padding:9px 12px;color:var(--avi-text);font-size:13px;width:100%">
+                <option value="">— Standalone verification (no audit link) —</option>
+                {% for sched in audit_schedules %}
+                <option value="{{ sched.id }}" {% if avi.scheduled_audit_id == sched.id %}selected{% endif %}>
+                  {{ sched.id }} · {{ sched.audit_type or 'Audit' }} · {{ (sched.scheduled_date|string)[:10] if sched.scheduled_date else '?' }} ({{ sched.status }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            {% else %}
+            <input type="hidden" name="scheduled_audit_id" value="">
+            {% endif %}
+            <div class="form-group">
+              <label>Assigned Verifier / Auditor</label>
+              <input type="text" name="verified_by" placeholder="Full name of assigned auditor" value="{{ avi.verified_by or session.get('user','') or '' }}" style="background:var(--avi-card2);border:1px solid var(--avi-border);border-radius:2px;padding:9px 12px;color:var(--avi-text);font-size:13px;width:100%;box-sizing:border-box">
+            </div>
+            <div class="form-group">
+              <label>Target Due Date</label>
+              <input type="date" name="due_date" value="{{ due_str }}" style="background:var(--avi-card2);border:1px solid var(--avi-border);border-radius:2px;padding:9px 12px;color:var(--avi-text);font-size:13px;width:100%;box-sizing:border-box">
+            </div>
+            <div class="form-group">
+              <label>Audit Cycle</label>
+              <input type="text" name="due_audit_cycle" placeholder="e.g. Q3-2026" value="{{ avi.due_audit_cycle or '' }}" style="background:var(--avi-card2);border:1px solid var(--avi-border);border-radius:2px;padding:9px 12px;color:var(--avi-text);font-size:13px;width:100%;box-sizing:border-box">
+            </div>
+            <div class="form-group">
+              <label>Scheduling Notes <span style="color:var(--avi-muted);font-weight:400">(optional)</span></label>
+              <textarea name="effectiveness_notes" placeholder="Record any pre-scheduling context, audit scope notes, or instructions for the verifier…" style="background:var(--avi-card2);border:1px solid var(--avi-border);border-radius:2px;padding:9px 12px;color:var(--avi-text);font-size:13px;width:100%;box-sizing:border-box;resize:vertical;min-height:70px">{{ avi.effectiveness_notes or '' }}</textarea>
+            </div>
+            <button type="submit" formnovalidate class="form-btn btn-schedule" onclick="setAction('schedule')">Confirm Schedule</button>
+            <p style="font-size:12px;color:var(--avi-muted);margin-top:8px;text-align:center;">Status → <strong>Scheduled</strong> · Auditor will be notified to conduct verification in the nominated cycle.</p>
+          </div>
+
+          <!-- Escalate -->
+          <div class="action-panel" id="panel-escalate">
+            <div class="form-group">
+              <label>Escalation Reason *</label>
+              <textarea name="escalation_reason" placeholder="Describe why SRB/safety manager escalation is required…" required></textarea>
+            </div>
+            {% if is_recurring %}
+            <div style="background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.25);border-radius:2px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:var(--red);">
+              ↺ Recurrence detected ({{ recurrence_count }}×) — escalation recommended under ICAO Doc 9859 §6.4
+            </div>
+            {% endif %}
+            <button type="submit" formnovalidate class="form-btn btn-escalate" onclick="setAction('escalate')">Escalate Issue</button>
+          </div>
+
+          <!-- Close -->
+          <div class="action-panel" id="panel-close">
+            <div class="form-group">
+              <label>Closure Rationale *</label>
+              <textarea name="escalation_reason" placeholder="Justify closure without full verification." required></textarea>
+            </div>
+            <div style="background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.25);border-radius:2px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:var(--red);">
+              ⚠ Administrative closure bypasses effectiveness verification. Use only with management approval.
+            </div>
+            <button type="submit" formnovalidate class="form-btn btn-close" onclick="setAction('close')">Close Without Verification</button>
+          </div>
+
+        </form>
+      </div>
+
+      {% else %}
+      <div class="avid-card">
+        <div class="avid-card-title">Verification Complete</div>
+        <div style="text-align:center;padding:20px;">
+          <div style="font-size:36px;margin-bottom:10px;">✓</div>
+          <div style="font-size:14px;font-weight:700;color:var(--grn);margin-bottom:8px;">Loop Closed</div>
+          <div style="font-size:13px;color:var(--avi-muted);">Effectiveness: {{ avi.effectiveness_result or 'Verified' }}</div>
+          {% if avi.verified_at %}
+          <div style="font-size:12px;color:var(--avi-muted);margin-top:4px;">{{ (avi.verified_at|string)[:16] }}</div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- ICAO Reference -->
+      <div class="avid-card" style="border-color:rgba(31,111,235,.25);">
+        <div class="avid-card-title">Regulatory Reference</div>
+        <div style="font-size:12px;color:var(--avi-muted);line-height:1.7;">
+          <p style="margin:0 0 8px;"><strong style="color:var(--avi-info);">ICAO Annex 19</strong> — Safety Management System requirement for continuous assurance and effectiveness monitoring.</p>
+          <p style="margin:0 0 8px;"><strong style="color:var(--avi-info);">ICAO Doc 9859</strong> §6.4 — Systemic deficiency identification and safety review process.</p>
+          <p style="margin:0;"><strong style="color:var(--avi-info);">IOSA ISM</strong> — SMS implementation guidance for continuous compliance verification loops.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.action-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.action-panel').forEach(p => p.classList.remove('active'));
+  const tabMap = { verify: 0, schedule: 1, escalate: 2, close: 3 };
+  document.querySelectorAll('.action-tab')[tabMap[tab]].classList.add('active');
+  document.getElementById('panel-' + tab).classList.add('active');
+}
+function setAction(action) {
+  document.getElementById('action-field').value = action;
+}
+</script>
+{% endblock %}

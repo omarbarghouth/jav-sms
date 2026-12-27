@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Operational Manuals — AviaS{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <div class="page-sub"><a href="{{ url_for('dms_dashboard') }}">Document Control</a> › Operational Manuals</div>
+    <div class="page-title">Operational Manuals Register</div>
+  </div>
+  <a href="{{ url_for('dms_new_om') }}" class="btn btn-gold btn-sm">+ New Manual</a>
+</div>
+
+{# Filter bar #}
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
+  <form method="get" style="display:flex;gap:8px;flex-wrap:wrap">
+    <select name="type" class="input" style="width:auto;min-width:140px" onchange="this.form.submit()">
+      <option value="">All Types</option>
+      {% for t in manual_types %}
+      <option value="{{ t }}" {% if type_f == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="input" style="width:auto;min-width:160px" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for s in ['Draft','Under Review','Approved','Released','Effective','Under Revision','Superseded','Obsolete'] %}
+      <option value="{{ s }}" {% if status_f == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    {% if type_f or status_f %}
+    <a href="{{ url_for('dms_operational_manuals') }}" class="btn btn-nav btn-sm" style="align-self:center">✕ Clear</a>
+    {% endif %}
+  </form>
+  <span style="font-size:12px;color:var(--muted);margin-left:auto">{{ manuals|length }} manual{% if manuals|length != 1 %}s{% endif %}</span>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat == 'success' else 'error' }}" style="margin-bottom:12px">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+{% if manuals %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Ref</th>
+        <th>Type</th>
+        <th>Title</th>
+        <th>Issue / Rev</th>
+        <th>Effective Date</th>
+        <th>Next Review</th>
+        <th>Status</th>
+        <th>File</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in manuals %}
+      <tr>
+        <td><a href="{{ url_for('dms_om_detail', om_id=m.id) }}" class="link-primary" style="font-family:'B612 Mono',monospace">{{ m.manual_ref }}</a></td>
+        <td><span class="pill pill-navy">{{ m.manual_type }}</span></td>
+        <td>
+          <div style="font-weight:600;font-size:12px;color:var(--text)">{{ m.title }}</div>
+          {% if m.document_owner %}<div style="font-size:12px;color:var(--muted)">{{ m.document_owner }}</div>{% endif %}
+        </td>
+        <td style="font-family:'B612 Mono',monospace;font-size:12px">{{ m.issue_number or '—' }} / {{ m.revision_number or '—' }}</td>
+        <td style="font-size:12px">{{ m.effective_date.strftime('%d %b %Y') if m.effective_date else '—' }}</td>
+        <td style="font-size:12px">
+          {% if m.next_review_date %}
+            <span style="color:{% if m.next_review_date < today %}var(--red){% else %}var(--text){% endif %}">{{ m.next_review_date.strftime('%d %b %Y') }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if m.status == 'Effective' %}<span class="pill pill-green">{{ m.status }}</span>
+          {% elif m.status == 'Released' %}<span class="pill pill-blue">{{ m.status }}</span>
+          {% elif m.status == 'Approved' %}<span class="pill pill-blue">{{ m.status }}</span>
+          {% elif m.status in ['Under Review','Under Revision'] %}<span class="pill pill-amber">{{ m.status }}</span>
+          {% elif m.status == 'Draft' %}<span class="pill pill-muted">{{ m.status }}</span>
+          {% elif m.status in ['Superseded','Obsolete'] %}<span class="pill pill-red">{{ m.status }}</span>
+          {% else %}<span class="pill pill-muted">{{ m.status }}</span>{% endif %}
+        </td>
+        <td>
+          {% if m.file_url %}<a href="{{ m.file_url }}" target="_blank" class="link-primary" style="font-size:12px">View</a>{% else %}<span style="color:var(--muted);font-size:12px">—</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-sub" style="padding:32px 0">
+    No operational manuals found.
+    <div style="margin-top:10px"><a href="{{ url_for('dms_new_om') }}" class="btn-primary">+ Create First Manual</a></div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
