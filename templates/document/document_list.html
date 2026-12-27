@@ -5,10 +5,10 @@
 <div class="page-sub">ICAO Annex 19 §3.5 · Format: TYPE-DEPT-YEAR-SEQ-REV · Full lifecycle management</div>
 
 <!-- Doc type legend -->
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;font-size:11px">
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;font-size:12px">
   {% for t, label in [('POL','Policy'),('MAN','Manual'),('SOP','Procedure'),('RA','Risk Assessment'),('AUD','Audit'),('MOC','Change'),('INV','Investigation'),('TRN','Training'),('NEWS','Bulletin')] %}
-  <span style="background:#f3f4f6;border:1px solid #d1d5db;border-radius:5px;padding:3px 8px;font-weight:700;color:#374151">
-    {{ t }} <span style="font-weight:400;color:#6b7280">{{ label }}</span>
+  <span style="background:var(--p2);border:1px solid var(--cy);border-radius:2px;padding:3px 8px;font-weight:700;color:var(--ink)">
+    {{ t }} <span style="font-weight:400;color:var(--sub)">{{ label }}</span>
   </span>
   {% endfor %}
 </div>
@@ -47,9 +47,9 @@
           </td>
           <td>{{ d.department.code if d.department else '—' }}</td>
           <td><strong>{{ d.version }}</strong></td>
-          <td style="font-size:11px">{{ d.created_by or '—' }}</td>
-          <td style="font-size:11px">{{ d.effective_date or '—' }}</td>
-          <td style="font-size:11px;{% if d.review_due and d.review_due < now.strftime('%Y-%m-%d') and d.status=='Approved' %}color:#dc2626;font-weight:700{% endif %}">{{ d.review_due or '—' }}</td>
+          <td style="font-size:12px">{{ d.created_by or '—' }}</td>
+          <td style="font-size:12px">{{ d.effective_date or '—' }}</td>
+          <td style="font-size:12px;{% if d.review_due and d.review_due < now.strftime('%Y-%m-%d') and d.status=='Approved' %}color:var(--red);font-weight:700{% endif %}">{{ d.review_due or '—' }}</td>
           <td>
             {% if d.status=='Approved' %}<span class="badge b-green">Approved</span>
             {% elif d.status=='Under Review' %}<span class="badge b-blue">Under Review</span>

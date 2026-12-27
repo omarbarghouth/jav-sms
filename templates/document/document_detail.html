@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ doc.id }}{% endblock %}
 {% block content %}
-<div style="margin-bottom:14px"><a href="/documents" style="color:var(--muted);font-size:13px">← Document Control</a>&nbsp;·&nbsp;<a href="/documents/{{ doc.id }}/trace" style="color:#1d4ed8;font-size:13px;font-weight:700">🔗 View Full Traceability →</a></div>
+<div style="margin-bottom:14px"><a href="/documents" style="color:var(--muted);font-size:13px">← Document Control</a>&nbsp;·&nbsp;<a href="/documents/{{ doc.id }}/trace" style="color:var(--cy);font-size:13px;font-weight:700">View Full Traceability →</a></div>
 <div class="page-title">{{ doc.id }}</div>
 <div class="page-sub">{{ doc.title }} · {{ doc.version }} · {{ doc.status }}</div>
 
@@ -9,7 +9,7 @@
 <div class="card" style="padding:14px 20px;margin-bottom:16px">
   <div style="display:flex;align-items:center;gap:4px;font-size:12px">
     {% for step in ['Draft','Under Review','Approved','Archived'] %}
-      <span style="padding:6px 14px;border-radius:20px;font-weight:700;
+      <span style="padding:6px 14px;border-radius:2px;font-weight:700;
         {% if doc.status == step %}background:var(--navy);color:#fff{% elif ['Draft','Under Review','Approved','Archived'].index(step) < ['Draft','Under Review','Approved','Archived'].index(doc.status) %}background:#dcfce7;color:#15803d{% else %}background:#f3f4f6;color:#9ca3af{% endif %}">
         {{ step }}
       </span>
@@ -23,7 +23,7 @@
   <div>
     <div class="card">
       <div class="card-title">Document Content</div>
-      <div style="font-size:13.5px;line-height:1.8;color:#1f2937;white-space:pre-line;background:#fafbfe;border-radius:8px;padding:16px;border:1px solid var(--border)">{{ doc.content or '(No content)' }}</div>
+      <div style="font-size:13.5px;line-height:1.8;color:var(--ink);white-space:pre-line;background:var(--p2);border-radius:2px;padding:16px;border:1px solid var(--border)">{{ doc.content or '(No content)' }}</div>
       {% if doc.description %}
       <div style="margin-top:12px;font-size:12px;color:var(--muted)"><strong>Description:</strong> {{ doc.description }}</div>
       {% endif %}
@@ -69,12 +69,12 @@
         <div class="fg"><label>Approved By *</label><input type="text" name="approved_by" required placeholder="Accountable Manager"/></div>
         <div class="fg"><label>Effective Date</label><input type="date" name="effective_date" value="{{ now.strftime('%Y-%m-%d') }}"/></div>
         <div class="fg"><label>Review Due</label><input type="date" name="review_due"/></div>
-        <button type="submit" class="btn btn-nav btn-sm" style="background:#15803d">✓ Approve Document</button>
+        <button type="submit" class="btn btn-nav btn-sm" style="background:var(--fill-grn)">✓ Approve Document</button>
       </form>
       {% elif doc.status == 'Approved' %}
       <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Create a new revision of this document.</p>
       <details>
-        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--navy)">Create New Revision (REV{{ doc.version_num + 1 }})</summary>
+        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)">Create New Revision (REV{{ doc.version_num + 1 }})</summary>
         <form method="POST" action="/documents/{{ doc.id }}/revise" style="margin-top:10px">
           <div class="fg"><label>What Changed *</label><textarea name="change_summary" required rows="2" placeholder="Describe what was changed in this revision…"></textarea></div>
           <div class="fg"><label>Updated Content</label><textarea name="content" rows="8" style="font-size:12px">{{ doc.content }}</textarea></div>
@@ -92,12 +92,12 @@
       <div class="card-title">Version History</div>
       {% for v in versions %}
       <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px">
-        <a href="/documents/{{ v.id }}" style="color:#1d4ed8;font-family:monospace;font-size:11px">{{ v.id }}</a>
+        <a href="/documents/{{ v.id }}" style="color:var(--cy);font-family:'B612 Mono',monospace;font-size:12px">{{ v.id }}</a>
         <div style="display:flex;gap:6px;align-items:center">
           <span>{{ v.version }}</span>
-          {% if v.status=='Approved' %}<span class="badge b-green" style="font-size:9px">Approved</span>
-          {% elif v.status=='Archived' %}<span class="badge b-gray" style="font-size:9px">Archived</span>
-          {% else %}<span class="badge b-yellow" style="font-size:9px">{{ v.status }}</span>{% endif %}
+          {% if v.status=='Approved' %}<span class="badge b-green" style="font-size:12px">Approved</span>
+          {% elif v.status=='Archived' %}<span class="badge b-gray" style="font-size:12px">Archived</span>
+          {% else %}<span class="badge b-yellow" style="font-size:12px">{{ v.status }}</span>{% endif %}
         </div>
       </div>
       {% endfor %}
