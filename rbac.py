@@ -412,6 +412,9 @@ POLICY = [
     _r(r'/delete/spi-data/.*', 'spi.manage'),
     _r(r'/delete/moc/.*', 'moc.delete'),
     # printable records
+    # the report itself also checks the starting record and every linked record
+    _r(r'/pdf/integrated/.*', 'reports.hazard.view|reports.asr.view|reports.inbox|hazard.view|risk.view|'
+                             'actions.view_own|actions.view_department'),
     _r(r'/pdf/hazard-report/.*', 'reports.hazard.view|reports.inbox'),
     _r(r'/pdf/asr/.*', 'reports.asr.view|reports.inbox'),
     _r(r'/pdf/voluntary/.*', 'reports.voluntary.view|reports.inbox'),

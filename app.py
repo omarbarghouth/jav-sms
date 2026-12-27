@@ -2,6 +2,8 @@
 import re
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from sqlalchemy import text as _sa_text
+import storage
+from types import SimpleNamespace
 from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditCriterion, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
 try:
     from models import SPIEventLink
@@ -155,7 +157,7 @@ def _save_upload(field_name, prefix=''):
         return None
     from werkzeug.utils import secure_filename
     fname = f'{prefix}{secure_filename(f.filename)}'
-    f.save(os.path.join(app.config['UPLOAD_FOLDER'], fname))
+    storage.keep(f, fname, uploaded_by=session.get('admin_name', ''))
     return fname
 
 # ─── Config ───────────────────────────────────────────────────────────────────
@@ -233,6 +235,11 @@ def err_500(e):
     return render_template('error.html', code=500,
                            title='Internal Server Error',
                            message='Something went wrong. The safety team has been notified.'), 500
+
+@app.errorhandler(storage.Unavailable)
+def evidence_unavailable(e):
+    app.logger.error('evidence unavailable: %s', e)
+    return render_template('error.html', code=404, title='File not available', message=str(e)), 404
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 INTOLERABLE = {'5A','5B','5C','4A','4B','3A'}
@@ -1828,7 +1835,8 @@ def mobile_hazard():
                         fname = _sf(f'mobile_{rep.id}_{photo.filename}')
                         updir = app.config.get('UPLOAD_FOLDER', 'uploads')
                         os.makedirs(updir, exist_ok=True)
-                        photo.save(os.path.join(updir, fname))
+                        storage.keep(photo, fname, entity='hazard_report', entity_id=rep.id,
+                                     uploaded_by=rep.reporter or 'Reporter')
                 except Exception:
                     pass
             db.session.commit()
@@ -5053,6 +5061,8 @@ import ra_responsibilities
 risk_register_module.init_app(app, new_id, get_tolerance, _is_scoped, lambda: _user_dept_id(), require_login)
 ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
+from printing import routes as printing_routes
+printing_routes.init_app(app, require_login)
 
 
 def _named_on(rec, names):
@@ -6550,7 +6560,7 @@ def new_action():
             if ef and ef.filename and allowed_file(ef.filename):
                 from werkzeug.utils import secure_filename
                 evidence_filename = f"{new_id('EV')}_{secure_filename(ef.filename)}"
-                ef.save(os.path.join(app.config['UPLOAD_FOLDER'], evidence_filename))
+                storage.keep(ef, evidence_filename, uploaded_by=session.get('admin_name', ''))
 
         alert_month = int(f['spi_alert_month']) if f.get('spi_alert_month') else datetime.now().month
         alert_year  = int(f['spi_alert_year'])  if f.get('spi_alert_year')  else datetime.now().year
@@ -6732,7 +6742,7 @@ def update_action(aid):
         if ef and ef.filename and allowed_file(ef.filename):
             from werkzeug.utils import secure_filename
             fn = f"{a.id}_{secure_filename(ef.filename)}"
-            ef.save(os.path.join(app.config['UPLOAD_FOLDER'], fn))
+            storage.keep(ef, fn, entity='action', entity_id=a.id, uploaded_by=session.get('admin_name', ''))
             a.evidence_filename = fn
     if rbac.has('actions.verify'):
         a.owner        = f.get('owner', a.owner)
@@ -9320,8 +9330,7 @@ def spi_delete_indicator(iid):
 @require_login
 def spi_evidence_file(filename):
     """Serve uploaded evidence files."""
-    from flask import send_from_directory
-    return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+    return storage.send(filename, app.config['UPLOAD_FOLDER'])
 
 @app.route('/spi/indicators/<int:iid>/toggle', methods=['POST'])
 @require_login
@@ -9689,7 +9698,7 @@ def new_bulletin():
             if att and att.filename and allowed_file(att.filename):
                 from werkzeug.utils import secure_filename
                 ef = f'{bid}_{secure_filename(att.filename)}'
-                att.save(os.path.join(app.config['UPLOAD_FOLDER'], ef))
+                storage.keep(att, ef, uploaded_by=session.get('admin_name', ''))
         b = SafetyBulletin(id=bid, ref_number=f.get('ref_number',bid), title=f['title'],
             bulletin_type=f.get('bulletin_type','Bulletin'), severity=f.get('severity','Information'),
             department_id=int(f['department_id']) if f.get('department_id') else None,
@@ -9753,7 +9762,7 @@ def sp_newsletter_new():
             if att and att.filename and allowed_file(att.filename):
                 from werkzeug.utils import secure_filename
                 ef = f'{nid_str}_{secure_filename(att.filename)}'
-                att.save(os.path.join(app.config['UPLOAD_FOLDER'], ef))
+                storage.keep(att, ef, uploaded_by=session.get('admin_name', ''))
         n = SafetyNewsletter(ref_number=f.get('ref_number',nid_str), title=f['title'],
             issue_number=f.get('issue_number',''),
             department_id=int(f['department_id']) if f.get('department_id') else None,
@@ -10192,7 +10201,7 @@ def sp_campaign_new():
             if att and att.filename and allowed_file(att.filename):
                 from werkzeug.utils import secure_filename
                 ef = f'CAM_{secure_filename(att.filename)}'
-                att.save(os.path.join(app.config['UPLOAD_FOLDER'], ef))
+                storage.keep(att, ef, uploaded_by=session.get('admin_name', ''))
         sc = SafetyCampaign(title=f['title'], campaign_type=f.get('campaign_type','Monthly'),
             department_id=int(f['department_id']) if f.get('department_id') else None,
             start_date=f.get('start_date',''), end_date=f.get('end_date',''),
@@ -10226,7 +10235,7 @@ def sp_lesson_new():
             if att and att.filename and allowed_file(att.filename):
                 from werkzeug.utils import secure_filename
                 ef = f'{lid}_{secure_filename(att.filename)}'
-                att.save(os.path.join(app.config['UPLOAD_FOLDER'], ef))
+                storage.keep(att, ef, uploaded_by=session.get('admin_name', ''))
         ll = LessonLearned(ref_number=f.get('ref_number',lid), title=f['title'],
             category=f.get('category','Incident'),
             department_id=int(f['department_id']) if f.get('department_id') else None,
@@ -10418,7 +10427,7 @@ def sp_newsletter_edit(nid):
             if att and att.filename and allowed_file(att.filename):
                 from werkzeug.utils import secure_filename
                 fn = f'NL{n.id}_{secure_filename(att.filename)}'
-                att.save(os.path.join(app.config['UPLOAD_FOLDER'], fn))
+                storage.keep(att, fn, uploaded_by=session.get('admin_name', ''))
                 n.attachment = fn
         db.session.commit()
         flash('✓ Newsletter updated.', 'success')
@@ -11826,7 +11835,8 @@ def sag_action_detail(aid):
                         fname = sf(f'evidence_{aid}_{ev_file.filename}')
                         upload_dir = app.config.get('UPLOAD_FOLDER', 'uploads')
                         os.makedirs(upload_dir, exist_ok=True)
-                        ev_file.save(os.path.join(upload_dir, fname))
+                        storage.keep(ev_file, fname, entity='action', entity_id=aid,
+                                     uploaded_by=session.get('admin_name', ''))
                         a.evidence_filename = fname
                     else:
                         flash(f'⚠ File type .{ext} not allowed.', 'error')
@@ -12983,7 +12993,7 @@ def save_checklist(sid):
             if ef and ef.filename and allowed_file(ef.filename):
                 from werkzeug.utils import secure_filename
                 fn = f'CL{item.id}_{secure_filename(ef.filename)}'
-                ef.save(os.path.join(app.config['UPLOAD_FOLDER'], fn))
+                storage.keep(ef, fn, uploaded_by=session.get('admin_name', ''))
                 item.evidence_filename = fn
 
         # Auto-create Finding when answer flips to 'No' and no finding yet
@@ -13300,7 +13310,7 @@ def finding_detail(fid):
                 if ef and ef.filename and allowed_file(ef.filename):
                     from werkzeug.utils import secure_filename
                     fname = f"{fid}_{secure_filename(ef.filename)}"
-                    ef.save(os.path.join(app.config['UPLOAD_FOLDER'], fname))
+                    storage.keep(ef, fname, uploaded_by=session.get('admin_name', ''))
                     new_files.append(fname)
             if new_files:
                 existing = [x for x in (finding.evidence_files or '').split(',') if x]
@@ -16396,21 +16406,7 @@ def _gen_by():
 @app.route('/pdf/hazard-report/<rid>')
 @require_login
 def pdf_route_hazard_report(rid):
-    if not _PDF_ENGINE:
-        return _pdf_unavailable()
-    hr         = HazardReport.query.get_or_404(rid)
-    hazard     = Hazard.query.get(hr.hazard_id) if hr.hazard_id else None
-    actions    = Action.query.filter_by(hazard_id=hr.hazard_id).all() if hr.hazard_id else []
-    # ActionHistory is per-action (no hazard_id col) — collect via action IDs
-    _aids      = [a.id for a in actions]
-    history    = (ActionHistory.query
-                  .filter(ActionHistory.action_id.in_(_aids))
-                  .order_by(ActionHistory.changed_at.asc()).all()) if _aids else []
-    risks      = Risk.query.filter_by(hazard_id=hr.hazard_id).all() if hr.hazard_id else []
-    inv        = Investigation.query.filter_by(hazard_id=hr.hazard_id).first() if hr.hazard_id else None
-    ra         = RiskAssessment.query.filter_by(hazard_id=hr.hazard_id).first() if hr.hazard_id else None
-    pdf_bytes  = pdf_hazard_report(hr, hazard, actions, history, risks, inv, ra, generated_by=_gen_by())
-    return _pdf_response(pdf_bytes, f'HR-{rid}.pdf')
+    return printing_routes.single('hazard-report', rid)
 
 
 # ── 2. AIR SAFETY REPORT PDF ────────────────────────────────────────────────
@@ -16445,35 +16441,14 @@ def pdf_route_investigation(inv_id):
 @app.route('/pdf/risk-assessment/<ra_id>')
 @require_login
 def pdf_route_risk_assessment(ra_id):
-    if not _PDF_ENGINE:
-        return _pdf_unavailable()
-    try:
-        ra         = RiskAssessment.query.get_or_404(ra_id)
-        hazard     = Hazard.query.get(ra.hazard_id) if ra.hazard_id else None
-        rows       = RARow.query.filter_by(assessment_id=ra_id).order_by(RARow.seq_num).all()
-        mitigations= RAMitigation.query.filter_by(assessment_id=ra_id).all()
-        reviews    = RAReview.query.filter_by(assessment_id=ra_id).order_by(RAReview.date_completed).all()
-        pdf_bytes  = pdf_risk_assessment(ra, hazard, rows, mitigations, reviews, generated_by=_gen_by())
-        ctrl = getattr(ra, 'control_number', ra_id) or ra_id
-        return _pdf_response(pdf_bytes, f'RA-{ctrl}.pdf')
-    except Exception as e:
-        import traceback
-        app.logger.error(f'RA PDF error for {ra_id}: {traceback.format_exc()}')
-        flash(f'⚠ PDF generation error: {str(e)[:200]}', 'error')
-        return redirect(url_for('ra_detail', ra_id=ra_id))
+    return printing_routes.single('risk-assessment', ra_id)
 
 
 # ── 5. ACTION / CORRECTIVE ACTION PDF ───────────────────────────────────────
 @app.route('/pdf/action/<aid>')
 @require_login
 def pdf_route_action(aid):
-    if not _PDF_ENGINE:
-        return _pdf_unavailable()
-    action    = Action.query.get_or_404(aid)
-    history   = ActionHistory.query.filter_by(action_id=aid).order_by(
-                    ActionHistory.changed_at.asc()).all()
-    pdf_bytes = pdf_action(action, history, generated_by=_gen_by())
-    return _pdf_response(pdf_bytes, f'ACT-{aid}.pdf')
+    return printing_routes.single('action', aid)
 
 
 # ── 6. MANAGEMENT OF CHANGE PDF ─────────────────────────────────────────────
@@ -16613,7 +16588,15 @@ def pdf_route_training(tid):
     if not _PDF_ENGINE:
         return _pdf_unavailable()
     training  = Training.query.get_or_404(tid)
-    pdf_bytes = pdf_training(training, generated_by=_gen_by())
+    # one person's record: every course held under the same name or staff number, in the same department
+    same = (Training.employee_id == training.employee_id) if training.employee_id else (Training.employee_name == training.employee_name)
+    rows = Training.query.filter(same, Training.department_id == training.department_id).order_by(Training.training_date).all()
+    person = SimpleNamespace(id=str(training.employee_id or training.id), full_name=training.employee_name or '—',
+                             department=training.department, position=training.position or '—')
+    records = [SimpleNamespace(course_code=r.course_code, course_name=r.training_program or r.training_type,
+                               training_date=r.completion_date or r.training_date or r.scheduled_date,
+                               expiry_date=r.expiry_date, status=r.status, provider=r.instructor) for r in rows]
+    pdf_bytes = pdf_training(person, records, generated_by=_gen_by())
     return _pdf_response(pdf_bytes, f'TRN-{tid}.pdf')
 
 
@@ -16635,8 +16618,18 @@ def pdf_route_audit_finding(fid):
 def pdf_route_spi_summary():
     if not _PDF_ENGINE:
         return _pdf_unavailable()
-    indicators  = SPIIndicator.query.filter_by(active=True).all()
-    pdf_bytes   = pdf_spi_summary(indicators, generated_by=_gen_by())
+    rows = []
+    for ind in SPIIndicator.query.filter_by(active=True).order_by(SPIIndicator.code).all():
+        data = sorted((d for d in ind.data_entries if d.value is not None), key=lambda d: (d.year, d.month))
+        values = [d.value for d in data]
+        status = _spi_status(values[-1], ind, values)[0].split(' ', 1)[-1] if values else 'No data'
+        trend = '—'
+        if len(values) > 1:
+            trend = 'Up' if values[-1] > values[-2] else 'Down' if values[-1] < values[-2] else 'Level'
+        rows.append(SimpleNamespace(id=ind.id, code=ind.code or str(ind.id), name=ind.name, target=ind.spt_target,
+                                    actual=round(values[-1], 2) if values else None, trend=trend,
+                                    performance_status=status, status=status))
+    pdf_bytes   = pdf_spi_summary(rows, None, generated_by=_gen_by())
     return _pdf_response(pdf_bytes, 'SPI-Summary.pdf')
 
 
@@ -18135,6 +18128,19 @@ def seed():
     audit_module.number_existing_audits()
     rbac.migrate(app)
     task_module.backfill(app)
+    with app.app_context():
+        try:
+            _disk = [a.evidence_filename for a in Action.query.filter(Action.evidence_filename.isnot(None)).all()]
+            _disk += [c.evidence_filename for c in AuditChecklist.query.filter(AuditChecklist.evidence_filename.isnot(None)).all()]
+            _disk += [n.strip() for f_ in AuditFinding.query.filter(AuditFinding.evidence_files.isnot(None)).all()
+                      for n in f_.evidence_files.split(',')]
+            for _model in (SafetyBulletin, SafetyNewsletter, SafetyCampaign, LessonLearned):
+                _disk += [r.attachment for r in _model.query.filter(_model.attachment.isnot(None)).all()]
+            _disk += [n for t in Training.query.all() for n in (t.certificate, t.evidence) if n]
+            storage.import_disk_files(app.config['UPLOAD_FOLDER'], _disk)
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('could not copy older files into permanent storage')
     _close_fully_actioned_hazards()
 
 with app.app_context():

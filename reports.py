@@ -176,7 +176,6 @@ class _AviaHeader:
         canvas.drawString(MARGIN, h - 16*mm, 'Safety Management System')
         canvas.setFillColor(HexColor('#64748B'))
         canvas.setFont('Helvetica', 6.5)
-        canvas.drawString(MARGIN, h - 21.5*mm, 'ICAO Annex 19 Compliant')
 
         # Center: Document type
         canvas.setFillColor(C_WHITE)
@@ -533,8 +532,9 @@ def _cover_banner(title, ref, doc_type, status, dept, date_str,
 
 
 def _risk_matrix_cell(code, S):
+    # the same lists the application rates risks with (app.INTOLERABLE / app.TOLERABLE)
     INTOLER = {'5A','5B','5C','4A','4B','3A'}
-    TOLER   = {'4C','3B','3C','2A','2B','5D','4D'}
+    TOLER   = {'5D','5E','4C','4D','4E','3B','3C','3D','2A','2B','2C','1A'}
     if code in INTOLER:
         return Paragraph(code, S['risk_high'])
     if code in TOLER:

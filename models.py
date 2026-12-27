@@ -910,9 +910,29 @@ class AuditFile(db.Model):
     entity_id    = db.Column(db.String(40))
     filename     = db.Column(db.String(200))
     content_type = db.Column(db.String(100))
-    data         = db.deferred(db.Column(db.LargeBinary))
+    _data        = db.deferred(db.Column('data', db.LargeBinary))   # empty when the bytes are in the bucket
     uploaded_by  = db.Column(db.String(100))
     uploaded_at  = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def data(self):
+        import storage
+        return storage.content(self)
+
+    @data.setter
+    def data(self, value):
+        self._data = value
+
+
+class FileObject(db.Model):
+    """Where the content of an evidence file is kept, with its size and checksum."""
+    __tablename__ = 'file_objects'
+    file_id     = db.Column(db.Integer, primary_key=True, autoincrement=False)   # audit_files.id
+    backend     = db.Column(db.String(10), nullable=False, default='database')   # database / s3
+    object_key  = db.Column(db.String(300))
+    size        = db.Column(db.Integer)
+    sha256      = db.Column(db.String(64))
+    stored_name = db.Column(db.String(255), index=True)     # the name a record refers to the file by
 
 
 class AuditSchedule(db.Model):
