@@ -1001,8 +1001,18 @@ def workspace():
         team = dict(title=title, counts=count(seen),
                     people=sorted(people, key=lambda p: (-p['overdue'], p['name']))[:50])
     notices = AuditNotification.query.filter_by(user_id=u.id, is_read=False)
+    live = sorted([t for t in mine if t.status != DONE], key=lambda t: t.due_date or '9999')
+    lanes = []
+    for title, kind, test in [
+            ('Overdue', 'red', is_overdue),
+            ('Needs a change', 'amb', lambda t: t.status == RETURNED and not is_overdue(t)),
+            ('In hand', 'cy', lambda t: t.status in (ASSIGNED, PROGRESS) and not is_overdue(t)),
+            ('With the reviewer', 'vio', lambda t: t.status == PENDING)]:
+        rows = [t for t in live if test(t)]
+        lanes.append(dict(title=title, kind=kind, total=len(rows),
+                          rows=[dict(t=t, days=days_left(t)) for t in rows[:4]]))
     return dict(
-        mine=count(mine), team=team,
+        mine=count(mine), team=team, lanes=lanes,
         to_review=sum(1 for t in seen if t.status == PENDING and can_review(t)) if rbac.has('tasks.review') else None,
         upcoming=sorted([t for t in mine if t.due_date and t.status not in (DONE, PENDING)],
                         key=lambda t: t.due_date)[:5],
@@ -1012,11 +1022,21 @@ def workspace():
             TaskEvent.by == actor()).order_by(TaskEvent.id.desc()).limit(5).all())
 
 
+def header_alerts():
+    """Unread notifications for the alerts button in the page header."""
+    u = me() if session.get('admin_logged_in') else None
+    if not u:
+        return dict(count=0, notices=[])
+    q = AuditNotification.query.filter_by(user_id=u.id, is_read=False)
+    return dict(count=q.count(), notices=q.order_by(AuditNotification.id.desc()).limit(5).all())
+
+
 def init_app(app, send_email):
     global _send_email
     _send_email = send_email
     app.register_blueprint(tasks)
     app.jinja_env.globals['task_workspace'] = workspace
+    app.jinja_env.globals['header_alerts'] = header_alerts
     event.listen(db.session, 'after_flush', _collect)
 
     @app.after_request

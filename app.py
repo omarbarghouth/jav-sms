@@ -5576,7 +5576,18 @@ def dashboard():
     except Exception:
         db.session.rollback()
 
+    # Risk matrix counts: residual level, or the initial one where no residual is recorded
+    matrix = {}
+    try:
+        for res, ini in db.session.query(Risk.residual_risk_index, Risk.initial_risk_index).all():
+            key = (res or ini or '').strip().upper()
+            if key:
+                matrix[key] = matrix.get(key, 0) + 1
+    except Exception:
+        db.session.rollback()
+
     return render_template('dashboard/dashboard.html',
+        matrix=matrix,
         # Hazards
         total_haz=total_haz, open_haz=open_haz, intol=intol,
         asr_cnt=asr_cnt, hr_cnt=hr_cnt,
