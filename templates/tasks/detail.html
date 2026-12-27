@@ -29,6 +29,9 @@
 <div class="au-card"><h3>Your work</h3><div class="au-body">
   {% if src and src.root_cause %}<label class="au-lbl">Root cause</label><textarea name="root_cause" rows="3">{{ root_cause }}</textarea>{% endif %}
   <label class="au-lbl" style="margin-top:8px">{{ src.text_label if src else 'Work done / comments' }} *</label><textarea name="work_text" rows="5">{{ t.work_text or '' }}</textarea>
+  {% if t.source_type == 'action' %}<div class="au-grid" style="margin-top:8px">
+    <div><label>Actual completion date</label><input type="date" name="done_date"/></div></div>
+  <label class="au-lbl" style="margin-top:8px">If it cannot be completed, explain why</label><textarea name="blocked_reason" rows="2"></textarea>{% endif %}
   <label class="au-lbl" style="margin-top:8px">Evidence (PDF, Word, Excel, images){{ ' *' if t.evidence_required }}</label><input type="file" name="evidence" multiple/>
   <div style="margin-top:12px;display:flex;gap:8px">
     <button class="btn btn-sm" type="submit" name="do" value="save">Save progress</button>
