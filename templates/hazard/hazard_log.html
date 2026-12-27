@@ -50,7 +50,7 @@
       <td>{{ open_act or '—' }}</td>
       <td><span class="badge {{ 'b-red' if h.status=='Open' else 'b-yellow' if h.status=='Under Assessment' else 'b-blue' if h.status in ('Actioned','Awaiting Safety Approval') else 'b-green' if h.status in ('Controlled','Closed') else 'b-gray' }}">{{ h.status }}</span></td>
       <td style="white-space:nowrap">
-        {% if h.linked_report_id %}<a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank" class="btn btn-xs" title="ICAO PDF">PDF</a>{% endif %}
+        {% if h.linked_report_id %}<a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank" class="btn btn-xs" title="Hazard report as a PDF">PDF</a>{% endif %}
         <form method="POST" action="/delete/hazard/{{ h.id }}" style="display:inline" onsubmit="return confirm('Delete Hazard {{ h.id }}?\nLinked Risks, Controls and Actions will also be removed.')">
           <button type="submit" class="btn btn-xs btn-danger" aria-label="Delete {{ h.id }}">Delete</button></form></td>
     </tr>

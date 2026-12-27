@@ -15,9 +15,10 @@
     <a href="/srm-dashboard" style="color:var(--vio);font-size:12px;font-weight:700">SRM Dashboard →</a>
   </div>
   <div style="display:flex;gap:7px">
+    <a href="/pdf/integrated/hazard/{{ h.id }}?view=1" target="_blank" class="btn btn-sm btn-outline">Full record PDF</a>
     {% if h.linked_report_id %}
     <a href="/pdf/hazard-report/{{ h.linked_report_id }}" target="_blank"
-       class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">ICAO PDF</a>
+       class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">PDF report</a>
     {% endif %}
     <form method="POST" action="/delete/hazard/{{ h.id }}" style="display:inline"
           onsubmit="return confirm('Delete Hazard {{ h.id }}?')">

@@ -21,7 +21,8 @@
   </div>
   <div style="display:flex;gap:7px;flex-wrap:wrap">
     <a href="/actions/{{ a.id }}/report" target="_blank" class="btn btn-sm" style="background:var(--fill-grn);color:#fff">Print</a>
-    <a href="/pdf/action/{{ a.id }}" target="_blank" class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">ICAO PDF</a>
+    <a href="/pdf/action/{{ a.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">PDF report</a>
+    <a href="/pdf/integrated/action/{{ a.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#fff" title="Report, assessment, actions, evidence, reviews and closure in one PDF">Full record PDF</a>
     {% if a.status == 'Closed' %}
     <form method="POST" action="/actions/{{ a.id }}/update" onsubmit="return confirm('Reopen this action?')" style="display:inline">
       <input type="hidden" name="status" value="Open"/>

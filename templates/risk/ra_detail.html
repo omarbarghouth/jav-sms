@@ -6,7 +6,8 @@
   <div style="display:flex;gap:8px;align-items:center">
     <a href="/risk-register" class="btn btn-outline">Risk Register</a>
     <a href="/risk-assessments/{{ ra.id }}/print" target="_blank" class="btn btn-nav" style="background:var(--fill-grn)">Print / Export PDF</a>
-    <a href="/pdf/risk-assessment/{{ ra.id }}" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="ICAO/IOSA Controlled Document PDF">ICAO PDF</a>
+    <a href="/pdf/risk-assessment/{{ ra.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="This record as a PDF">PDF report</a>
+    <a href="/pdf/integrated/risk-assessment/{{ ra.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#fff" title="Report, assessment, actions, evidence, reviews and closure in one PDF">Full record PDF</a>
     {% if ra.hazard %}<a href="/hazard-log/{{ ra.hazard.id }}" style="color:var(--muted);font-size:13px">Hazard: {{ ra.hazard.id }}</a>{% endif %}
   </div>
 </div>
