@@ -1,1 +1,1 @@
-{% import "ui/macros.html" as ui with context %}{{ ui.link('/tasks', 'My Tasks', 'tasks', task_unread or task_open, not task_unread) }}
+{% import "ui/macros.html" as ui with context %}{{ ui.link('/tasks', 'My Tasks', 'tasks', task_unread or task_open, not task_unread) }}{% set ra_open = ra_nav() %}{% if ra_open is not none %}{{ ui.link('/tasks/risk-assessments', 'My Risk Assessments', 'risk', ra_open, True) }}{% endif %}

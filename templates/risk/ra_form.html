@@ -211,6 +211,35 @@
     </div>
   </div>
 
+  {% if ra_can_assign() %}
+  {% set managers = ra_managers() %}
+  <div class="card" style="max-width:860px;margin-bottom:18px">
+    <div class="card-title">Assign to a Responsible Manager (optional)</div>
+    <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">The manager is chosen from the <strong>Department Responsible</strong> above. Leave empty to save without an assignment.</p>
+    <div class="g2">
+      <div class="fg"><label for="ra-manager">Responsible Manager</label>
+        <select name="ra_manager_id" id="ra-manager"><option value="">Not assigned</option></select>
+        <div id="ra-manager-note" style="font-size:12px;color:var(--amb)"></div></div>
+      <div class="fg"><label>Assignment Due Date</label><input type="date" name="ra_due_date"/></div>
+    </div>
+    <div class="fg"><label>Assignment Instructions / Comments</label><textarea name="ra_instructions" rows="2"></textarea></div>
+  </div>
+  <script>
+  (function(){
+    const byDept = {{ managers|tojson }};
+    const dept = document.querySelector('#ra-form [name=department_id]'), pick = document.getElementById('ra-manager');
+    function fill(){
+      const list = byDept[dept.value] || [];
+      pick.length = 1;
+      list.forEach(([id, name]) => pick.add(new Option(name, id)));
+      document.getElementById('ra-manager-note').textContent =
+        dept.value && !list.length ? 'This department has no manager account yet.' : '';
+    }
+    dept.addEventListener('change', fill); fill();
+  })();
+  </script>
+  {% endif %}
+
   <button type="submit" class="btn btn-nav" style="font-size:15px;padding:12px 32px">
     Submit Risk Assessment
   </button>

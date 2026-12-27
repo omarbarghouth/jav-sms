@@ -1,0 +1,39 @@
+{% set p = ra_panel(ra) %}
+<div class="card" id="assignment" style="margin-bottom:18px">
+  <div class="card-title">Responsible Manager assignment</div>
+  <p style="font-size:13px;margin:0 0 10px">
+    {% if p.manager %}Assigned to <strong>{{ p.manager.full_name or p.manager.username }}</strong>{% if p.a.due_date %} · due {{ p.a.due_date }}{% endif %}{% if p.task %} · {{ p.task.status }} · <a href="/tasks/{{ p.task.id }}">{{ p.task.ref }}</a>{% endif %}
+    {% else %}<span class="badge b-gray">Unassigned</span>{% endif %}
+  </p>
+  {% if p.allowed %}
+  <form method="POST" action="/risk-assessments/{{ ra.id }}/assignment">
+    <div class="g3">
+      <div class="fg"><label>Responsible Manager</label>
+        <select name="ra_manager_id"><option value="">Not assigned</option>
+          {% for id, name in p.managers %}<option value="{{ id }}" {{ 'selected' if p.manager and p.manager.id==id }}>{{ name }}</option>{% endfor %}</select>
+        {% if not p.managers %}<div style="font-size:12px;color:var(--amb)">This department has no manager account yet.</div>{% endif %}</div>
+      <div class="fg"><label>Due date</label><input type="date" name="ra_due_date" value="{{ p.a.due_date if p.a else '' }}"/></div>
+      <div class="fg"><label>Instructions / Comments</label><textarea name="ra_instructions" rows="1">{{ p.a.instructions if p.a else '' }}</textarea></div>
+    </div>
+    {% if p.measures %}
+    <details style="margin:6px 0 10px"><summary style="font-size:13px;font-weight:700">Give a mitigation measure to a different person ({{ p.measures|length }})</summary>
+      {% for m in p.measures %}
+      <div class="g3" style="margin-top:8px">
+        <div style="font-size:12.5px">SEQ {{ m.row.seq_num }}: {{ m.mit.mitigation }}<div class="mc-muted">{{ m.action.id }} · {{ m.status }}</div></div>
+        <div class="fg" style="margin:0"><label>Owner</label><select name="measure_owner_{{ m.action.id }}" {{ 'disabled' if m.action.status in ('Closed','Effectiveness Verification') }}>
+          <option value="">The Responsible Manager</option>
+          {% for u in p.people %}<option value="{{ u.id }}" {{ 'selected' if m.owner and m.owner in (u.full_name, u.username) }}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+        <div class="fg" style="margin:0"><label>Due date</label><input type="date" name="measure_due_{{ m.action.id }}" value="{{ m.action.due_date or '' }}"/></div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+    <button class="btn btn-nav btn-sm" type="submit">{{ 'Update assignment' if p.a else 'Assign' }}</button>
+  </form>
+  {% endif %}
+  {% if p.history %}
+  <details style="margin-top:10px"><summary style="font-size:13px">Assignment history ({{ p.history|length }})</summary>
+    {% for e in p.history %}<div style="font-size:12px;margin-top:4px"><span class="mc-muted">{{ e.at.strftime('%Y-%m-%d %H:%M') if e.at else '' }} · {{ e.by }}</span> <strong>{{ e.event }}</strong> {{ (e.detail or '')|truncate(160) }}</div>{% endfor %}
+  </details>
+  {% endif %}
+</div>

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% import "tasks/_macros.html" as m %}
 {% import "ui/register.html" as reg %}
-{% block title %}{{ 'Department Assignments' if scope=='team' else 'My Tasks' }}{% endblock %}
+{% block title %}{{ 'Department Assignments' if scope=='team' else 'My Risk Assessments' if scope=='ra' else 'My Tasks' }}{% endblock %}
 {% block content %}{% include "auditm/_style.html" %}
 <div class="mc-ph">
-  <div><h2>{{ 'Assignments overview' if scope=='team' else 'My Assigned Tasks' }}</h2>
-    <div class="mc-muted">{{ 'Responsibilities assigned to people' if scope=='team' else 'Everything assigned to you, from all modules' }}</div></div>
+  <div><h2>{{ 'Assignments overview' if scope=='team' else 'My Risk Assessments' if scope=='ra' else 'My Assigned Tasks' }}</h2>
+    <div class="mc-muted">{{ 'Responsibilities assigned to people' if scope=='team' else 'Risk assessments assigned to you. They are also in My Tasks.' if scope=='ra' else 'Everything assigned to you, from all modules' }}</div></div>
   {% if may('tasks.view_department|tasks.view_all') %}
   <a class="btn btn-sm" href="{{ '/tasks' if scope=='team' else '/tasks/team' }}">{{ 'My Tasks' if scope=='team' else 'Assignments overview' }}</a>{% endif %}
 </div>
@@ -17,7 +17,7 @@
 </div></div>{% endif %}
 
 <div class="tiles">
-  {% for key,label,_ in filters %}{% set short = label.replace('My ','') %}
+  {% for key,label,_ in filters %}{% set short = label.replace('My ','') %}{% if scope=='ra' %}{% set label = {'open':'Open Assessments','all':'Assigned to me'}.get(key, label) %}{% endif %}
   <a class="tile {{ 'red' if key=='overdue' and counts[key] else 'amb' if key in ('pending','returned') and counts[key] }}" href="?{{ dict(keep, f=key)|urlencode }}" {{ 'aria-current=page'|safe if current==key }}>
     <span>{{ short if scope=='team' else label }}</span><b>{{ counts[key] }}</b></a>{% endfor %}
 </div>

@@ -24,7 +24,7 @@
       <thead>
         <tr>
           <th>Control No.</th><th>Title</th><th>Department</th>
-          <th>Assessor</th><th>Date</th><th>Review Date</th>
+          <th>Assessor</th><th>Responsible Manager</th><th>Date</th><th>Review Date</th>
           <th>Risk Level (Before)</th><th>Risk Level (After)</th>
           <th>Rows</th><th>Status</th><th></th>
         </tr>
@@ -36,6 +36,7 @@
           <td style="max-width:180px;font-size:12px;font-weight:600">{{ ra.title }}</td>
           <td>{{ ra.department.code if ra.department else '—' }}</td>
           <td style="font-size:12px">{{ ra.responsible_name }}</td>
+          <td style="font-size:12px">{% set p = ra_panel(ra) %}{% if p.manager %}{{ p.manager.full_name or p.manager.username }}<div class="mc-muted">{{ p.task.status if p.task else '' }}</div>{% else %}<span class="badge b-gray">Unassigned</span>{% endif %}</td>
           <td style="font-size:12px">{{ ra.assessment_date }}</td>
           <td style="font-size:12px;{% if ra.next_review_date and ra.next_review_date < now.strftime('%Y-%m-%d') %}color:var(--red);font-weight:700{% endif %}">
             {{ ra.next_review_date or '—' }}
