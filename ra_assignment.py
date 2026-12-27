@@ -165,6 +165,33 @@ def task_of(a):
 
 # ── Task source ──────────────────────────────────────────────────────────────
 
+def fill_names(ra):
+    """Actions of an assigned assessment that name nobody get the Responsible Manager's name.
+    Only blanks are filled; a name somebody entered is never replaced."""
+    a = lead_of(ra.id) if ra is not None else None
+    manager = db.session.get(User, a.manager_id) if a and a.manager_id else None
+    if not manager:
+        return 0
+    done = 0
+    for m in measures(ra):
+        act, mit = m['action'], m['mit']
+        if m['owner'] or act.status == 'Closed' or (mit.responsible_manager or '').strip() not in ('', T.person(manager)):
+            continue
+        act.owner = mit.responsible_manager = T.person(manager)
+        act.department_id = act.department_id or ra.department_id
+        done += 1
+    return done
+
+
+def fill_all_names():
+    total = 0
+    for a in RAAssignment.query.filter(RAAssignment.manager_id.isnot(None)).all():
+        total += fill_names(a.assessment)
+    if total:
+        db.session.commit()
+    return total
+
+
 class RASource(T.Source):
     label, model, person_column = 'Risk Assessment', RAAssignment, False
     text_label = 'Implementation comments'
@@ -191,6 +218,7 @@ class RASource(T.Source):
 
     def prepare(self, o, t, step):
         """Save each measure's progress and evidence; say what is still needed before submitting."""
+        fill_names(o.assessment)
         missing, mine = [], [m for m in measures(o.assessment) if m['mine']]
         for m in mine:
             act = m['action']

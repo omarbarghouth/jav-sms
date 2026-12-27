@@ -18130,6 +18130,12 @@ def seed():
     task_module.backfill(app)
     with app.app_context():
         try:
+            ra_assignment.fill_all_names()
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('could not fill missing Responsible Manager names')
+    with app.app_context():
+        try:
             _disk = [a.evidence_filename for a in Action.query.filter(Action.evidence_filename.isnot(None)).all()]
             _disk += [c.evidence_filename for c in AuditChecklist.query.filter(AuditChecklist.evidence_filename.isnot(None)).all()]
             _disk += [n.strip() for f_ in AuditFinding.query.filter(AuditFinding.evidence_files.isnot(None)).all()

@@ -187,6 +187,10 @@ def after_assessment_save(ra_id, edited_row_id=None):
         row = db.session.get(RARow, edited_row_id)
         if row and row.assessment_id == ra.id and (row.further_mitigations or '').strip():
             ensure_action(row, row.further_mitigations.strip())
+    if ra.assignment_rec:
+        import ra_assignment
+        db.session.flush()
+        ra_assignment.fill_names(ra)
     db.session.commit()
 
 
