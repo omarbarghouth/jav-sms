@@ -435,6 +435,7 @@
     {% if existing_mit %}
     <div style="background:var(--bgrn);border:1px solid var(--grn);border-radius:2px;padding:8px 12px;margin-bottom:10px;font-size:12px;color:var(--grn)">
       ✓ Mitigation already saved: {{ existing_mit.mitigation[:80] }}
+      {% for x in ra_responsibilities(ra) if x.row_id == row.id and x.action_id %}<div style="color:var(--ink)">{{ x.action_id }} · {{ x.manager or 'No manager yet' }} · due {{ x.due or '—' }} · {{ x.status }}</div>{% endfor %}
     </div>
     {% else %}
     <div class="fg" style="margin-bottom:10px"><label>Further Mitigation Measures {% if row.risk_tolerance_initial=='INTOLERABLE' %}<span style="color:var(--red)">* Required (Intolerable Risk)</span>{% endif %}</label>

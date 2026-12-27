@@ -817,35 +817,8 @@ function toggleEditCtrl(id){
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCtrlModal();});
 </script>
 
-<!-- PAGE 4 — Mitigation Implementation -->
-{% if ra.mitigations %}
-<div class="card" style="margin-bottom:18px">
-  <div class="card-title">Implementation of Mitigations Responsibilities</div>
-  <div class="tbl-wrap">
-    <table>
-      <thead><tr>
-        <th>Hazard Seq #</th><th>Mitigation</th><th>Responsible Manager</th><th>Due Date</th><th>Action ID</th><th>Status</th>
-      </tr></thead>
-      <tbody>
-        {% for m in ra.mitigations %}
-        <tr>
-          <td style="text-align:center;font-weight:800">{{ m.hazard_seq }}</td>
-          <td style="max-width:280px">{{ m.mitigation }}</td>
-          <td>{{ m.responsible_manager or '—' }}</td>
-          <td style="font-size:12px">{{ m.due_date or '—' }}</td>
-          <td>{% if m.action_id %}<a href="/actions" class="mono" style="font-size:12px;color:var(--cy)">{{ m.action_id }}</a>{% else %}—{% endif %}</td>
-          <td>
-            {% if m.status=='Completed' %}<span class="badge b-green">Completed</span>
-            {% elif m.status=='In Progress' %}<span class="badge b-blue">In Progress</span>
-            {% else %}<span class="badge b-yellow">Open</span>{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-{% endif %}
+<!-- PAGE 4 — Mitigation Implementation (from the linked Action records) -->
+{% include "risk/_ra_responsibilities.html" %}
 
 <!-- PAGE 5 — Risk Mitigation Review -->
 <div class="card" style="margin-bottom:18px">

@@ -22,7 +22,7 @@
         <div style="font-size:12.5px">SEQ {{ m.row.seq_num }}: {{ m.mit.mitigation }}<div class="mc-muted">{{ m.action.id }} · {{ m.status }}</div></div>
         <div class="fg" style="margin:0"><label>Owner</label><select name="measure_owner_{{ m.action.id }}" {{ 'disabled' if m.action.status in ('Closed','Effectiveness Verification') }}>
           <option value="">The Responsible Manager</option>
-          {% for u in p.people %}<option value="{{ u.id }}" {{ 'selected' if m.owner and m.owner in (u.full_name, u.username) }}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+          {% for u in p.people %}<option value="{{ u.id }}" {{ 'selected' if not m.mine and m.owner in (u.full_name, u.username) }}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
         <div class="fg" style="margin:0"><label>Due date</label><input type="date" name="measure_due_{{ m.action.id }}" value="{{ m.action.due_date or '' }}"/></div>
       </div>
       {% endfor %}

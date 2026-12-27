@@ -229,27 +229,30 @@
 <p style="color:#9ca3af;font-size:9pt;padding:8px">No risk assessment rows recorded.</p>
 {% endif %}
 
-<!-- Page 4: Mitigation Responsibilities -->
-{% if ra.mitigations %}
+<!-- Page 4: Mitigation Responsibilities (from the linked Action records) -->
+{% set lines = ra_responsibilities(ra) %}
+{% if lines %}
 <div class="section-title">IMPLEMENTATION OF MITIGATIONS RESPONSIBILITIES</div>
 <table class="mit-table">
   <thead>
     <tr>
       <th style="width:60px">Hazard Seq #</th>
       <th>Mitigations</th>
-      <th style="width:160px">Responsible Manager</th>
+      <th style="width:150px">Responsible Manager</th>
       <th style="width:90px">Due Date</th>
+      <th style="width:90px">Action ID</th>
       <th style="width:80px">Status</th>
     </tr>
   </thead>
   <tbody>
-    {% for m in ra.mitigations %}
+    {% for m in lines %}
     <tr>
-      <td style="text-align:center;font-weight:700">{{ m.hazard_seq }}</td>
+      <td style="text-align:center;font-weight:700">{{ m.seq }}</td>
       <td>{{ m.mitigation or '—' }}</td>
-      <td>{{ m.responsible_manager or '—' }}</td>
-      <td>{{ m.due_date or '—' }}</td>
-      <td><strong style="color:{% if m.status=='Closed' %}#15803d{% elif m.status=='Overdue' %}#dc2626{% else %}#d97706{% endif %}">{{ m.status }}</strong></td>
+      <td>{{ m.manager or '—' }}</td>
+      <td>{{ m.due or '—' }}</td>
+      <td>{{ m.action_id or '—' }}</td>
+      <td><strong style="color:{% if m.status=='Closed' %}#15803d{% elif m.status=='Overdue' or not m.status %}#dc2626{% else %}#d97706{% endif %}">{{ m.status or 'Not linked' }}</strong></td>
     </tr>
     {% endfor %}
   </tbody>

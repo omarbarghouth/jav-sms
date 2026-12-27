@@ -1,0 +1,30 @@
+<div class="card" id="responsibilities" style="margin-bottom:18px">
+  <div class="card-title">Implementation of Mitigations Responsibilities</div>
+  <div id="resp-body">{% include "risk/_ra_responsibilities_table.html" %}</div>
+</div>
+<script>
+(function(){
+  const box = document.getElementById('resp-body'), url = '/risk-assessments/{{ ra.id }}/responsibilities';
+  let last = null;
+  async function refresh(){
+    if (document.hidden || box.contains(document.activeElement)) return;
+    try {
+      const r = await fetch(url, {cache: 'no-store', redirect: 'manual'});
+      if (!r.ok) return;
+      const html = await r.text();
+      // forms in the page get their CSRF field on load, so only swap when the data really changed
+      if (last !== null && html !== last) swap(html);
+      last = html;
+    } catch (e) {}
+  }
+  function swap(html){
+    const token = document.querySelector('[name=csrf_token]');
+    box.innerHTML = html;
+    if (token) box.querySelectorAll('form').forEach(f => f.appendChild(token.cloneNode()));
+  }
+  setInterval(refresh, 15000);
+  addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', refresh);
+  refresh();
+})();
+</script>
