@@ -1062,19 +1062,35 @@ def workspace():
             TaskEvent.by == actor()).order_by(TaskEvent.id.desc()).limit(5).all())
 
 
+def awaiting_review():
+    """Submitted tasks this person has to accept or return. They stay until decided, read or not."""
+    if not (session.get('admin_logged_in') and me() and rbac.has('tasks.review')):
+        return []
+    if 'task_review' not in g:
+        g.task_review = [t for t in TaskAssignment.query.filter_by(status=PENDING)
+                         .order_by(TaskAssignment.submitted_at.desc()).all() if can_review(t)]
+    return g.task_review
+
+
 def header_alerts():
-    """Unread notifications for the alerts button in the page header."""
+    """Waiting reviews, then unread notifications, for the alerts button in the page header."""
     u = me() if session.get('admin_logged_in') else None
     if not u:
         return dict(count=0, notices=[])
     q = AuditNotification.query.filter_by(user_id=u.id, is_read=False)
-    return dict(count=q.count(), notices=q.order_by(AuditNotification.id.desc()).limit(5).all())
+    waiting = awaiting_review()
+    links = {f'/tasks/{t.id}' for t in waiting}
+    others = [n for n in q.order_by(AuditNotification.id.desc()).all() if n.link not in links]
+    notices = [dict(link=f'/tasks/{t.id}', title='Waiting for your safety review',
+                    body=f'{t.ref} · {t.title} · submitted by {t.submitted_by or "the assignee"}') for t in waiting[:5]]
+    return dict(count=len(waiting) + len(others), notices=notices + others[:5])
 
 
 def init_app(app, send_email):
     global _send_email
     _send_email = send_email
     app.register_blueprint(tasks)
+    app.jinja_env.globals['awaiting_review'] = awaiting_review
     app.jinja_env.globals['task_workspace'] = workspace
     app.jinja_env.globals['header_alerts'] = header_alerts
     event.listen(db.session, 'after_flush', _collect)
