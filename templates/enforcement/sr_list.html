@@ -24,18 +24,18 @@
   {% for sr in srs %}
   {% set overdue = sr.response_due_date and sr.response_due_date < today.isoformat() and sr.status != 'Closed' %}
   <tr {% if overdue %}style="background:#fef2f2"{% endif %}>
-    <td><strong style="font-family:monospace">{{ sr.sr_number }}</strong></td>
+    <td><strong style="font-family:'B612 Mono',monospace">{{ sr.sr_number }}</strong></td>
     <td>
       <div style="font-weight:600;max-width:240px">{{ sr.title[:70] }}</div>
-      {% if sr.icao_reference %}<div style="font-size:11px;color:var(--muted)">{{ sr.icao_reference }}</div>{% endif %}
+      {% if sr.icao_reference %}<div style="font-size:12px;color:var(--muted)">{{ sr.icao_reference }}</div>{% endif %}
     </td>
     <td style="font-size:12px">
       {{ sr.source_type }}<br>
-      {% if sr.investigation_id %}<a href="/investigations/{{ sr.investigation_id }}" style="font-size:11px">{{ sr.investigation_id }}</a>{% endif %}
+      {% if sr.investigation_id %}<a href="/investigations/{{ sr.investigation_id }}" style="font-size:12px">{{ sr.investigation_id }}</a>{% endif %}
     </td>
     <td>
       <div>{{ sr.addressee_name or '—' }}</div>
-      <div style="font-size:11px;color:var(--muted)">{{ sr.addressee_type }}</div>
+      <div style="font-size:12px;color:var(--muted)">{{ sr.addressee_type }}</div>
     </td>
     <td>
       <span class="badge badge-{% if sr.priority == 'Critical' %}red{% elif sr.priority == 'High' %}orange{% else %}blue{% endif %}">
@@ -45,7 +45,7 @@
     <td style="font-size:12px">{{ sr.issued_date or '—' }}</td>
     <td style="font-size:12px">
       {% if overdue %}
-        <span style="color:#ef4444;font-weight:700">{{ sr.response_due_date }} ⚠</span>
+        <span style="color:var(--red);font-weight:700">{{ sr.response_due_date }} ⚠</span>
       {% else %}
         {{ sr.response_due_date or '—' }}
       {% endif %}
@@ -66,9 +66,9 @@
     </td>
   </tr>
   {% if sr.status == 'Closed' and sr.closure_notes %}
-  <tr style="background:#f0fdf4">
+  <tr style="background:var(--bgrn)">
     <td></td>
-    <td colspan="8" style="font-size:12px;color:#166534;padding:6px 12px">
+    <td colspan="8" style="font-size:12px;color:var(--grn);padding:6px 12px">
       <strong>Closure:</strong> {{ sr.closure_notes }} — {{ sr.effectiveness_rating }} (verified by {{ sr.closure_verified_by or '—' }}, {{ sr.closure_date }})
     </td>
   </tr>

@@ -5,10 +5,10 @@
 <div class="page-sub">ICAO Annex 19 §3.1.2 — AE-signed, versioned Just Culture policy statement with non-punitive reporting commitment</div>
 
 {% if active %}
-<div class="card" style="padding:18px;border-left:4px solid #22c55e;margin-bottom:20px">
+<div class="card" style="padding:18px;border-left:4px solid var(--grn);margin-bottom:20px">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
     <div>
-      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-bottom:4px">Active Policy</div>
+      <div style="font-size:12px;color:var(--muted);text-transform:none;margin-bottom:4px">Active Policy</div>
       <div style="font-size:18px;font-weight:900">{{ active.title }}</div>
       <div style="font-size:12px;color:var(--muted);margin-top:4px">
         Version: <strong>{{ active.version }}</strong> &nbsp;·&nbsp;
@@ -19,9 +19,9 @@
       <div style="font-size:12px;margin-top:6px">
         Signed by: <strong>{{ active.ae_name }}</strong> ({{ active.ae_title or 'Accountable Executive' }})
         {% if active.ae_signed_at %}
-        · <span style="color:#22c55e">✓ Signed {{ active.ae_signed_at.strftime('%Y-%m-%d') }}</span>
+        · <span style="color:var(--grn)">✓ Signed {{ active.ae_signed_at.strftime('%Y-%m-%d') }}</span>
         {% else %}
-        · <span style="color:#f59e0b">⚠ AE signature pending</span>
+        · <span style="color:var(--amb)">⚠ AE signature pending</span>
         {% endif %}
       </div>
       {% endif %}
@@ -29,8 +29,8 @@
     <span class="badge badge-green">ACTIVE</span>
   </div>
   {% if active.content %}
-  <div style="margin-top:16px;padding:16px;background:#f0fdf4;border-radius:8px;border:1px solid #bbf7d0">
-    <div style="font-size:13px;color:#166534;white-space:pre-wrap;line-height:1.7">{{ active.content }}</div>
+  <div style="margin-top:16px;padding:16px;background:var(--bgrn);border-radius:2px;border:1px solid var(--grn)">
+    <div style="font-size:13px;color:var(--grn);white-space:pre-wrap;line-height:1.7">{{ active.content }}</div>
   </div>
   {% endif %}
   {% if active.change_summary %}
@@ -40,8 +40,8 @@
   {% endif %}
 </div>
 {% else %}
-<div class="card" style="padding:18px;border-left:4px solid #dc2626;margin-bottom:20px;background:#fef2f2">
-  <strong style="color:#dc2626">⚠ No active Just Culture Policy.</strong>
+<div class="card" style="padding:18px;border-left:4px solid var(--red);margin-bottom:20px;background:var(--bred)">
+  <strong style="color:var(--red)">⚠ No active Just Culture Policy.</strong>
   ICAO Annex 19 §3.1.2 requires an AE-signed Just Culture policy as a foundation of the SMS.
   Create one immediately.
 </div>

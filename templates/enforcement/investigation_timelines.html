@@ -5,8 +5,8 @@
 <div class="page-sub">ICAO Annex 13 §6.1 / §7.1 — Statutory reporting deadlines for Accident and Serious Incident investigations</div>
 
 {% if overdue_count > 0 %}
-<div class="card" style="padding:14px 18px;background:#fef2f2;border-left:4px solid #dc2626;margin-bottom:16px">
-  <strong style="color:#dc2626">⚠ {{ overdue_count }} investigation(s) have CRITICAL overdue obligations.</strong>
+<div class="card" style="padding:14px 18px;background:var(--bred);border-left:4px solid var(--red);margin-bottom:16px">
+  <strong style="color:var(--red)">⚠ {{ overdue_count }} investigation(s) have CRITICAL overdue obligations.</strong>
   Statutory deadlines under ICAO Annex 13 have been breached. Immediate action required — notify the Accountable Executive and CARC without delay.
 </div>
 {% endif %}
@@ -20,7 +20,7 @@
 {% for d in inv_data %}
 {% set inv = d.inv %}
 {% set alerts = d.alerts %}
-<div class="card" style="margin-bottom:14px;padding:0;overflow:hidden;border-left:4px solid {% if d.critical %}#dc2626{% elif alerts %}#f59e0b{% else %}#22c55e{% endif %}">
+<div class="card" style="margin-bottom:14px;padding:0;overflow:hidden;border-left:4px solid {% if d.critical %}var(--red){% elif alerts %}var(--amb){% else %}var(--grn){% endif %}">
   <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
     <div>
       <div style="font-weight:800;font-size:14px">
@@ -41,12 +41,12 @@
   </div>
 
   {% if alerts %}
-  <div style="padding:10px 18px;background:#fef2f2;border-top:1px solid #fecaca">
+  <div style="padding:10px 18px;background:var(--bred);border-top:1px solid var(--red)">
     {% for alert in alerts %}
-    <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;{% if not loop.last %}border-bottom:1px solid #fde8e8;padding-bottom:6px{% endif %}">
+    <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:6px;{% if not loop.last %}border-bottom:1px solid var(--red);padding-bottom:6px{% endif %}">
       <span style="font-size:16px">{% if alert.severity == 'CRITICAL' %}🔴{% else %}🟡{% endif %}</span>
       <div>
-        <div style="font-size:12px;font-weight:700;color:{% if alert.severity == 'CRITICAL' %}#dc2626{% else %}#d97706{% endif %}">
+        <div style="font-size:12px;font-weight:700;color:{% if alert.severity == 'CRITICAL' %}var(--red){% else %}var(--amb){% endif %}">
           {{ alert.severity }} — {{ alert.type.replace('_',' ').title() }}
         </div>
         <div style="font-size:12px;color:var(--muted)">{{ alert.message }}</div>
@@ -60,25 +60,25 @@
   {% set tl = inv.timeline_record if inv.timeline_record else none %}
   <div style="padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:20px;flex-wrap:wrap">
     <div style="font-size:12px">
-      <div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-bottom:2px">Preliminary Report Due</div>
+      <div style="color:var(--muted);font-size:12px;text-transform:none;margin-bottom:2px">Preliminary Report Due</div>
       <strong>{{ (tl.preliminary_due_date if tl else inv.preliminary_report_due) or '—' }}</strong>
-      {% if tl and tl.preliminary_submitted %}<span style="color:#22c55e;margin-left:6px">✓ Submitted</span>{% endif %}
+      {% if tl and tl.preliminary_submitted %}<span style="color:var(--grn);margin-left:6px">✓ Submitted</span>{% endif %}
     </div>
     <div style="font-size:12px">
-      <div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-bottom:2px">CAA Notified</div>
+      <div style="color:var(--muted);font-size:12px;text-transform:none;margin-bottom:2px">CAA Notified</div>
       {% if tl and tl.caa_notified %}
-        <strong style="color:#22c55e">✓ {{ tl.caa_notified_at.strftime('%Y-%m-%d') if tl.caa_notified_at else 'Yes' }}</strong>
+        <strong style="color:var(--grn)">✓ {{ tl.caa_notified_at.strftime('%Y-%m-%d') if tl.caa_notified_at else 'Yes' }}</strong>
       {% else %}
-        <strong style="color:#ef4444">Pending</strong>
+        <strong style="color:var(--red)">Pending</strong>
       {% endif %}
     </div>
     <div style="font-size:12px">
-      <div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-bottom:2px">12-Month Interim Due</div>
+      <div style="color:var(--muted);font-size:12px;text-transform:none;margin-bottom:2px">12-Month Interim Due</div>
       <strong>{{ (tl.interim_due_date if tl else '') or '—' }}</strong>
-      {% if tl and tl.interim_submitted %}<span style="color:#22c55e;margin-left:6px">✓ Submitted</span>{% endif %}
+      {% if tl and tl.interim_submitted %}<span style="color:var(--grn);margin-left:6px">✓ Submitted</span>{% endif %}
     </div>
     <div style="font-size:12px">
-      <div style="color:var(--muted);font-size:10px;text-transform:uppercase;margin-bottom:2px">Final Report</div>
+      <div style="color:var(--muted);font-size:12px;text-transform:none;margin-bottom:2px">Final Report</div>
       <strong>{{ (tl.final_submitted_at.strftime('%Y-%m-%d') if tl and tl.final_submitted_at else (inv.final_report_submitted and 'Submitted' or 'Pending')) }}</strong>
     </div>
 

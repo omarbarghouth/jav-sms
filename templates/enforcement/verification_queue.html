@@ -6,21 +6,21 @@
 
 <!-- KPI Strip -->
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px">
-  <div class="card" style="text-align:center;padding:14px;border-left:4px solid #dc2626">
-    <div style="font-size:28px;font-weight:900;color:#dc2626">{{ queue_total }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Total Pending</div>
+  <div class="card" style="text-align:center;padding:14px;border-left:4px solid var(--red)">
+    <div style="font-size:28px;font-weight:900;color:var(--red)">{{ queue_total }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Total Pending</div>
   </div>
-  <div class="card" style="text-align:center;padding:14px;border-left:4px solid #f59e0b">
-    <div style="font-size:28px;font-weight:900;color:#f59e0b">{{ actions_pending|length }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Actions Pending Verification</div>
+  <div class="card" style="text-align:center;padding:14px;border-left:4px solid var(--amb)">
+    <div style="font-size:28px;font-weight:900;color:var(--amb)">{{ actions_pending|length }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Actions Pending Verification</div>
   </div>
-  <div class="card" style="text-align:center;padding:14px;border-left:4px solid #7c3aed">
-    <div style="font-size:28px;font-weight:900;color:#7c3aed">{{ open_srs|length }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Open Safety Recommendations</div>
+  <div class="card" style="text-align:center;padding:14px;border-left:4px solid var(--vio)">
+    <div style="font-size:28px;font-weight:900;color:var(--vio)">{{ open_srs|length }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Open Safety Recommendations</div>
   </div>
-  <div class="card" style="text-align:center;padding:14px;border-left:4px solid #ef4444">
-    <div style="font-size:28px;font-weight:900;color:#ef4444">{{ reg_overdue|length }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Regulatory Overdue</div>
+  <div class="card" style="text-align:center;padding:14px;border-left:4px solid var(--red)">
+    <div style="font-size:28px;font-weight:900;color:var(--red)">{{ reg_overdue|length }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Regulatory Overdue</div>
   </div>
 </div>
 
@@ -31,8 +31,8 @@
   <a href="#srs" class="btn btn-sm btn-outline">Safety Recommendations ({{ open_srs|length }})</a>
   <a href="#moc" class="btn btn-sm btn-outline">MOC PIR ({{ moc_pir_pending|length }})</a>
   <a href="#regulatory" class="btn btn-sm btn-outline">Regulatory ({{ reg_overdue|length }})</a>
-  <a href="{{ url_for('enforcement.sod_violations') }}" class="btn btn-sm" style="background:#dc2626;color:#fff">SoD Violations</a>
-  <a href="{{ url_for('enforcement.investigation_timelines') }}" class="btn btn-sm" style="background:#1e40af;color:#fff">Investigation Timelines</a>
+  <a href="{{ url_for('enforcement.sod_violations') }}" class="btn btn-sm" style="background:var(--fill-red);color:#fff">SoD Violations</a>
+  <a href="{{ url_for('enforcement.investigation_timelines') }}" class="btn btn-sm" style="background:var(--fill-cy);color:#fff">Investigation Timelines</a>
   <a href="{{ url_for('enforcement.reg_notif_list') }}" class="btn btn-sm btn-outline">Regulatory Notifications</a>
 </div>
 
@@ -73,7 +73,7 @@
 <div id="partial">
 <div class="section-header" style="margin-bottom:10px">
   <strong>Partially Effective Actions — Follow-up Required</strong>
-  <span style="color:#f59e0b;font-size:12px;margin-left:8px">Requires additional corrective action or monitoring</span>
+  <span style="color:var(--amb);font-size:12px;margin-left:8px">Requires additional corrective action or monitoring</span>
 </div>
 {% if actions_partial %}
 <div style="overflow-x:auto;margin-bottom:24px">
@@ -81,7 +81,7 @@
   <thead><tr><th>Action ID</th><th>Description</th><th>Owner</th><th>Closed</th><th>Action</th></tr></thead>
   <tbody>
   {% for a in actions_partial %}
-  <tr style="background:#fffbeb">
+  <tr style="background:var(--byel)">
     <td><a href="/actions/{{ a.id }}">{{ a.id }}</a></td>
     <td>{{ (a.description or '')[:80] }}</td>
     <td>{{ a.owner or '—' }}</td>
@@ -116,7 +116,7 @@
     <td>{{ sr.title[:60] }}</td>
     <td>{{ sr.addressee_name or '—' }}</td>
     <td><span class="badge badge-{% if sr.priority == 'Critical' %}red{% elif sr.priority == 'High' %}orange{% else %}blue{% endif %}">{{ sr.priority }}</span></td>
-    <td>{% if overdue %}<span style="color:#ef4444;font-weight:700">{{ sr.response_due_date }} ⚠</span>{% else %}{{ sr.response_due_date or '—' }}{% endif %}</td>
+    <td>{% if overdue %}<span style="color:var(--red);font-weight:700">{{ sr.response_due_date }} ⚠</span>{% else %}{{ sr.response_due_date or '—' }}{% endif %}</td>
     <td>{{ sr.status }}</td>
     <td>
       <a href="{{ url_for('enforcement.sr_list') }}" class="btn btn-sm btn-outline">View</a>
@@ -162,7 +162,7 @@
 <div id="regulatory">
 <div class="section-header" style="margin-bottom:10px">
   <strong>Overdue Regulatory Notifications</strong>
-  <span style="color:#ef4444;font-size:12px;margin-left:8px">ICAO Annex 13 §6.1 — statutory reporting obligations</span>
+  <span style="color:var(--red);font-size:12px;margin-left:8px">ICAO Annex 13 §6.1 — statutory reporting obligations</span>
 </div>
 {% if reg_overdue %}
 <div style="overflow-x:auto;margin-bottom:24px">
@@ -170,11 +170,11 @@
   <thead><tr><th>Ref</th><th>Source</th><th>Classification</th><th>Written Due</th><th>Status</th><th>Action</th></tr></thead>
   <tbody>
   {% for n in reg_overdue %}
-  <tr style="background:#fef2f2">
+  <tr style="background:var(--bred)">
     <td><strong>{{ n.ref_number }}</strong></td>
     <td>{{ n.source_ref or '—' }}</td>
     <td>{{ n.notification_class or '—' }}</td>
-    <td><span style="color:#ef4444;font-weight:700">{{ n.written_notification_due }} ⚠</span></td>
+    <td><span style="color:var(--red);font-weight:700">{{ n.written_notification_due }} ⚠</span></td>
     <td>{{ n.status }}</td>
     <td><a href="{{ url_for('enforcement.reg_notif_list') }}" class="btn btn-sm btn-outline">Update</a></td>
   </tr>

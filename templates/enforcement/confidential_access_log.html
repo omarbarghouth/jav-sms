@@ -6,29 +6,29 @@
 
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px">
   <div class="card" style="text-align:center;padding:14px">
-    <div style="font-size:26px;font-weight:900;color:var(--navy)">{{ logs|length }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Total Accesses</div>
+    <div style="font-size:26px;font-weight:900;color:var(--ink)">{{ logs|length }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Total Accesses</div>
   </div>
-  <div class="card" style="text-align:center;padding:14px;border-left:4px solid #dc2626">
-    <div style="font-size:26px;font-weight:900;color:#dc2626">{{ flagged|length }}</div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Flagged for Review</div>
+  <div class="card" style="text-align:center;padding:14px;border-left:4px solid var(--red)">
+    <div style="font-size:26px;font-weight:900;color:var(--red)">{{ flagged|length }}</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Flagged for Review</div>
   </div>
   <div class="card" style="text-align:center;padding:14px">
-    <div style="font-size:26px;font-weight:900;color:var(--navy)">
+    <div style="font-size:26px;font-weight:900;color:var(--ink)">
       {{ logs|map(attribute='accessed_by')|unique|list|length }}
     </div>
-    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:2px">Unique Accessors</div>
+    <div style="font-size:12px;color:var(--muted);text-transform:none;margin-top:2px">Unique Accessors</div>
   </div>
 </div>
 
-<div class="card" style="padding:12px 16px;background:#fffbeb;border-left:4px solid #f59e0b;margin-bottom:20px">
+<div class="card" style="padding:12px 16px;background:var(--byel);border-left:4px solid var(--amb);margin-bottom:20px">
   <strong>Privacy notice:</strong> This log exists to protect reporter confidentiality. Unexplained or unjustified accesses should be investigated.
   Patterns of access without justification must be escalated to the Accountable Executive.
 </div>
 
 {% if flagged %}
-<div class="card" style="padding:14px 18px;background:#fef2f2;border-left:4px solid #dc2626;margin-bottom:16px">
-  <strong style="color:#dc2626">⚠ {{ flagged|length }} access(es) flagged for review.</strong>
+<div class="card" style="padding:14px 18px;background:var(--bred);border-left:4px solid var(--red);margin-bottom:16px">
+  <strong style="color:var(--red)">⚠ {{ flagged|length }} access(es) flagged for review.</strong>
   These records have been marked as potentially inappropriate or require justification.
 </div>
 {% endif %}
@@ -63,14 +63,14 @@
       </span>
     </td>
     <td style="font-size:12px;max-width:200px;color:var(--muted)">
-      {{ log.justification or '<span style="color:#ef4444">None provided</span>' | safe }}
+      {{ log.justification or '<span style="color:var(--red)">None provided</span>' | safe }}
     </td>
-    <td style="font-size:11px;color:var(--muted)">{{ log.ip_address or '—' }}</td>
+    <td style="font-size:12px;color:var(--muted)">{{ log.ip_address or '—' }}</td>
     <td>
       {% if log.flagged_for_review %}
-      <span style="color:#ef4444;font-weight:700">⚠ Flagged</span>
+      <span style="color:var(--red);font-weight:700">⚠ Flagged</span>
       {% else %}
-      <span style="color:#22c55e;font-size:12px">OK</span>
+      <span style="color:var(--grn);font-size:12px">OK</span>
       {% endif %}
     </td>
   </tr>
