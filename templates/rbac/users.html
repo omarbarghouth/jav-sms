@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}User Management{% endblock %}
+{% block content %}{% set tab='users' %}
+<div class="au-head"><div><h2 style="margin:0">User Management</h2><div class="au-muted" style="font-size:12px">{{ total }} accounts</div></div>
+  <a class="btn btn-nav" href="/admin/users/new">+ New user</a></div>
+{% include "rbac/_nav.html" %}
+{% if new_creds %}
+{% set mail_subject = 'Your AviaS SMS login details' %}
+{% set mail_body = 'Hello ' ~ new_creds.name ~ ',\n\nYour AviaS Safety Management System account is ready.\n\nSign in: ' ~ new_creds.login_url ~ '\nUsername: ' ~ new_creds.username ~ '\nPassword: ' ~ new_creds.password ~ '\n\nPlease keep these details private.' %}
+<div class="au-card" style="max-width:860px;margin-bottom:20px;border-color:var(--gold)">
+  <h3>Send login details to {{ new_creds.name }} — Shown once. The email opens in your own Gmail, ready to send.</h3>
+  <div style="padding:16px 20px">
+    <textarea id="credMsg" readonly rows="7" style="width:100%;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px;border:1px solid var(--border);border-radius:6px">To: {{ new_creds.email }}
+Subject: {{ mail_subject }}
+
+{{ mail_body }}</textarea>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <a class="btn btn-nav" target="_blank" rel="noopener"
+         href="https://mail.google.com/mail/?view=cm&fs=1&to={{ new_creds.email | urlencode }}&su={{ mail_subject | urlencode }}&body={{ mail_body | urlencode }}">Send from my Gmail</a>
+      <a class="btn btn-outline" href="mailto:{{ new_creds.email | urlencode }}?subject={{ mail_subject | urlencode }}&body={{ mail_body | urlencode }}">Open in my mail app</a>
+      <button type="button" class="btn btn-outline" onclick="var t=document.getElementById('credMsg');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):document.execCommand('copy'));this.textContent='Copied'">Copy</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+<form method="GET" class="au-card" style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 12px">
+  <input type="text" name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, username, email, position" style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--border);border-radius:6px;font:inherit;font-size:12px"/>
+  <select name="role"><option value="">All roles</option>{% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if request.args.get('role')==r.id|string }}>{{ r.name }}</option>{% endfor %}</select>
+  <select name="dept"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if request.args.get('dept')==d.id|string }}>{{ d.name }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Any status</option>{% for s in ['Active','Inactive','Suspended'] %}<option {{ 'selected' if request.args.get('status')==s }}>{{ s }}</option>{% endfor %}</select>
+  <button class="btn btn-sm" type="submit">Search</button> <a class="btn btn-sm" href="/admin/users">Clear</a>
+</form>
+<div class="au-card"><div class="au-scroll"><table class="rb-table">
+  <thead><tr><th>User</th><th>Department / reports to</th><th>Roles</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr>
+    <td><strong>{{ r.u.full_name or r.u.username }}</strong><div class="au-muted">{{ r.u.username }}</div><div class="au-muted">{{ r.u.email or '' }}</div></td>
+    <td>{{ r.dept or '—' }}<div class="au-muted">{{ r.position or '' }}</div>{% if r.manager %}<div class="au-muted">Reports to {{ r.manager }}</div>{% endif %}</td>
+    <td>{% if r.roles %}{{ r.roles|join(', ') }}{% else %}<span class="au-muted">Existing settings ({{ r.u.role.replace('_',' ') }})</span>{% endif %}</td>
+    <td><span class="au-st {{ 'st-Closed' if r.state=='Active' else 'st-Returned' }}">{{ r.state }}</span><div class="au-muted">{{ r.u.last_login.strftime('%Y-%m-%d %H:%M') if r.u.last_login else 'Never signed in' }}</div></td>
+    <td style="text-align:right;min-width:150px">
+      <a class="btn btn-sm" href="/admin/users/{{ r.u.id }}/edit">Edit</a>
+      <a class="btn btn-sm" href="/admin/access/preview/{{ r.u.id }}">Access</a>
+      {% if r.u.username != session.get('admin_user') %}
+      <form method="POST" action="/admin/users/{{ r.u.id }}/reset-password" style="display:inline" onsubmit="return confirm('Reset the password of this user?')"><button class="btn btn-sm" type="submit" title="Reset password">🔑</button></form>
+      <form method="POST" action="/admin/users/{{ r.u.id }}/delete" style="display:inline" onsubmit="return confirm('Delete this user permanently? Disabling the account keeps the history.')"><button class="au-del" type="submit" title="Delete user">🗑</button></form>
+      {% endif %}
+    </td></tr>
+  {% else %}<tr><td colspan="5" class="au-muted" style="text-align:center;padding:22px">No users match.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

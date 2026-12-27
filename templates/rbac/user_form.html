@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit user' if u else 'New user' }}{% endblock %}
+{% block content %}{% set tab='users' %}
+<div class="au-head"><div><h2 style="margin:0">{{ (u.full_name or u.username) if u else 'New user' }}</h2>
+  {% if u %}<div class="au-muted">User ID {{ u.id }} · created {{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '—' }} · last login {{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else 'never' }}</div>{% endif %}</div>
+  <span>{% if u %}<a class="btn btn-sm" href="/admin/access/preview/{{ u.id }}">Access preview</a> {% endif %}<a class="btn btn-sm" href="/admin/users">Back</a></span></div>
+{% include "rbac/_nav.html" %}
+<form method="POST" action="{{ '/admin/users/%d/edit' % u.id if u else '/admin/users/new' }}" id="userForm">
+<div class="au-card"><h3>Details</h3><div class="au-body"><div class="au-grid">
+  <div><label>First name *</label><input type="text" name="first_name" required value="{{ (u.first_name or (u.full_name or '').split(' ')[0]) if u else '' }}"/></div>
+  <div><label>Last name</label><input type="text" name="last_name" value="{{ (u.last_name or ((u.full_name or '').split(' ')[1:]|join(' '))) if u else '' }}"/></div>
+  <div><label>Email {{ '' if u else '*' }}</label><input type="text" name="email" value="{{ u.email or '' if u else '' }}" {{ '' if u else 'required' }}/></div>
+  <div><label>Username *</label><input type="text" name="username" required autocomplete="off" value="{{ u.username if u else '' }}"/></div>
+  <div><label>Department</label><select name="department_id"><option value="">— None —</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if u and u.department_id==d.id }}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div><label>Job position</label><input type="text" name="position" value="{{ p.position or '' if p else '' }}" placeholder="e.g. Ramp Supervisor"/></div>
+  <div><label>Direct manager (reports to)</label><select name="manager_id"><option value="">— None —</option>{% for x in managers %}<option value="{{ x.id }}" {{ 'selected' if p and p.manager_id==x.id }}>{{ x.full_name or x.username }}</option>{% endfor %}</select></div>
+  <div><label>Account status</label><select name="status">{% for s in ['Active','Inactive','Suspended'] %}<option {{ 'selected' if state==s }}>{{ s }}</option>{% endfor %}</select></div>
+  {% if not u %}<div><label>Password</label><input type="text" name="password" autocomplete="off" placeholder="Blank = generate a strong one"/></div>{% endif %}
+</div>
+{% if not u %}<label class="rb-check" style="margin-top:8px"><input type="checkbox" name="send_email" value="1" checked/> Email the username and password to the user</label>{% endif %}
+</div></div>
+
+<div class="au-card"><h3>Roles</h3><div class="au-body">
+  <div class="au-grid"><div><label>Primary role {{ '' if u else '*' }}</label>
+    <select name="primary_role" id="primaryRole" {{ '' if u else 'required' }}>
+      <option value="">{{ 'Keep existing access (no role)' if u else '— Choose —' }}</option>
+      {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if primary==r.id }}>{{ r.name }}</option>{% endfor %}
+    </select></div></div>
+  <div class="rb-cat">Additional roles</div>
+  <div class="rb-cols">{% for r in roles %}<label class="rb-check"><input type="checkbox" name="extra_roles" value="{{ r.id }}" {{ 'checked' if r.id in extra }}/> <span>{{ r.name }}<div class="au-muted">{{ r.description or '' }}</div></span></label>{% endfor %}</div>
+</div></div>
+
+{% if may_override %}
+<div class="au-card"><h3>Individual permission changes</h3><div class="au-body">
+  <input type="hidden" name="overrides_shown" value="1"/>
+  <div class="au-muted">Leave "From roles" unless this one person needs more or less than their roles give.</div>
+  {% for cat, items in catalogue %}
+  <details {{ 'open' if items|selectattr(0,'in',overrides)|list }}><summary class="rb-cat" style="cursor:pointer">{{ cat }}</summary>
+    <div class="rb-cols">{% for key, label, desc in items %}
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;align-items:center">
+        <span title="{{ desc }}">{{ label }}<div class="au-muted">{{ desc }}</div></span>
+        <select name="ov_{{ key }}" data-key="{{ key }}" class="ov" style="width:110px;flex-shrink:0">
+          <option value="">From roles</option>
+          <option value="allow" {{ 'selected' if overrides.get(key) == true }}>Add</option>
+          <option value="deny" {{ 'selected' if overrides.get(key) == false }}>Remove</option>
+        </select></div>{% endfor %}
+    </div></details>
+  {% endfor %}
+</div></div>{% endif %}
+
+<div class="au-card"><h3>Effective permissions before saving (<span id="effCount">0</span>)</h3><div class="au-body" id="effective" style="font-size:12px"></div></div>
+{% if self_edit %}<div class="au-muted" style="margin-bottom:8px">This is your own account.</div>{% endif %}
+<button class="btn btn-nav" type="submit">{{ 'Save changes' if u else 'Create user' }}</button> <a class="btn btn-outline" href="/admin/users">Cancel</a>
+</form>
+
+{% if u %}
+<div class="au-card" style="margin-top:16px"><h3>Assignment history</h3><div class="au-scroll"><table class="rb-table">
+  <thead><tr><th>Reference</th><th>Module</th><th>Task</th><th>Assigned</th><th>Due</th><th>Status</th></tr></thead><tbody>
+  {% for t in history %}<tr><td>{{ t.ref }}</td><td>{{ t.module }}</td><td>{{ t.title|truncate(90) }}</td><td>{{ t.assigned_date }}</td><td>{{ t.due_date or '—' }}</td><td>{{ t.status }}</td></tr>
+  {% else %}<tr><td colspan="6" class="au-muted">No assignments.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="au-card"><h3>Account activity</h3><div class="au-scroll"><table class="rb-table"><tbody>
+  {% for e in events %}<tr><td style="white-space:nowrap">{{ e.at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ e.operation }}</td><td>{{ e.old_value }}{% if e.old_value and e.new_value %} → {% endif %}{{ e.new_value }}</td><td>{{ e.actor }}</td></tr>
+  {% else %}<tr><td class="au-muted">No recorded changes yet.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+<script>
+(function(){
+  var roleMap={{ role_map|tojson }}, legacy={{ legacy|tojson }}, labels={ {% for c, items in catalogue %}{% for k,l,d in items %}{{ k|tojson }}:{{ l|tojson }},{% endfor %}{% endfor %} };
+  var form=document.getElementById('userForm');
+  function update(){
+    var set={}, primary=document.getElementById('primaryRole').value;
+    var ids=[primary].concat([].map.call(form.querySelectorAll('input[name=extra_roles]:checked'),function(x){return x.value;})).filter(Boolean);
+    if(!primary) legacy.forEach(function(k){set[k]=1;});
+    else ids.forEach(function(i){(roleMap[i]||[]).forEach(function(k){set[k]=1;});});
+    var ov=form.querySelectorAll('select.ov');
+    if(ov.length) ov.forEach(function(s){ if(s.value==='allow') set[s.dataset.key]=1; if(s.value==='deny') delete set[s.dataset.key]; });
+    else { var saved={{ overrides|tojson }}; Object.keys(saved).forEach(function(k){ if(saved[k]) set[k]=1; else delete set[k]; }); }
+    var keys=Object.keys(labels).filter(function(k){return set[k];});
+    document.getElementById('effCount').textContent=keys.length;
+    document.getElementById('effective').textContent=keys.map(function(k){return labels[k];}).join(' · ')||'No permissions.';
+  }
+  form.addEventListener('change',update); update();
+})();
+</script>
+{% endblock %}

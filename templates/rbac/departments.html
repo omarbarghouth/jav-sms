@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Departments{% endblock %}
+{% block content %}{% set tab='departments' %}
+<div class="au-head"><div><h2 style="margin:0">Departments</h2><div class="au-muted">The manager of a department sees the tasks of its people and of the departments under it</div></div></div>
+{% include "rbac/_nav.html" %}
+{% macro form(d) %}{% set m = info.get(d.id) if d else none %}
+<form method="POST" class="au-body" style="border-bottom:1px solid var(--border)"><div class="au-grid" style="align-items:end">
+  <input type="hidden" name="id" value="{{ d.id if d else '' }}"/>
+  <div><label>Name</label><input type="text" name="name" required value="{{ d.name if d else '' }}"/></div>
+  <div><label>Code</label><input type="text" name="code" required maxlength="10" value="{{ d.code if d else '' }}"/></div>
+  <div><label>Under</label><select name="parent_id"><option value="">— Top level —</option>{% for x in rows if not d or x.id != d.id %}<option value="{{ x.id }}" {{ 'selected' if m and m.parent_id==x.id }}>{{ x.name }}</option>{% endfor %}</select></div>
+  <div><label>Manager</label><select name="manager_id"><option value="">— None —</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if m and m.manager_id==u.id }}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>
+  <div><button class="btn btn-sm" type="submit">{{ 'Save' if d else 'Add department' }}</button></div>
+</div>
+{% if d %}<div class="au-muted" style="margin-top:5px">{{ members.get(d.id, [])|length }} active users{% if members.get(d.id) %}: {% for u in members[d.id] %}{{ u.full_name or u.username }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</div>{% endif %}
+</form>{% endmacro %}
+<div class="au-card"><h3>New department</h3>{{ form(none) }}</div>
+<div class="au-card"><h3>Departments ({{ rows|length }})</h3>{% for d in rows %}{{ form(d) }}{% endfor %}</div>
+{% endblock %}

@@ -161,7 +161,7 @@
     {% endfor %}
     {% if not closure_blockers_pre_acceptance %}
     <div style="font-size:12px;color:var(--green);padding:2px 0">✓ Risk assessed, mitigations complete, actions closed</div>
-    {% if session.get('admin_role') in ('admin','safety_manager') %}
+    {% if may('hazard.assign') %}
     <form method="POST" action="/hazard-log/{{ h.id }}/accept-risk" style="margin-top:10px">
       <div class="fg"><label>Acceptance notes</label><input type="text" name="acceptance_notes" placeholder="Basis for accepting the residual risk"/></div>
       <div class="fg"><label>Monitoring plan</label><input type="text" name="monitoring_plan" placeholder="How you will confirm the controls keep working (SPI, review date)"/></div>
@@ -175,7 +175,7 @@
   </div>
 
   <!-- Assign to Responsible Manager — ADMIN / SAFETY MANAGER ONLY, only when hazard is still open -->
-  {% if session.get('admin_role') in ('admin','safety_manager') and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
+  {% if may('hazard.assign') and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
   <div class="card" style="padding:0;overflow:hidden">
     <div style="background:var(--navy);border-bottom:2px solid var(--gold);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
       <div>

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Roles{% endblock %}
+{% block content %}{% set tab='roles' %}
+<div class="au-head"><div><h2 style="margin:0">Roles &amp; permissions</h2><div class="au-muted">Changing a role changes everyone who holds it</div></div>
+  <a class="btn btn-nav" href="/admin/access/roles/new">+ New role</a></div>
+{% include "rbac/_nav.html" %}
+<div class="au-card"><div class="au-scroll"><table class="rb-table">
+  <thead><tr><th>Role</th><th>Behaves like</th><th>Permissions</th><th>Users</th><th></th></tr></thead><tbody>
+  {% for r in roles %}<tr>
+    <td><strong>{{ r.name }}</strong>{% if r.is_system %} <span class="au-st st-Planned">built-in</span>{% endif %}<div class="au-muted">{{ r.description or '' }}</div></td>
+    <td>{{ bases.get(r.base_type, r.base_type) }}</td><td>{{ count[r.id] }}</td><td>{{ holders.get(r.id, 0) }}</td>
+    <td style="white-space:nowrap;text-align:right">
+      <a class="btn btn-sm" href="/admin/access/roles/{{ r.id }}">{{ 'View' if r.key=='system_admin' else 'Edit' }}</a>
+      {% if r.key!='system_admin' %}<a class="btn btn-sm" href="/admin/access/roles/new?copy={{ r.id }}">Duplicate</a>{% endif %}
+      {% if not r.is_system and not holders.get(r.id) %}<form method="POST" action="/admin/access/roles/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('Delete this role?')"><button class="au-del" type="submit">🗑</button></form>{% endif %}
+    </td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

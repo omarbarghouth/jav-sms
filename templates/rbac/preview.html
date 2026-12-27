@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Access preview{% endblock %}
+{% block content %}{% set tab='users' %}
+<div class="au-head"><div><h2 style="margin:0">Access preview — {{ u.full_name or u.username }}</h2><div class="au-muted">What this account can do right now</div></div>
+  <span><a class="btn btn-sm" href="/admin/users/{{ u.id }}/edit">Edit user</a> <a class="btn btn-sm" href="/admin/users">Back</a></span></div>
+{% include "rbac/_nav.html" %}
+<div class="au-card"><h3>Profile and scope</h3><div class="au-body"><div class="au-grid" style="font-size:12.5px">
+  <div><label>Status</label>{{ state }}</div>
+  <div><label>Primary role</label>{% for r, main in links if main %}{{ r.name }}{% else %}Existing settings ({{ u.role.replace('_',' ') }}){% endfor %}</div>
+  <div><label>Additional roles</label>{% for r, main in links if not main %}{{ r.name }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</div>
+  <div><label>Department</label>{{ dept or '—' }}</div>
+  <div><label>Direct manager</label>{{ manager or '—' }}</div>
+  <div><label>Record scope</label>{{ 'All departments' if 'records.all_departments' in eff else (scope|join(', ') or 'Only items assigned to them') }}</div>
+  <div><label>Task scope</label>{% if 'tasks.view_all' in eff %}All assignments{% elif 'tasks.view_department' in eff %}Own + team ({{ team|length }} people){% elif u.role=='compliance_quality' and 'tasks.review' in eff %}Own + audit, compliance and direct assignments{% else %}Own tasks only{% endif %}</div>
+</div>
+{% if 'tasks.view_department' in eff and team %}<div class="au-muted" style="margin-top:8px">Team: {% for x in team %}{{ x.full_name or x.username }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+</div></div>
+<div class="au-card"><h3>Permissions ({{ eff|length }} effective)</h3><div class="au-scroll"><table class="rb-table">
+  <thead><tr><th>Permission</th><th>Inherited from</th><th>Individual change</th><th>Effective</th></tr></thead><tbody>
+  {% for cat, items in catalogue %}
+    <tr><td colspan="4" class="rb-cat">{{ cat }}</td></tr>
+    {% for key, label, desc in items %}<tr>
+      <td>{{ label }}<div class="au-muted">{{ key }} — {{ desc }}</div></td>
+      <td>{{ inherited.get(key, [])|join(', ') or '—' }}</td>
+      <td>{% if key in ov %}{{ 'Added' if ov[key] else 'Removed' }}{% else %}—{% endif %}</td>
+      <td><span class="au-st {{ 'st-Closed' if key in eff else 'st-Planned' }}">{{ 'Yes' if key in eff else 'No' }}</span></td></tr>{% endfor %}
+  {% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

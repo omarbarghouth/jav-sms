@@ -304,65 +304,67 @@
 {% if _is_admin %}
   <nav>
     <div class="sb-section">Overview</div>
-    <a href="/dashboard" class="nav-a {% if request.path=='/dashboard' %}active{% endif %}" data-tip="Dashboard"><span class="nav-icon">▦</span><span class="nav-label">Dashboard</span></a>
+    {% if can_open('/dashboard') %}<a href="/dashboard" class="nav-a {% if request.path=='/dashboard' %}active{% endif %}" data-tip="Dashboard"><span class="nav-icon">▦</span><span class="nav-label">Dashboard</span></a>{% endif %}
     {% include "tasks/_navlink.html" %}
-    <a href="/admin/reports" class="nav-a {% if request.path=='/admin/reports' %}active{% endif %}" data-tip="Reports Inbox"><span class="nav-icon">📬</span><span class="nav-label">Reports Inbox</span></a>
-    <a href="/portal" target="_blank" class="nav-a" data-tip="Public Portal"><span class="nav-icon">🌐</span><span class="nav-label">Public Portal</span><span class="nav-tag-blue">OPEN</span></a>
+    {% if can_open('/admin/reports') %}<a href="/admin/reports" class="nav-a {% if request.path=='/admin/reports' %}active{% endif %}" data-tip="Reports Inbox"><span class="nav-icon">📬</span><span class="nav-label">Reports Inbox</span></a>{% endif %}
+    {% if can_open('/portal') %}<a href="/portal" target="_blank" class="nav-a" data-tip="Public Portal"><span class="nav-icon">🌐</span><span class="nav-label">Public Portal</span><span class="nav-tag-blue">OPEN</span></a>{% endif %}
 
     <div class="sb-section">Safety Reporting</div>
-    <a href="/admin/safety-reports" class="nav-a {% if '/admin/safety-reports' in request.path %}active{% endif %}" data-tip="Safety Reports"><span class="nav-icon">📋</span><span class="nav-label">Safety Reports</span></a>
-    <a href="/hazard-log" class="nav-a {% if '/hazard-log' in request.path %}active{% endif %}" data-tip="Hazard Log"><span class="nav-icon">🗂</span><span class="nav-label">Hazard &amp; Risk Log</span></a>
+    {% if can_open('/admin/safety-reports') %}<a href="/admin/safety-reports" class="nav-a {% if '/admin/safety-reports' in request.path %}active{% endif %}" data-tip="Safety Reports"><span class="nav-icon">📋</span><span class="nav-label">Safety Reports</span></a>{% endif %}
+    {% if can_open('/hazard-log') %}<a href="/hazard-log" class="nav-a {% if '/hazard-log' in request.path %}active{% endif %}" data-tip="Hazard Log"><span class="nav-icon">🗂</span><span class="nav-label">Hazard &amp; Risk Log</span></a>{% endif %}
 
     <div class="sb-section">Risk Management</div>
-    <a href="/srm-dashboard" class="nav-a {% if request.path=='/srm-dashboard' %}active{% endif %}" data-tip="SRM"><span class="nav-icon">🛡</span><span class="nav-label">SRM Dashboard</span></a>
-    <a href="/risk-assessments" class="nav-a {% if '/risk-assessments' in request.path %}active{% endif %}" data-tip="Risk Assessments"><span class="nav-icon">📝</span><span class="nav-label">Risk Assessments</span></a>
-    <a href="/risk-register" class="nav-a {% if request.path=='/risk-register' %}active{% endif %}" data-tip="Risk Register"><span class="nav-icon">📊</span><span class="nav-label">Risk Register</span></a>
-    <a href="/risk-matrix" class="nav-a {% if request.path=='/risk-matrix' %}active{% endif %}" data-tip="Risk Matrix"><span class="nav-icon">🎯</span><span class="nav-label">Risk Matrix</span></a>
+    {% if can_open('/srm-dashboard') %}<a href="/srm-dashboard" class="nav-a {% if request.path=='/srm-dashboard' %}active{% endif %}" data-tip="SRM"><span class="nav-icon">🛡</span><span class="nav-label">SRM Dashboard</span></a>{% endif %}
+    {% if can_open('/risk-assessments') %}<a href="/risk-assessments" class="nav-a {% if '/risk-assessments' in request.path %}active{% endif %}" data-tip="Risk Assessments"><span class="nav-icon">📝</span><span class="nav-label">Risk Assessments</span></a>{% endif %}
+    {% if can_open('/risk-register') %}<a href="/risk-register" class="nav-a {% if request.path=='/risk-register' %}active{% endif %}" data-tip="Risk Register"><span class="nav-icon">📊</span><span class="nav-label">Risk Register</span></a>{% endif %}
+    {% if can_open('/risk-matrix') %}<a href="/risk-matrix" class="nav-a {% if request.path=='/risk-matrix' %}active{% endif %}" data-tip="Risk Matrix"><span class="nav-icon">🎯</span><span class="nav-label">Risk Matrix</span></a>{% endif %}
 
     <div class="sb-section">Action Management</div>
-    <a href="/actions/dashboard" class="nav-a {% if request.path=='/actions/dashboard' %}active{% endif %}" data-tip="Action Dashboard"><span class="nav-icon">◈</span><span class="nav-label">Action Dashboard</span></a>
-    <a href="/actions" class="nav-a {% if request.path=='/actions' and not request.args.get('status') %}active{% endif %}" data-tip="All Actions"><span class="nav-icon">✓</span><span class="nav-label">All Actions</span>{% if nav_overdue > 0 %}<span class="nav-badge">{{ nav_overdue }}</span>{% endif %}</a>
-    <a href="/actions?status=Open" class="nav-a {% if request.path=='/actions' and request.args.get('status')=='Open' %}active{% endif %}" data-tip="Open"><span class="nav-icon">◆</span><span class="nav-label">Open Actions</span></a>
-    <a href="/actions?status=Overdue" class="nav-a {% if request.args.get('status')=='Overdue' %}active{% endif %}" data-tip="Overdue"><span class="nav-icon">⏱</span><span class="nav-label">Overdue</span>{% if nav_overdue > 0 %}<span class="nav-badge">{{ nav_overdue }}</span>{% endif %}</a>
+    {% if can_open('/actions/dashboard') %}<a href="/actions/dashboard" class="nav-a {% if request.path=='/actions/dashboard' %}active{% endif %}" data-tip="Action Dashboard"><span class="nav-icon">◈</span><span class="nav-label">Action Dashboard</span></a>{% endif %}
+    {% if can_open('/actions') %}<a href="/actions" class="nav-a {% if request.path=='/actions' and not request.args.get('status') %}active{% endif %}" data-tip="All Actions"><span class="nav-icon">✓</span><span class="nav-label">All Actions</span>{% if nav_overdue > 0 %}<span class="nav-badge">{{ nav_overdue }}</span>{% endif %}</a>{% endif %}
+    {% if can_open('/actions?status=Open') %}<a href="/actions?status=Open" class="nav-a {% if request.path=='/actions' and request.args.get('status')=='Open' %}active{% endif %}" data-tip="Open"><span class="nav-icon">◆</span><span class="nav-label">Open Actions</span></a>{% endif %}
+    {% if can_open('/actions?status=Overdue') %}<a href="/actions?status=Overdue" class="nav-a {% if request.args.get('status')=='Overdue' %}active{% endif %}" data-tip="Overdue"><span class="nav-icon">⏱</span><span class="nav-label">Overdue</span>{% if nav_overdue > 0 %}<span class="nav-badge">{{ nav_overdue }}</span>{% endif %}</a>{% endif %}
 
     {% include "auditm/_sidebar.html" %}
 
     <div class="sb-section">Investigation</div>
-    <a href="/investigations" class="nav-a {% if '/investigations' in request.path %}active{% endif %}" data-tip="Investigations"><span class="nav-icon">🔎</span><span class="nav-label">Investigations</span></a>
+    {% if can_open('/investigations') %}<a href="/investigations" class="nav-a {% if '/investigations' in request.path %}active{% endif %}" data-tip="Investigations"><span class="nav-icon">🔎</span><span class="nav-label">Investigations</span></a>{% endif %}
 
     <div class="sb-section">Management of Change</div>
-    <a href="/moc" class="nav-a {% if request.path == '/moc' or (request.path.startswith('/moc') and 'new' not in request.path) %}active{% endif %}" data-tip="MOC Register"><span class="nav-icon">🔄</span><span class="nav-label">MOC Register</span></a>
-    <a href="/moc/new" class="nav-a {% if '/moc/new' in request.path %}active{% endif %}" data-tip="New MOC"><span class="nav-icon">➕</span><span class="nav-label">New MOC</span></a>
+    {% if can_open('/moc') %}<a href="/moc" class="nav-a {% if request.path == '/moc' or (request.path.startswith('/moc') and 'new' not in request.path) %}active{% endif %}" data-tip="MOC Register"><span class="nav-icon">🔄</span><span class="nav-label">MOC Register</span></a>{% endif %}
+    {% if can_open('/moc/new') %}<a href="/moc/new" class="nav-a {% if '/moc/new' in request.path %}active{% endif %}" data-tip="New MOC"><span class="nav-icon">➕</span><span class="nav-label">New MOC</span></a>{% endif %}
 
     <div class="sb-section">SPI / SPT</div>
-    <a href="/spi" class="nav-a {% if request.path=='/spi' %}active{% endif %}" data-tip="SPI Dashboard"><span class="nav-icon">📈</span><span class="nav-label">SPI Dashboard</span></a>
-    <a href="/spi/indicators" class="nav-a {% if '/spi/indicators' in request.path %}active{% endif %}" data-tip="Indicators"><span class="nav-icon">⚙</span><span class="nav-label">SPI Indicators</span></a>
-    <a href="/spi/actions" class="nav-a {% if request.path=='/spi/actions' %}active{% endif %}" data-tip="Alerts"><span class="nav-icon">🔔</span><span class="nav-label">Alerts &amp; Actions</span></a>
-    <a href="/spi/intelligence" class="nav-a {% if '/spi/intelligence' in request.path %}active{% endif %}" data-tip="Intelligence Hub"><span class="nav-icon">🧠</span><span class="nav-label">Intelligence Hub</span></a>
+    {% if can_open('/spi') %}<a href="/spi" class="nav-a {% if request.path=='/spi' %}active{% endif %}" data-tip="SPI Dashboard"><span class="nav-icon">📈</span><span class="nav-label">SPI Dashboard</span></a>{% endif %}
+    {% if can_open('/spi/indicators') %}<a href="/spi/indicators" class="nav-a {% if '/spi/indicators' in request.path %}active{% endif %}" data-tip="Indicators"><span class="nav-icon">⚙</span><span class="nav-label">SPI Indicators</span></a>{% endif %}
+    {% if can_open('/spi/actions') %}<a href="/spi/actions" class="nav-a {% if request.path=='/spi/actions' %}active{% endif %}" data-tip="Alerts"><span class="nav-icon">🔔</span><span class="nav-label">Alerts &amp; Actions</span></a>{% endif %}
+    {% if can_open('/spi/intelligence') %}<a href="/spi/intelligence" class="nav-a {% if '/spi/intelligence' in request.path %}active{% endif %}" data-tip="Intelligence Hub"><span class="nav-icon">🧠</span><span class="nav-label">Intelligence Hub</span></a>{% endif %}
 
     {% with promo_full=True %}{% include "_promo_menu.html" %}{% endwith %}
 
     <div class="sb-section">Documents</div>
-    <a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span><span class="nav-tag">AI</span></a>
-    <a href="/traceability" class="nav-a {% if request.path=='/traceability' %}active{% endif %}" data-tip="Traceability"><span class="nav-icon">🔗</span><span class="nav-label">Traceability</span></a>
+    {% if can_open('/docs-lib') %}<a href="/docs-lib" class="nav-a {% if '/docs-lib' in request.path %}active{% endif %}" data-tip="Document Library"><span class="nav-icon">📂</span><span class="nav-label">Document Library</span><span class="nav-tag">AI</span></a>{% endif %}
+    {% if can_open('/traceability') %}<a href="/traceability" class="nav-a {% if request.path=='/traceability' %}active{% endif %}" data-tip="Traceability"><span class="nav-icon">🔗</span><span class="nav-label">Traceability</span></a>{% endif %}
 
     <div class="sb-section">Governance &amp; Accountability</div>
-    <a href="/governance/ae" class="nav-a {% if '/governance/ae' in request.path %}active{% endif %}" data-tip="Accountable Executive"><span class="nav-icon">🏅</span><span class="nav-label">Accountable Exec</span></a>
-    <a href="/governance/srb" class="nav-a {% if '/governance/srb' in request.path %}active{% endif %}" data-tip="Safety Review Board"><span class="nav-icon">🏛</span><span class="nav-label">Safety Review Board</span></a>
-    <a href="/governance/risk-acceptance" class="nav-a {% if '/governance/risk-acceptance' in request.path %}active{% endif %}" data-tip="Risk Acceptance"><span class="nav-icon">⚖</span><span class="nav-label">Risk Acceptance</span></a>
-    <a href="/governance/audit-log" class="nav-a {% if '/governance/audit-log' in request.path %}active{% endif %}" data-tip="Governance Audit Log"><span class="nav-icon">📋</span><span class="nav-label">Governance Log</span></a>
+    {% if can_open('/governance/ae') %}<a href="/governance/ae" class="nav-a {% if '/governance/ae' in request.path %}active{% endif %}" data-tip="Accountable Executive"><span class="nav-icon">🏅</span><span class="nav-label">Accountable Exec</span></a>{% endif %}
+    {% if can_open('/governance/srb') %}<a href="/governance/srb" class="nav-a {% if '/governance/srb' in request.path %}active{% endif %}" data-tip="Safety Review Board"><span class="nav-icon">🏛</span><span class="nav-label">Safety Review Board</span></a>{% endif %}
+    {% if can_open('/governance/risk-acceptance') %}<a href="/governance/risk-acceptance" class="nav-a {% if '/governance/risk-acceptance' in request.path %}active{% endif %}" data-tip="Risk Acceptance"><span class="nav-icon">⚖</span><span class="nav-label">Risk Acceptance</span></a>{% endif %}
+    {% if can_open('/governance/audit-log') %}<a href="/governance/audit-log" class="nav-a {% if '/governance/audit-log' in request.path %}active{% endif %}" data-tip="Governance Audit Log"><span class="nav-icon">📋</span><span class="nav-label">Governance Log</span></a>{% endif %}
   </nav>
 
-  <a href="/employee-management" class="nav-a {% if request.path.startswith('/employee-management') %}active{% endif %}" data-tip="Employee Management"><span class="nav-icon">👥</span><span class="nav-label">Employees</span></a>
-  <a href="/admin/demo-requests" class="nav-a {% if request.path.startswith('/admin/demo-requests') %}active{% endif %}" data-tip="Demo Requests"><span class="nav-icon">📩</span><span class="nav-label">Demo Requests</span></a>
-  <a href="/admin/notifications" class="nav-a {% if request.path == '/admin/notifications' %}active{% endif %}" data-tip="Notification Monitor"><span class="nav-icon">🔔</span><span class="nav-label">Notifications</span></a>
-  <a href="/admin/users" class="nav-a" style="opacity:.4;font-size:11.5px" data-tip="Users"><span class="nav-icon">👤</span><span class="nav-label">User Management</span></a>
-  <a href="/admin/cleanup" class="nav-a" style="opacity:.25;font-size:11px;border-top:1px solid rgba(255,255,255,.04)" data-tip="Cleanup"><span class="nav-icon">🗑</span><span class="nav-label">DB Cleanup</span></a>
+  {% if can_open('/employee-management') %}<a href="/employee-management" class="nav-a {% if request.path.startswith('/employee-management') %}active{% endif %}" data-tip="Employee Management"><span class="nav-icon">👥</span><span class="nav-label">Employees</span></a>{% endif %}
+  {% if can_open('/admin/demo-requests') %}<a href="/admin/demo-requests" class="nav-a {% if request.path.startswith('/admin/demo-requests') %}active{% endif %}" data-tip="Demo Requests"><span class="nav-icon">📩</span><span class="nav-label">Demo Requests</span></a>{% endif %}
+  {% if can_open('/admin/notifications') %}<a href="/admin/notifications" class="nav-a {% if request.path == '/admin/notifications' %}active{% endif %}" data-tip="Notification Monitor"><span class="nav-icon">🔔</span><span class="nav-label">Notifications</span></a>{% endif %}
+  {% if can_open('/admin/users') %}<a href="/admin/users" class="nav-a" style="opacity:.4;font-size:11.5px" data-tip="Users"><span class="nav-icon">👤</span><span class="nav-label">User Management</span></a>{% endif %}
+  {% if can_open('/admin/cleanup') %}<a href="/admin/cleanup" class="nav-a" style="opacity:.25;font-size:11px;border-top:1px solid rgba(255,255,255,.04)" data-tip="Cleanup"><span class="nav-icon">🗑</span><span class="nav-label">DB Cleanup</span></a>{% endif %}
 
 {% else %}
   {# ── USER PORTAL SIDEBAR ──────────────────────────────────── #}
   <nav>
     <div class="sb-section">Overview</div>
+    {% if may('tasks.view_department|tasks.view_all') %}<a href="/tasks/team" class="nav-a {% if request.path=='/tasks/team' %}active{% endif %}" data-tip="Team Tasks"><span class="nav-icon">👥</span><span class="nav-label">Team Tasks</span></a>{% endif %}
+    {% if may('users.manage') %}<a href="/admin/users" class="nav-a {% if request.path.startswith('/admin/users') %}active{% endif %}" data-tip="Users"><span class="nav-icon">👤</span><span class="nav-label">User Management</span></a>{% endif %}
     <a href="/user/dashboard" class="nav-a {% if request.path=='/user/dashboard' %}active{% endif %}" data-tip="My Dashboard"><span class="nav-icon">▦</span><span class="nav-label">My Dashboard</span></a>
     {% include "tasks/_navlink.html" %}
 
@@ -427,7 +429,7 @@
   <div class="topbar">
     <div class="topbar-brand">AviaS <span>Safety Management System</span></div>
     <div class="topbar-right">
-      <a href="/admin/reports" class="topbar-inbox">📬 Inbox</a>
+      {% if can_open('/admin/reports') %}<a href="/admin/reports" class="topbar-inbox">📬 Inbox</a>{% endif %}
       <span class="topbar-ref">AviaS/SMS/001</span>
       <span class="topbar-date">{{ now.strftime('%d %b %Y') }}</span>
       <div class="topbar-user">
@@ -451,7 +453,7 @@
 
   <div class="content">{% if task_user_names %}<datalist id="task-user-names">{% for n in task_user_names %}<option value="{{ n }}"></option>{% endfor %}</datalist>{% endif %}
 {% if task_record_url %}<div style="text-align:right;margin-bottom:8px"><a class="btn btn-sm" href="{{ task_record_url }}">📌 Assignments</a></div>{% endif %}
-{% if request.path in ('/dashboard','/user/dashboard') and (task_open or task_unread) %}<a href="/tasks" style="display:block;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:var(--r);padding:11px 16px;margin-bottom:12px;text-decoration:none;color:inherit;font-size:13px"><strong>My Tasks:</strong> {{ task_open }} open{% if task_overdue %}, <span style="color:#b91c1c;font-weight:800">{{ task_overdue }} overdue</span>{% endif %} →</a>{% endif %}
+
 {% if audit_pending %}{% import "auditm/_due.html" as due with context %}{% include "auditm/_style.html" %}
 <div class="au-card" style="border-left:4px solid #dc2626"><h3>My audit findings ({{ audit_pending|length }})</h3><div class="au-scroll"><table style="font-size:12.5px">
   <thead><tr><th>Finding</th><th>Audit / department</th><th>Description and checklist question</th><th>Assigned</th><th>Due</th><th>Status</th></tr></thead><tbody>

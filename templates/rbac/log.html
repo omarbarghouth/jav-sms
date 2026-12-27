@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access log{% endblock %}
+{% block content %}{% set tab='log' %}
+<div class="au-head"><div><h2 style="margin:0">Access log</h2><div class="au-muted">Account, role, permission and department changes. Entries cannot be edited or deleted.</div></div></div>
+{% include "rbac/_nav.html" %}
+<form method="GET" class="au-card" style="display:flex;gap:8px;padding:10px 12px"><input type="text" name="q" value="{{ q }}" placeholder="Filter by user, record or operation" style="flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:6px"/><button class="btn btn-sm">Filter</button></form>
+<div class="au-card"><div class="au-scroll"><table class="rb-table">
+  <thead><tr><th>When (UTC)</th><th>By</th><th>Affected</th><th>Operation</th><th>Before</th><th>After</th></tr></thead><tbody>
+  {% for e in rows %}<tr><td style="white-space:nowrap">{{ e.at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ e.actor }}</td><td>{{ e.target }}</td><td>{{ e.operation }}</td><td>{{ e.old_value }}</td><td>{{ e.new_value }}</td></tr>
+  {% else %}<tr><td colspan="6" class="au-muted">No entries yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endblock %}

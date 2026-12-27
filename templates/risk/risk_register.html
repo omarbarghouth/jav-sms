@@ -47,10 +47,10 @@
 
 <!-- Filter bar -->
 <form method="GET" class="fbar">
-  <select name="dept" onchange="this.form.submit()">
+  {% if may('records.all_departments') %}<select name="dept" onchange="this.form.submit()">
     <option value="">All Departments</option>
     {% for d in all_departments %}<option value="{{ d.id }}" {% if dept_f==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
-  </select>
+  </select>{% endif %}
   <select name="tolerance" onchange="this.form.submit()">
     <option value="">All Risk Levels</option>
     <option value="INTOLERABLE" {% if tol_f=='INTOLERABLE' %}selected{% endif %}>Intolerable</option>

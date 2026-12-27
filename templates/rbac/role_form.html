@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Role{% endblock %}
+{% block content %}{% set tab='roles' %}
+<div class="au-head"><div><h2 style="margin:0">{{ role.name if role else 'New role' }}</h2></div><a class="btn btn-sm" href="/admin/access/roles">Back</a></div>
+{% include "rbac/_nav.html" %}
+{% if locked %}<div class="au-card"><div class="au-body">The System Administrator role always has every permission and cannot be changed.</div></div>{% endif %}
+<form method="POST">
+<div class="au-card"><h3>Role</h3><div class="au-body"><div class="au-grid">
+  <div><label>Name *</label><input type="text" name="name" required value="{{ name }}" {{ 'disabled' if locked }}/></div>
+  <div><label>Description</label><input type="text" name="description" value="{{ desc or '' }}" {{ 'disabled' if locked }}/></div>
+  <div><label>Behaves like</label><select name="base_type" {{ 'disabled' if locked }}>{% for k,l in bases %}<option value="{{ k }}" {{ 'selected' if base==k }}>{{ l }}</option>{% endfor %}</select>
+    <div class="au-muted">Which existing workflow and menu this role follows. Permissions below decide what is allowed.</div></div>
+</div></div></div>
+<div class="au-card"><h3>Permissions</h3><div class="au-body">
+  {% for cat, items in catalogue %}
+  <div class="rb-cat">{{ cat }}{% if not locked %} <a href="#" onclick="var b=this.parentNode.nextElementSibling.querySelectorAll('input'),on=![].every.call(b,function(x){return x.checked});b.forEach(function(x){x.checked=on});return false" style="float:right;text-transform:none;font-weight:600">Select all / none</a>{% endif %}</div>
+  <div class="rb-cols">{% for key,label,d in items %}<label class="rb-check"><input type="checkbox" name="perm" value="{{ key }}" {{ 'checked' if key in chosen }} {{ 'disabled' if locked }}/> <span>{{ label }}<div class="au-muted">{{ d }} <code>{{ key }}</code></div></span></label>{% endfor %}</div>
+  {% endfor %}
+</div></div>
+{% if not locked %}<button class="btn btn-nav" type="submit">Save role</button>{% endif %}
+</form>
+{% if holders %}<div class="au-card" style="margin-top:14px"><h3>Users with this role</h3><div class="au-body">{% for x in holders if x %}<a href="/admin/access/preview/{{ x.id }}">{{ x.full_name or x.username }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</div></div>{% endif %}
+{% endblock %}
