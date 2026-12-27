@@ -29,7 +29,7 @@
     <a href="{{ url_for('dms_external_docs') }}" class="btn btn-nav btn-sm" style="align-self:center">✕ Clear</a>
     {% endif %}
   </form>
-  <span style="font-size:11px;color:var(--muted);margin-left:auto">{{ docs|length }} document{% if docs|length != 1 %}s{% endif %}</span>
+  <span style="font-size:12px;color:var(--muted);margin-left:auto">{{ docs|length }} document{% if docs|length != 1 %}s{% endif %}</span>
 </div>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -57,18 +57,18 @@
     <tbody>
       {% for d in docs %}
       <tr>
-        <td style="font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700">{{ d.reference_number or '—' }}</td>
+        <td style="font-family:'B612 Mono',monospace;font-size:12px;font-weight:700">{{ d.reference_number or '—' }}</td>
         <td>
           <div style="font-weight:600;font-size:12px">
             {% if d.source_url %}<a href="{{ d.source_url }}" target="_blank" class="link-primary">{{ d.name }}</a>{% else %}{{ d.name }}{% endif %}
           </div>
-          {% if d.doc_type %}<span class="pill pill-muted" style="font-size:9px">{{ d.doc_type }}</span>{% endif %}
+          {% if d.doc_type %}<span class="pill pill-muted" style="font-size:12px">{{ d.doc_type }}</span>{% endif %}
         </td>
         <td style="font-size:12px">{{ d.issuing_authority or '—' }}</td>
-        <td style="font-size:11px;font-family:'IBM Plex Mono',monospace">{{ d.edition or '—' }} / {{ d.revision or '—' }}</td>
-        <td style="font-size:11px">{{ d.effective_date.strftime('%d %b %Y') if d.effective_date else '—' }}</td>
-        <td style="font-size:11px">{{ d.last_verified_date.strftime('%d %b %Y') if d.last_verified_date else '—' }}</td>
-        <td style="font-size:11px">{{ d.next_verification_date.strftime('%d %b %Y') if d.next_verification_date else '—' }}</td>
+        <td style="font-size:12px;font-family:'B612 Mono',monospace">{{ d.edition or '—' }} / {{ d.revision or '—' }}</td>
+        <td style="font-size:12px">{{ d.effective_date.strftime('%d %b %Y') if d.effective_date else '—' }}</td>
+        <td style="font-size:12px">{{ d.last_verified_date.strftime('%d %b %Y') if d.last_verified_date else '—' }}</td>
+        <td style="font-size:12px">{{ d.next_verification_date.strftime('%d %b %Y') if d.next_verification_date else '—' }}</td>
         <td>
           {% if d.status == 'Current' %}<span class="pill pill-green">Current</span>
           {% elif d.status == 'Superseded' %}<span class="pill pill-red">Superseded</span>
@@ -78,11 +78,11 @@
         </td>
         <td>
           <div style="display:flex;gap:5px">
-            <button onclick="openEdit({{ d.id }})" class="btn btn-sm btn-nav" style="font-size:11px">Edit</button>
+            <button onclick="openEdit({{ d.id }})" class="btn btn-sm btn-nav" style="font-size:12px">Edit</button>
             <form method="post" action="{{ url_for('dms_delete_external_doc', ed_id=d.id) }}"
                   onsubmit="return confirm('Delete this record?')">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-danger" style="font-size:11px">Delete</button>
+              <button class="btn btn-sm btn-danger" style="font-size:12px">Delete</button>
             </form>
           </div>
         </td>
@@ -94,7 +94,7 @@
 
 {# Edit modal #}
 <div id="editModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center;overflow-y:auto">
-  <div style="background:#fff;border-radius:var(--r);padding:24px;width:560px;max-width:96vw;margin:20px auto;box-shadow:var(--shadow2)">
+  <div style="background:var(--pn);border-radius:var(--r);padding:24px;width:560px;max-width:96vw;margin:20px auto;box-shadow:none">
     <div class="card-title" style="margin-bottom:14px">Edit External Document</div>
     <form id="editForm" method="post" style="display:flex;flex-direction:column;gap:9px">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -121,7 +121,7 @@
       <div style="display:flex;gap:8px;margin-top:4px">
         <button type="submit" class="btn-primary" style="flex:1">Save Changes</button>
         <button type="button" onclick="document.getElementById('editModal').style.display='none'"
-                style="flex:1;padding:8px;font-size:12px;border:1px solid var(--border2,#d1d5db);border-radius:var(--r2);background:var(--surface);cursor:pointer">Cancel</button>
+                style="flex:1;padding:8px;font-size:12px;border:1px solid var(--border2,var(--cy));border-radius:var(--r2);background:var(--surface);cursor:pointer">Cancel</button>
       </div>
     </form>
   </div>

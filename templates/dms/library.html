@@ -3,16 +3,16 @@
 {% block content %}
 <div class="page-header">
   <div>
-    <div class="page-title">🗂 Controlled Document Library</div>
+    <div class="page-title">Controlled Document Library</div>
     <div class="page-sub">ICAO Annex 19 · Doc 9859 · IOSA ISM · EASA SMS compliant</div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <a href="{{ url_for('dms_dashboard') }}" class="btn-outline">📊 Dashboard</a>
-    <a href="{{ url_for('dms_change_requests') }}" class="btn-outline">📝 DCRs</a>
-    <a href="{{ url_for('dms_operational_manuals') }}" class="btn-outline">📘 Op. Manuals</a>
-    <a href="{{ url_for('dms_external_docs') }}" class="btn-outline">🌐 External</a>
-    <a href="{{ url_for('dms_compliance') }}" class="btn-outline">✅ Compliance</a>
-    <a href="{{ url_for('dms_categories') }}" class="btn-outline">🏷 Categories</a>
+    <a href="{{ url_for('dms_dashboard') }}" class="btn-outline">Dashboard</a>
+    <a href="{{ url_for('dms_change_requests') }}" class="btn-outline">DCRs</a>
+    <a href="{{ url_for('dms_operational_manuals') }}" class="btn-outline">Op. Manuals</a>
+    <a href="{{ url_for('dms_external_docs') }}" class="btn-outline">External</a>
+    <a href="{{ url_for('dms_compliance') }}" class="btn-outline">Compliance</a>
+    <a href="{{ url_for('dms_categories') }}" class="btn-outline">Categories</a>
     <a href="{{ url_for('dms_new') }}" class="btn-primary">+ New Document</a>
   </div>
 </div>
@@ -90,14 +90,14 @@
           <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" class="link-primary">
             <strong>{{ doc.doc_number }}</strong>
           </a>
-          <div class="muted" style="font-size:10px">{{ doc.id }}</div>
+          <div class="muted" style="font-size:12px">{{ doc.id }}</div>
         </td>
         <td>
           <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" class="link-primary">
             {{ doc.title }}
           </a>
           {% if doc.is_mandatory_reading %}
-            <span class="pill pill-red" style="font-size:9px;margin-left:4px">MANDATORY</span>
+            <span class="pill pill-red" style="font-size:12px;margin-left:4px">MANDATORY</span>
           {% endif %}
         </td>
         <td>
@@ -110,7 +110,7 @@
         <td>
           {% if cur_ver %}
             <strong>v{{ cur_ver.version_number }}</strong>
-            <div class="muted" style="font-size:10px">{{ cur_ver.revision }}</div>
+            <div class="muted" style="font-size:12px">{{ cur_ver.revision }}</div>
           {% else %}
             <span class="muted">No version</span>
           {% endif %}
@@ -122,10 +122,10 @@
         </td>
         <td style="text-align:center">
           {% if st.audience %}
-            <div style="font-size:11px">
+            <div style="font-size:12px">
               <span style="color:var(--green)">{{ st.reads }}</span>/{{ st.audience }}
               {% if doc.is_mandatory_reading %}
-                <br><span class="muted" style="font-size:10px">{{ st.acks }} ack'd</span>
+                <br><span class="muted" style="font-size:12px">{{ st.acks }} ack'd</span>
               {% endif %}
             </div>
           {% else %}
@@ -158,18 +158,18 @@
 
 <style>
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px}
-.stat-n{font-size:26px;font-weight:800;color:var(--navy)}
-.stat-l{font-size:11px;color:var(--muted);font-weight:500;margin-top:2px}
-.link-primary{color:var(--navy);font-weight:600}
-.link-primary:hover{color:var(--gold)}
+.stat-n{font-size:26px;font-weight:800;color:var(--ink)}
+.stat-l{font-size:12px;color:var(--muted);font-weight:500;margin-top:2px}
+.link-primary{color:var(--ink);font-weight:600}
+.link-primary:hover{color:var(--cy)}
 .muted{color:var(--muted)}
-.btn-xs{font-size:11px;padding:3px 9px;border:1px solid var(--border2);border-radius:3px;color:var(--text);background:var(--surface)}
+.btn-xs{font-size:12px;padding:3px 9px;border:1px solid var(--border2);border-radius:2px;color:var(--text);background:var(--surface)}
 .btn-xs:hover{background:var(--navy);color:#fff}
-.pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;letter-spacing:.4px}
-.pill-red{background:#fff1f1;color:#b91c1c;border:1px solid #fecaca}
-.pill-amber{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
-.pill-green{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
-.pill-blue{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
-.pill-muted{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:2px;letter-spacing:0}
+.pill-red{background:var(--bred);color:var(--red);border:1px solid var(--red)}
+.pill-amber{background:var(--byel);color:var(--amb);border:1px solid var(--yel)}
+.pill-green{background:var(--bgrn);color:var(--grn);border:1px solid var(--grn)}
+.pill-blue{background:var(--p2);color:var(--cy);border:1px solid var(--cy)}
+.pill-muted{background:var(--p2);color:var(--sub);border:1px solid var(--ln)}
 </style>
 {% endblock %}

@@ -35,13 +35,13 @@
     <div class="card">
       <div class="card-title">Change Request Details</div>
       <div class="info-grid">
-        <div class="ig-row"><div class="ig-l">DCR Number</div><div class="ig-v" style="font-family:'IBM Plex Mono',monospace;font-weight:700">{{ dcr.request_number }}</div></div>
+        <div class="ig-row"><div class="ig-l">DCR Number</div><div class="ig-v" style="font-family:'B612 Mono',monospace;font-weight:700">{{ dcr.request_number }}</div></div>
         <div class="ig-row">
           <div class="ig-l">Document</div>
           <div class="ig-v">
             {% if doc %}
             <a href="{{ url_for('dms_detail', doc_id=doc.id) }}" class="link-primary">{{ doc.title }}</a>
-            <span style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace"> ({{ dcr.doc_id }})</span>
+            <span style="font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace"> ({{ dcr.doc_id }})</span>
             {% elif dcr.doc_title %}{{ dcr.doc_title }}
             {% else %}—{% endif %}
           </div>
@@ -74,7 +74,7 @@
       </div>
       <div style="font-size:13px;line-height:1.6;background:var(--surface);border-radius:var(--r2);padding:12px;border:1px solid var(--border)">{{ dcr.review_comments }}</div>
       {% if dcr.reviewer %}
-      <div style="font-size:11px;color:var(--muted);margin-top:8px">Reviewed by {{ dcr.reviewer }}{% if dcr.review_date %} on {{ dcr.review_date.strftime('%d %b %Y') }}{% endif %}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">Reviewed by {{ dcr.reviewer }}{% if dcr.review_date %} on {{ dcr.review_date.strftime('%d %b %Y') }}{% endif %}</div>
       {% endif %}
     </div>
     {% endif %}
@@ -83,7 +83,7 @@
   {# Review sidebar #}
   {% if dcr.status in ['Submitted','Under Review'] %}
   <div>
-    <div class="card" style="border-top:3px solid var(--navy)">
+    <div class="card" style="border-top:3px solid var(--ct)">
       <div class="card-title">Review This DCR</div>
       <form method="post" action="{{ url_for('dms_review_change_request', dcr_id=dcr.id) }}"
             style="display:flex;flex-direction:column;gap:10px">
@@ -117,14 +117,14 @@
     <div class="card">
       <div class="card-title">Status</div>
       {% if dcr.status == 'Accepted' %}
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:var(--r2);padding:12px;text-align:center">
+      <div style="background:var(--bgrn);border:1px solid var(--grn);border-radius:var(--r2);padding:12px;text-align:center">
         <div style="font-size:24px">✅</div>
-        <div style="font-weight:700;color:#15803d;margin-top:4px">DCR Accepted</div>
+        <div style="font-weight:700;color:var(--grn);margin-top:4px">DCR Accepted</div>
       </div>
       {% elif dcr.status == 'Rejected' %}
-      <div style="background:#fff1f1;border:1px solid #fecaca;border-radius:var(--r2);padding:12px;text-align:center">
+      <div style="background:var(--bred);border:1px solid var(--red);border-radius:var(--r2);padding:12px;text-align:center">
         <div style="font-size:24px">❌</div>
-        <div style="font-weight:700;color:#b91c1c;margin-top:4px">DCR Rejected</div>
+        <div style="font-weight:700;color:var(--red);margin-top:4px">DCR Rejected</div>
       </div>
       {% else %}
       <div class="empty-sub">{{ dcr.status }}</div>

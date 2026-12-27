@@ -28,7 +28,7 @@
     </form>
     {% endif %}
     {% if om.file_url %}
-    <a href="{{ om.file_url }}" target="_blank" class="btn btn-nav btn-sm">📄 View Manual</a>
+    <a href="{{ om.file_url }}" target="_blank" class="btn btn-nav btn-sm">View Manual</a>
     {% endif %}
   </div>
 </div>
@@ -91,7 +91,7 @@
         <div class="ig-row"><div class="ig-l">Approval Reference</div><div class="ig-v">{{ om.reg_approval_ref or '—' }}</div></div>
         <div class="ig-row"><div class="ig-l">Approval Date</div><div class="ig-v">{{ om.reg_approval_date.strftime('%d %b %Y') if om.reg_approval_date else '—' }}</div></div>
         {% if om.reg_approval_letter_url %}
-        <div class="ig-row"><div class="ig-l">Approval Letter</div><div class="ig-v"><a href="{{ om.reg_approval_letter_url }}" target="_blank" class="link-primary">📎 View Letter</a></div></div>
+        <div class="ig-row"><div class="ig-l">Approval Letter</div><div class="ig-v"><a href="{{ om.reg_approval_letter_url }}" target="_blank" class="link-primary">View Letter</a></div></div>
         {% endif %}
       </div>
     </div>
@@ -104,7 +104,7 @@
       <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface);border-radius:var(--r2);border:1px solid var(--border)">
         <span style="font-size:28px">📄</span>
         <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:600;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ om.file_name or 'Manual File' }}</div>
+          <div style="font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ om.file_name or 'Manual File' }}</div>
           <div class="fh">Issue {{ om.issue_number or '—' }} / Rev {{ om.revision_number or '—' }}</div>
         </div>
         <a href="{{ om.file_url }}" target="_blank" class="btn-primary" style="white-space:nowrap">View / Download</a>
@@ -119,12 +119,12 @@
         <form method="post" action="{{ url_for('dms_om_add_revision', om_id=om.id) }}"
               enctype="multipart/form-data" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">
             Uploading a file here creates a new revision record and replaces the current manual file.
           </div>
 
           <div class="upload-box">
-            <div class="upload-box-title">🔗 Option 1 — Paste a Direct File URL</div>
+            <div class="upload-box-title">Option 1 — Paste a Direct File URL</div>
             <div class="fg">
               <input name="direct_file_url" class="input" placeholder="https://drive.google.com/… or SharePoint link">
               <div class="fh">Must be a publicly accessible or team-shared link</div>
@@ -135,11 +135,11 @@
             </div>
           </div>
 
-          <div style="text-align:center;color:var(--muted);font-size:11px;font-weight:600">— OR —</div>
+          <div style="text-align:center;color:var(--muted);font-size:12px;font-weight:600">— OR —</div>
 
           <div class="upload-box">
             <div class="upload-box-title">☁ Option 2 — Upload File
-              {% if not cloudinary_ready %}<span style="font-weight:400;color:#b91c1c"> (Cloudinary not configured)</span>{% endif %}
+              {% if not cloudinary_ready %}<span style="font-weight:400;color:var(--red)"> (Cloudinary not configured)</span>{% endif %}
             </div>
             <div class="fg">
               <input type="file" name="document_file" class="input" accept=".pdf,.docx,.xlsx,.doc"
@@ -182,13 +182,13 @@
         <tbody>
           {% for rev in revisions %}
           <tr {% if rev.status == 'Current' %}style="background:#f0fdf4"{% endif %}>
-            <td style="font-family:'IBM Plex Mono',monospace">{{ rev.issue_number or '—' }}</td>
-            <td style="font-family:'IBM Plex Mono',monospace;font-weight:700">{{ rev.revision_number }}</td>
+            <td style="font-family:'B612 Mono',monospace">{{ rev.issue_number or '—' }}</td>
+            <td style="font-family:'B612 Mono',monospace;font-weight:700">{{ rev.revision_number }}</td>
             <td>{{ rev.revision_date.strftime('%d %b %Y') if rev.revision_date else '—' }}</td>
             <td style="color:var(--muted)">{{ (rev.chapters_affected or '—')|truncate(25) }}</td>
             <td>{{ rev.description|truncate(55) }}</td>
             <td>{{ rev.approved_by or '—' }}</td>
-            <td>{% if rev.file_url %}<a href="{{ rev.file_url }}" target="_blank" class="link-primary" style="font-size:11px">📄 View</a>{% else %}—{% endif %}</td>
+            <td>{% if rev.file_url %}<a href="{{ rev.file_url }}" target="_blank" class="link-primary" style="font-size:12px">View</a>{% else %}—{% endif %}</td>
             <td><span class="pill {% if rev.status == 'Current' %}pill-green{% else %}pill-muted{% endif %}">{{ rev.status }}</span></td>
           </tr>
           {% endfor %}

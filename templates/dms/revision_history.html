@@ -34,13 +34,13 @@
         <tbody>
           {% for h in history %}
           <tr>
-            <td style="font-family:'IBM Plex Mono',monospace">{{ h.issue_number or '—' }}</td>
-            <td style="font-family:'IBM Plex Mono',monospace;font-weight:700">{{ h.revision_number or '—' }}</td>
-            <td style="font-size:11px">{{ h.issue_date.strftime('%d %b %Y') if h.issue_date else '—' }}</td>
-            <td style="font-size:11px">{{ h.revision_date.strftime('%d %b %Y') if h.revision_date else '—' }}</td>
-            <td style="font-size:11px">{{ h.effective_date.strftime('%d %b %Y') if h.effective_date else '—' }}</td>
+            <td style="font-family:'B612 Mono',monospace">{{ h.issue_number or '—' }}</td>
+            <td style="font-family:'B612 Mono',monospace;font-weight:700">{{ h.revision_number or '—' }}</td>
+            <td style="font-size:12px">{{ h.issue_date.strftime('%d %b %Y') if h.issue_date else '—' }}</td>
+            <td style="font-size:12px">{{ h.revision_date.strftime('%d %b %Y') if h.revision_date else '—' }}</td>
+            <td style="font-size:12px">{{ h.effective_date.strftime('%d %b %Y') if h.effective_date else '—' }}</td>
             <td>{{ (h.description or '—')|truncate(70) }}</td>
-            <td style="font-size:11px">{{ h.prepared_by or h.approved_by or '—' }}</td>
+            <td style="font-size:12px">{{ h.prepared_by or h.approved_by or '—' }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -55,7 +55,7 @@
 
   {# Add entry sidebar #}
   <div>
-    <div class="card" style="border-top:3px solid var(--navy)">
+    <div class="card" style="border-top:3px solid var(--ct)">
       <div class="card-title">Add Revision Entry</div>
       <form method="post" action="{{ url_for('dms_add_revision_history', doc_id=doc.id) }}"
             style="display:flex;flex-direction:column;gap:9px">

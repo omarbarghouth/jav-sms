@@ -23,7 +23,7 @@
     <a href="{{ url_for('dms_periodic_reviews') }}" class="btn btn-nav btn-sm" style="align-self:center">✕ Clear</a>
     {% endif %}
   </form>
-  <span style="font-size:11px;color:var(--muted);margin-left:auto">{{ reviews|length }} record{% if reviews|length != 1 %}s{% endif %}</span>
+  <span style="font-size:12px;color:var(--muted);margin-left:auto">{{ reviews|length }} record{% if reviews|length != 1 %}s{% endif %}</span>
 </div>
 
 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -53,10 +53,10 @@
         <td>
           {% if rev.doc %}
           <a href="{{ url_for('dms_detail', doc_id=rev.doc.id) }}" class="link-primary">{{ rev.doc.title }}</a>
-          <div style="font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace">{{ rev.doc_id }}</div>
+          <div style="font-size:12px;color:var(--muted);font-family:'B612 Mono',monospace">{{ rev.doc_id }}</div>
           {% else %}<span style="color:var(--muted)">{{ rev.doc_id }}</span>{% endif %}
         </td>
-        <td style="font-size:12px;{% if rev.status == 'Overdue' %}color:#b91c1c;font-weight:700{% endif %}">
+        <td style="font-size:12px;{% if rev.status == 'Overdue' %}color:var(--red);font-weight:700{% endif %}">
           {{ rev.review_due_date.strftime('%d %b %Y') if rev.review_due_date else '—' }}
         </td>
         <td style="font-size:12px">{{ rev.frequency_months or '—' }} mo</td>
@@ -72,7 +72,7 @@
         <td style="font-size:12px">{{ rev.next_review_date.strftime('%d %b %Y') if rev.next_review_date else '—' }}</td>
         <td>
           {% if rev.status not in ['Completed','Waived'] %}
-          <button onclick="openComplete({{ rev.id }})" class="btn btn-sm btn-nav" style="font-size:11px">Complete</button>
+          <button onclick="openComplete({{ rev.id }})" class="btn btn-sm btn-nav" style="font-size:12px">Complete</button>
           {% endif %}
         </td>
       </tr>
@@ -83,7 +83,7 @@
 
 {# Complete review modal #}
 <div id="completeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:var(--r);padding:24px;width:440px;max-width:95vw;box-shadow:var(--shadow2)">
+  <div style="background:var(--pn);border-radius:var(--r);padding:24px;width:440px;max-width:95vw;box-shadow:none">
     <div class="card-title" style="margin-bottom:16px">Complete Periodic Review</div>
     <form method="post" id="completeForm" style="display:flex;flex-direction:column;gap:10px">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -114,7 +114,7 @@
       <div style="display:flex;gap:8px;margin-top:4px">
         <button type="submit" class="btn-primary" style="flex:1">Save Review</button>
         <button type="button" onclick="document.getElementById('completeModal').style.display='none'"
-                style="flex:1;padding:8px;font-size:12px;border:1px solid var(--border2,#d1d5db);border-radius:var(--r2);background:var(--surface);cursor:pointer">Cancel</button>
+                style="flex:1;padding:8px;font-size:12px;border:1px solid var(--border2,var(--cy));border-radius:var(--r2);background:var(--surface);cursor:pointer">Cancel</button>
       </div>
     </form>
   </div>
@@ -131,7 +131,7 @@ function openComplete(revId) {
 <div class="card">
   <div class="empty-sub" style="padding:32px 0">
     No periodic reviews scheduled.<br>
-    <span style="font-size:11px">Schedule reviews from individual document pages.</span>
+    <span style="font-size:12px">Schedule reviews from individual document pages.</span>
   </div>
 </div>
 {% endif %}

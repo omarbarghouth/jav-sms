@@ -111,10 +111,10 @@
 
   {# ── File Upload ── #}
   <div class="card">
-    <div class="card-title">Attach Manual File <span style="font-weight:400;font-size:11px;color:var(--muted)">(optional — can be added later)</span></div>
+    <div class="card-title">Attach Manual File <span style="font-weight:400;font-size:12px;color:var(--muted)">(optional — can be added later)</span></div>
 
     <div class="upload-box" style="margin-bottom:12px">
-      <div class="upload-box-title">🔗 Option 1 — Paste a Direct File URL</div>
+      <div class="upload-box-title">Option 1 — Paste a Direct File URL</div>
       <div class="fg">
         <input name="direct_file_url" class="input" placeholder="https://drive.google.com/file/d/…  or  SharePoint/OneDrive link">
         <div class="fh">Google Drive, SharePoint, OneDrive, Dropbox — must be shareable link</div>
@@ -125,11 +125,11 @@
       </div>
     </div>
 
-    <div style="text-align:center;color:var(--muted);font-size:11px;font-weight:600;margin:8px 0">— OR —</div>
+    <div style="text-align:center;color:var(--muted);font-size:12px;font-weight:600;margin:8px 0">— OR —</div>
 
     <div class="upload-box">
       <div class="upload-box-title">☁ Option 2 — Upload File
-        {% if not cloudinary_ready %}<span style="font-weight:400;color:#b91c1c"> (requires CLOUDINARY_URL in Render env)</span>{% endif %}
+        {% if not cloudinary_ready %}<span style="font-weight:400;color:var(--red)"> (requires CLOUDINARY_URL in Render env)</span>{% endif %}
       </div>
       <div class="fg">
         <input type="file" name="document_file" class="input" accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls"

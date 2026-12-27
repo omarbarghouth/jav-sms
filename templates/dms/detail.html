@@ -24,8 +24,8 @@
     </div>
   </div>
   <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
-    <a href="{{ url_for('dms_revision_history', doc_id=doc.id) }}" class="btn-outline">🕓 Revision History</a>
-    <a href="{{ url_for('dms_new_change_request') }}?doc_id={{ doc.id }}" class="btn-outline">📝 Change Request</a>
+    <a href="{{ url_for('dms_revision_history', doc_id=doc.id) }}" class="btn-outline">Revision History</a>
+    <a href="{{ url_for('dms_new_change_request') }}?doc_id={{ doc.id }}" class="btn-outline">Change Request</a>
     {% if doc.status == 'Active' %}
     <form method="post" action="{{ url_for('dms_archive', doc_id=doc.id) }}"
           onsubmit="return confirm('Archive this document?')">
@@ -38,7 +38,7 @@
 
 {# ── Periodic Review schedule (collapsed) ── #}
 <details class="card" style="margin-bottom:12px">
-  <summary style="font-weight:700;cursor:pointer">🗓 Schedule Periodic Review</summary>
+  <summary style="font-weight:700;cursor:pointer">Schedule Periodic Review</summary>
   <form method="post" action="{{ url_for('dms_schedule_review', doc_id=doc.id) }}" style="margin-top:12px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
@@ -71,7 +71,7 @@
 
     {# ── Document info card ── #}
     <div class="card">
-      <div class="card-title">📋 Document Information</div>
+      <div class="card-title">Document Information</div>
       <div class="info-grid">
         <div class="ig-row"><span class="ig-l">Document Number</span><span class="ig-v"><strong>{{ doc.doc_number }}</strong></span></div>
         <div class="ig-row"><span class="ig-l">System ID</span><span class="ig-v">{{ doc.id }}</span></div>
@@ -136,7 +136,7 @@
 
     {# ── Version history ── #}
     <div class="card">
-      <div class="card-title">📂 Versions</div>
+      <div class="card-title">Versions</div>
       {% if versions %}
         {% for ver in versions %}
         <div class="ver-row {% if ver.id == doc.current_version_id %}ver-current{% endif %}">
@@ -161,7 +161,7 @@
               {% else %}—{% endif %}
             </span>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;font-size:11px">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;font-size:12px">
             <div><span class="ig-l">Effective</span><br>{{ ver.effective_date.strftime('%d %b %Y') if ver.effective_date else '—' }}</div>
             <div><span class="ig-l">Review</span><br>{{ ver.review_date.strftime('%d %b %Y') if ver.review_date else '—' }}</div>
             <div><span class="ig-l">Expiry</span><br>{{ ver.expiry_date.strftime('%d %b %Y') if ver.expiry_date else '—' }}</div>
@@ -170,7 +170,7 @@
             <div><span class="ig-l">Approved by</span><br>{{ ver.approved_by or '—' }}</div>
           </div>
           {% if ver.change_summary %}
-            <div style="margin-top:8px;font-size:11px;color:var(--muted)">Change: {{ ver.change_summary }}</div>
+            <div style="margin-top:8px;font-size:12px;color:var(--muted)">Change: {{ ver.change_summary }}</div>
           {% endif %}
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
             {% if ver.file_url %}
@@ -184,13 +184,13 @@
             {% if ver.status in ('Draft','Approved') %}
               <form method="post" action="{{ url_for('dms_publish_version', doc_id=doc.id, ver_id=ver.id) }}"
                     onsubmit="return confirm('Publish this version? All employees will be notified.')">
-                <button class="btn-xs btn-green">🚀 Publish</button>
+                <button class="btn-xs btn-green">Publish</button>
               </form>
             {% endif %}
             {% if ver.status != 'Published' %}
               <form method="post" action="{{ url_for('dms_delete_version', doc_id=doc.id, ver_id=ver.id) }}"
                     onsubmit="return confirm('Delete this version?')">
-                <button class="btn-xs btn-danger">🗑 Delete</button>
+                <button class="btn-xs btn-danger">Delete</button>
               </form>
             {% endif %}
           </div>
@@ -209,26 +209,26 @@
               enctype="multipart/form-data" style="margin-top:14px;display:flex;flex-direction:column;gap:10px">
 
           {# ── Option 1: Direct URL (always available) ── #}
-          <div style="background:#fffdf5;border:1px solid #fde68a;border-radius:6px;padding:12px">
-            <div style="font-size:11px;font-weight:700;color:#92400e;margin-bottom:8px">
-              🔗 Option 1 — Paste a Direct File URL (Google Drive, SharePoint, OneDrive, Dropbox…)
+          <div style="background:var(--byel);border:1px solid var(--yel);border-radius:2px;padding:12px">
+            <div style="font-size:12px;font-weight:700;color:var(--amb);margin-bottom:8px">
+              Option 1 — Paste a Direct File URL (Google Drive, SharePoint, OneDrive, Dropbox…)
             </div>
             <div class="fg">
               <input name="direct_file_url" class="input" placeholder="https://drive.google.com/file/d/…  or  https://…/document.pdf"
-                     style="background:#fff">
+                     style="background:var(--pn)">
               <div class="fh">Paste a shareable direct link. The file must be publicly accessible or shared with your team.</div>
             </div>
             <div class="fg" style="margin-top:6px">
               <label class="fl">Display Name (optional)</label>
-              <input name="file_display_name" class="input" placeholder="e.g. SMS Manual v2.0.pdf" style="background:#fff">
+              <input name="file_display_name" class="input" placeholder="e.g. SMS Manual v2.0.pdf" style="background:var(--pn)">
             </div>
           </div>
 
-          <div style="text-align:center;color:var(--muted);font-size:11px;font-weight:600">— OR —</div>
+          <div style="text-align:center;color:var(--muted);font-size:12px;font-weight:600">— OR —</div>
 
           {# ── Option 2: File upload via Cloudinary ── #}
-          <div style="background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:12px">
-            <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:8px">
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:12px">
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px">
               ☁ Option 2 — Upload File (requires Cloudinary to be configured)
             </div>
             <div class="fg">
@@ -259,8 +259,8 @@
     {# ── Read records ── #}
     {% if read_records %}
     <div class="card">
-      <div class="card-title">👁 Read Records — Current Version
-        <span class="muted" style="font-weight:400;font-size:11px">(v{{ versions|selectattr('id','equalto',doc.current_version_id)|first|attr('version_number') if doc.current_version_id else '' }})</span>
+      <div class="card-title">Read Records — Current Version
+        <span class="muted" style="font-weight:400;font-size:12px">(v{{ versions|selectattr('id','equalto',doc.current_version_id)|first|attr('version_number') if doc.current_version_id else '' }})</span>
       </div>
       <table class="data-table">
         <thead>
@@ -288,14 +288,14 @@
 
     {# ── Compliance summary ── #}
     <div class="card">
-      <div class="card-title">✅ Read Compliance</div>
+      <div class="card-title">Read Compliance</div>
       {% if stats.audience %}
         {% set pct = ((stats.reads / stats.audience) * 100)|round|int %}
         <div style="text-align:center;padding:8px 0">
           <div style="font-size:36px;font-weight:800;color:{% if pct >= 80 %}var(--green){% elif pct >= 50 %}var(--amber){% else %}var(--red){% endif %}">{{ pct }}%</div>
           <div class="muted" style="font-size:12px">Read Rate</div>
         </div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:{{ pct }}%;background:{% if pct >= 80 %}var(--green){% elif pct >= 50 %}#f59e0b{% else %}var(--red){% endif %}"></div></div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:{{ pct }}%;background:{% if pct >= 80 %}var(--green){% elif pct >= 50 %}var(--fill-amb){% else %}var(--red){% endif %}"></div></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
           <div class="mini-stat"><div class="mini-n">{{ stats.reads }}</div><div class="mini-l">Reads</div></div>
           <div class="mini-stat"><div class="mini-n">{{ stats.audience }}</div><div class="mini-l">Audience</div></div>
@@ -311,7 +311,7 @@
 
     {# ── Distribution rules ── #}
     <div class="card">
-      <div class="card-title">📢 Distribution</div>
+      <div class="card-title">Distribution</div>
       {% if doc.distributions %}
         {% for d in doc.distributions %}
         <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
@@ -366,59 +366,59 @@
 </div>
 
 <style>
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;box-shadow:var(--shadow)}
-.card-title{font-weight:700;font-size:13px;color:var(--navy);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;box-shadow:none}
+.card-title{font-weight:700;font-size:13px;color:var(--ink);margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px;flex-wrap:wrap}
-.page-title{font-size:20px;font-weight:800;color:var(--navy);margin-top:4px}
-.page-sub{font-size:11px;color:var(--muted)}
+.page-title{font-size:20px;font-weight:800;color:var(--ink);margin-top:4px}
+.page-sub{font-size:12px;color:var(--muted)}
 .page-sub a{color:var(--muted);text-decoration:underline}
 .info-grid{display:flex;flex-direction:column;gap:0}
 .ig-row{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
 .ig-l{color:var(--muted);min-width:150px;font-weight:500;flex-shrink:0}
 .ig-v{color:var(--text);font-weight:400}
 .ver-row{padding:14px;border:1px solid var(--border);border-radius:var(--r);margin-bottom:10px;background:var(--surface)}
-.ver-current{border-color:var(--gold);background:#fffdf5}
-.details-toggle{cursor:pointer;font-size:12px;font-weight:600;color:var(--navy);padding:6px 0;list-style:none;user-select:none}
-.details-toggle:hover{color:var(--gold)}
+.ver-current{border-color:var(--cy);background:var(--byel)}
+.details-toggle{cursor:pointer;font-size:12px;font-weight:600;color:var(--ink);padding:6px 0;list-style:none;user-select:none}
+.details-toggle:hover{color:var(--cy)}
 .fg{display:flex;flex-direction:column;gap:3px}
-.fl{font-size:11px;font-weight:600;color:var(--muted)}
-.fh{font-size:10px;color:var(--muted2)}
-.input{border:1px solid var(--border2);border-radius:var(--r2);padding:7px 10px;font-size:12px;background:#fff;color:var(--text);font-family:inherit;width:100%}
-.input:focus{outline:none;border-color:var(--navy)}
+.fl{font-size:12px;font-weight:600;color:var(--muted)}
+.fh{font-size:12px;color:var(--muted2)}
+.input{border:1px solid var(--border2);border-radius:var(--r2);padding:7px 10px;font-size:12px;background:var(--pn);color:var(--text);font-family:inherit;width:100%}
+.input:focus{outline:none;border-color:var(--ct)}
 .btn-primary{background:var(--navy);color:#fff;border:none;border-radius:var(--r2);padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer}
 .btn-primary:hover{background:var(--navy2)}
-.btn-outline{background:transparent;color:var(--navy);border:1px solid var(--border2);border-radius:var(--r2);padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer}
+.btn-outline{background:transparent;color:var(--ink);border:1px solid var(--border2);border-radius:var(--r2);padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer}
 .btn-outline:hover{background:var(--surface)}
-.btn-xs{font-size:11px;padding:3px 9px;border:1px solid var(--border2);border-radius:3px;color:var(--text);background:var(--surface);cursor:pointer}
+.btn-xs{font-size:12px;padding:3px 9px;border:1px solid var(--border2);border-radius:2px;color:var(--text);background:var(--surface);cursor:pointer}
 .btn-xs:hover{background:var(--navy);color:#fff}
-.btn-blue{background:#eff6ff;color:var(--blue);border-color:#bfdbfe}
+.btn-blue{background:var(--p2);color:var(--blue);border-color:var(--cy)}
 .btn-blue:hover{background:var(--blue);color:#fff}
-.btn-green{background:#f0fdf4;color:var(--green);border-color:#bbf7d0}
+.btn-green{background:var(--bgrn);color:var(--green);border-color:var(--grn)}
 .btn-green:hover{background:var(--green);color:#fff}
-.btn-danger{background:#fff1f1;color:var(--red);border-color:#fecaca}
+.btn-danger{background:var(--bred);color:var(--red);border-color:var(--red)}
 .btn-danger:hover{background:var(--red);color:#fff}
-.pill{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;letter-spacing:.4px}
-.pill-red{background:#fff1f1;color:#b91c1c;border:1px solid #fecaca}
-.pill-amber{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
-.pill-green{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
-.pill-blue{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 7px;border-radius:2px;letter-spacing:0}
+.pill-red{background:var(--bred);color:var(--red);border:1px solid var(--red)}
+.pill-amber{background:var(--byel);color:var(--amb);border:1px solid var(--yel)}
+.pill-green{background:var(--bgrn);color:var(--grn);border:1px solid var(--grn)}
+.pill-blue{background:var(--p2);color:var(--cy);border:1px solid var(--cy)}
 .pill-navy{background:var(--navy);color:#fff}
-.pill-muted{background:#f1f5f9;color:#64748b;border:1px solid #e2e8f0}
+.pill-muted{background:var(--p2);color:var(--sub);border:1px solid var(--ln)}
 .muted{color:var(--muted)}
 .empty-sub{color:var(--muted);font-size:12px;text-align:center;padding:10px 0}
 .progress-bar-bg{background:var(--border);border-radius:99px;height:8px;overflow:hidden}
 .progress-bar-fill{height:8px;border-radius:99px;transition:width .4s}
 .mini-stat{text-align:center;padding:10px;background:var(--surface);border-radius:var(--r2)}
-.mini-n{font-size:22px;font-weight:800;color:var(--navy)}
-.mini-l{font-size:10px;color:var(--muted);margin-top:2px}
+.mini-n{font-size:22px;font-weight:800;color:var(--ink)}
+.mini-l{font-size:12px;color:var(--muted);margin-top:2px}
 .alert{padding:10px 14px;border-radius:var(--r2);margin-bottom:14px;font-size:12px}
-.alert-success{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0}
-.alert-error{background:#fff1f1;color:#b91c1c;border:1px solid #fecaca}
+.alert-success{background:var(--bgrn);color:var(--grn);border:1px solid var(--grn)}
+.alert-error{background:var(--bred);color:var(--red);border:1px solid var(--red)}
 .data-table{width:100%;border-collapse:collapse;font-size:12px}
-.data-table th{background:var(--surface);padding:8px 10px;text-align:left;font-weight:600;font-size:11px;color:var(--muted);border-bottom:1px solid var(--border)}
+.data-table th{background:var(--surface);padding:8px 10px;text-align:left;font-weight:600;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border)}
 .data-table td{padding:8px 10px;border-bottom:1px solid var(--border)}
-.link-primary{color:var(--navy);font-weight:600}
-.link-primary:hover{color:var(--gold)}
+.link-primary{color:var(--ink);font-weight:600}
+.link-primary:hover{color:var(--cy)}
 </style>
 <script>
 function toggleDistFields(){
