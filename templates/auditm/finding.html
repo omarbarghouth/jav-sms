@@ -8,7 +8,7 @@
 <div style="margin-bottom:8px">{% if audit_staff %}<a class="au-muted" href="/audit/a/{{ a.id }}?tab=findings">← {{ a.number }}</a>{% else %}<a class="au-muted" href="/audit/actions">← My audit findings</a>{% endif %}</div>
 <div class="au-head"><div><div class="page-title">{{ f.finding_ref }} · {{ f.record_type or 'Finding' }}</div>
   <div class="page-sub">Audit {{ a.number }} · {{ area }}</div></div>
-  <div>{{ due.left(f) }} <span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ audit_status_label(f) }}</span> {{ del.finding(f) }}</div></div>
+  <div>{{ due.left(f) }} <span class="au-st st-{{ (f.status or 'Open')|replace(' ','-') }}" style="font-size:12px;padding:5px 12px">{{ audit_status_label(f) }}</span> <a class="btn btn-outline btn-sm" href="/audit/finding/{{ f.id }}/report.pdf" target="_blank">📄 Finding report PDF</a> {{ del.finding(f) }}</div></div>
 
 <div class="rec">
 <div>
@@ -18,6 +18,11 @@
   <li data-s="{{ 'done' if loop.index0 < stage else 'now' if loop.index0 == stage else 'todo' }}"><i></i>{{ name }}</li>{% endfor %}
 </ol>
 {% if can.assign %}<div class="au-card"><h3>Assignment</h3><div class="au-body">{{ asg.form(f, a, 'finding') }}</div></div>{{ asg.script() }}{% endif %}
+
+{% if can.reviewer and not can.assign and f.status != 'Closed' %}<div class="au-card"><h3>Documented / implemented</h3><div class="au-body">
+  <form method="POST" action="/audit/finding/{{ f.id }}/doc-impl" style="display:flex;gap:8px;flex-wrap:wrap">
+    <select name="doc_impl" style="max-width:320px"><option value="">Not assessed</option>{% for v in audit_assign_options().doc_impl %}<option {% if f.doc_impl==v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn btn-nav">Save assessment</button></form></div></div>{% endif %}
 
 {% if f.status=='Returned' and f.revision_reason %}<div class="au-card" style="border-color:var(--red)"><div class="au-body" style="color:var(--red)"><strong>Returned{% if f.reviewed_by %} by {{ f.reviewed_by }}{% endif %}:</strong> {{ f.revision_reason }}</div></div>{% endif %}
 
@@ -139,6 +144,7 @@
   <div class="au-card"><h3>At a glance</h3><div class="au-body"><dl class="dl">
     <dt>Audit</dt><dd>{{ a.number }}</dd>
     <dt>Level</dt><dd>{{ f.severity or 'Not set' }}</dd>
+    <dt>Documented / implemented</dt><dd>{{ f.doc_impl or 'Not assessed' }}</dd>
     <dt>Department</dt><dd>{{ resp_dept or area or '—' }}</dd>
     <dt>Responsible</dt><dd>{{ audit_user_name(f.responsible_id) if f.responsible_id else 'Not assigned' }}</dd>
     <dt>Due</dt><dd>{{ f.cap_due_date or '—' }}</dd>
