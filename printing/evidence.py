@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import current_app
 
 import storage
-from models import db, AuditFile, TaskEvent
+from models import db, AuditFile
 from . import records
 
 # limits of the free hosting plan; anything over them is listed, never dropped
@@ -35,9 +35,9 @@ class Item:
         return self._data
 
 
-def _review_result(task, uploaded_at):
+def _review_result(task, uploaded_at, act_id=None):
     """A file takes the result of the review it was submitted with."""
-    events = TaskEvent.query.filter_by(task_id=task.id).order_by(TaskEvent.at, TaskEvent.id).all()
+    events = records.decisions(task, act_id)
     after = [e for e in events if uploaded_at is None or e.at >= uploaded_at]
     for e in after:
         if e.event in ('Accepted', 'Returned'):
@@ -58,7 +58,8 @@ def collect(actions=(), assessments=(), reports=(), risks=()):
             return
         item = Item(rec.filename or 'file', related, rec.uploaded_by or '', rec.uploaded_at, rec=rec)
         if task is not None:
-            item.verification = _review_result(task, rec.uploaded_at)
+            item.verification = _review_result(task, rec.uploaded_at,
+                                              rec.entity_id if rec.entity in ('measure', 'action') else None)
         by_id[rec.id] = item
         items.append(item)
 

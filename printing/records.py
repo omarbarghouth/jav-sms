@@ -5,11 +5,12 @@ except the assignee name an account already uses to reach its own actions.
 """
 from flask import session
 
+from types import SimpleNamespace
 import ra_responsibilities
 import rbac
 import risk_register
 from models import (db, Action, ASRReport, Hazard, HazardReport, Investigation, RAAssignment, RiskAcceptance,
-                    RiskAssessment, RiskHistory, RiskRegisterEntry, Risk, TaskAssignment, User)
+                    RiskAssessment, RiskHistory, RiskRegisterEntry, Risk, TaskAssignment, TaskEvent, User)
 
 PATHS = {HazardReport: '/hazard-reports/', ASRReport: '/asr/', Hazard: '/hazard-log/',
          RiskAssessment: '/risk-assessments/', Action: '/actions/', Investigation: '/investigations/',
@@ -183,3 +184,27 @@ def tasks_for_assessment(ra):
     if not ids:
         return []
     return TaskAssignment.query.filter(TaskAssignment.source_type == 'ra', TaskAssignment.source_id.in_(ids)).all()
+
+
+def decisions(task, act_id=None):
+    """Events of a task in order, with per-measure decisions read as Accepted or Returned.
+
+    For one action only its own measure decisions count; the task-level entry written together with a
+    measure decision is left out so nothing is counted twice.
+    """
+    events = TaskEvent.query.filter_by(task_id=task.id).order_by(TaskEvent.at, TaskEvent.id).all()
+    measure = [e for e in events if e.event in ('Measure approved', 'Measure returned')]
+    out = []
+    for e in events:
+        if e.event in ('Measure approved', 'Measure returned'):
+            ref, _, note_ = (e.detail or '').partition(':')
+            if act_id and ref.strip() != act_id:
+                continue
+            out.append(SimpleNamespace(id=e.id, at=e.at, by=e.by, detail=note_.strip(),
+                                       event='Accepted' if e.event == 'Measure approved' else 'Returned'))
+        elif e.event in ('Accepted', 'Returned') and any(abs((e.at - m.at).total_seconds()) < 2 for m in measure):
+            continue
+        else:
+            out.append(e)
+    return out
+

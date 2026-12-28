@@ -83,7 +83,7 @@ def action_reviews(act):
     """Every recorded review decision on the action's tasks, oldest first."""
     out = []
     for t in records.tasks_for_action(act):
-        out += TaskEvent.query.filter(TaskEvent.task_id == t.id, TaskEvent.event.in_(('Accepted', 'Returned'))).all()
+        out += [e for e in records.decisions(t, act.id) if e.event in ('Accepted', 'Returned')]
     return sorted(out, key=lambda e: (e.at, e.id))
 
 
@@ -92,7 +92,7 @@ def action_rounds(act):
     rounds = []
     for t in records.tasks_for_action(act):
         open_ = None
-        for e in TaskEvent.query.filter_by(task_id=t.id).order_by(TaskEvent.at, TaskEvent.id).all():
+        for e in records.decisions(t, act.id):
             if e.event == 'Submitted':
                 open_ = dict(submitted=e, decision=None)
                 rounds.append(open_)
@@ -112,7 +112,7 @@ def action_history(act):
         out.append((h.changed_at, True, what, h.changed_by or NOT_RECORDED, h.notes or ''))
     for t in records.tasks_for_action(act):
         for e in TaskEvent.query.filter_by(task_id=t.id).order_by(TaskEvent.at, TaskEvent.id).all():
-            if t.source_type == 'ra' and e.event == 'Evidence uploaded' and not (e.detail or '').startswith(f'{act.id}:'):
+            if t.source_type == 'ra' and e.event in ('Evidence uploaded', 'Measure approved', 'Measure returned') and not (e.detail or '').startswith(f'{act.id}:'):
                 continue
             label = 'Assessment assignment' if t.source_type == 'ra' else 'Task'
             out.append((e.at, True, f'{label}: {e.event}', e.by or NOT_RECORDED, e.detail or ''))
