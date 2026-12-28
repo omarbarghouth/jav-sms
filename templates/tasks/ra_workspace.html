@@ -97,10 +97,11 @@
       {% if open_ %}<div>Not marked Implemented: {{ open_|join(', ') }}</div>{% endif %}
       {% if not attached %}<div>No evidence file is attached.</div>{% endif %}
       {% if blocked %}<div>The manager wrote that it cannot be completed: {{ blocked[0].detail }}</div>{% endif %}
-      <div>Accepting closes the manager's task, but the action stays open.</div></div>{% endif %}
+      <div>It cannot be accepted like this. Return it with a comment.</div></div>{% endif %}
   {% endif %}
+  {% if t.source_type == 'ra' and can_open('/safety-review') %}<div style="margin-bottom:8px"><a href="/safety-review?ra={{ ra.id }}">Review each mitigation separately →</a></div>{% endif %}
   <label class="au-lbl">Comments (required to return)</label><textarea name="comments" rows="3"></textarea>
-  <div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary btn-sm" type="submit" name="do" value="accept">Accept</button>
+  <div style="margin-top:10px;display:flex;gap:8px">{% if t.source_type != 'ra' or not measures|selectattr('mine')|rejectattr('action.status','in',['Mitigation Implemented','Under Safety Review','Effectiveness Verification','Closed'])|list %}<button class="btn btn-primary btn-sm" type="submit" name="do" value="accept">Accept all</button>{% endif %}
     <button class="btn btn-sm" type="submit" name="do" value="return">Return for amendment</button>
     <button class="btn btn-sm" type="submit" name="do" value="evidence">Request more evidence</button></div>
   {% if t.source_type == 'ra' %}<div class="au-muted" style="margin-top:8px">Accepting verifies the submitted measures. Risks are closed separately in the Risk Register.</div>{% endif %}

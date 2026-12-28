@@ -7,6 +7,7 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a href="/srm-dashboard" class="btn btn-sm">SRM Dashboard</a>
     {% if may('data.export') %}<a href="/risk-register/export-excel?{{ request.query_string.decode() }}" class="btn btn-sm">Export to Excel</a>{% endif %}
+    {% if may('risk.create') %}<a href="/risk-assessments/import" class="btn btn-sm">⬆ Upload Existing Risk Assessment</a>{% endif %}
     {% if may('risk.create') %}<a href="/risk-assessments/new" class="btn p btn-sm">+ New Risk Assessment</a>{% endif %}
   </div>
 </div>

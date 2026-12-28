@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Upload Existing Risk Assessment{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<a href="/risk-assessments" class="au-muted">← Risk Assessments</a>
+<div class="au-head" style="margin-top:6px"><div><h2 style="margin:0">Upload Existing Risk Assessment</h2>
+  <div class="au-muted">{{ 'Check what was read, correct it, then save. Nothing is created until you press Create.' if token else 'PDF or Word (.docx), up to 10 MB' }}</div></div></div>
+
+{% if not token %}
+<div class="au-card"><div class="au-body">
+  <form method="POST" action="/risk-assessments/import" enctype="multipart/form-data">
+    <input type="file" name="document" accept=".pdf,.docx" required/>
+    <div style="margin-top:12px"><button class="btn btn-primary btn-sm" type="submit">Upload and read</button></div>
+  </form>
+  <div class="au-muted" style="margin-top:12px">Tables with column headings such as Activity, Hazard, Consequences, Existing controls, Likelihood, Severity and Further mitigation are read best. Scanned pages cannot be read; you can still attach them and type the values.</div>
+</div></div>
+{% else %}
+
+{% for e in errors %}<div class="au-card" style="border-left:4px solid var(--red)"><div class="au-body">{{ e }}</div></div>{% endfor %}
+
+<div class="au-card"><h3>Original document</h3><div class="au-body">
+  <div><a href="/risk-assessments/import/{{ token }}/file">{{ file.filename }}</a>
+    {% if file.content_type == 'application/pdf' %} · <a href="/risk-assessments/import/{{ token }}/file?view=1" target="_blank">open next to this page</a>{% else %} · <span class="au-muted">download it to compare</span>{% endif %}</div>
+</div></div>
+
+{% if data.notes %}<div class="au-card" style="border-left:4px solid var(--amber)"><h3>Check these</h3><div class="au-body">
+  {% for n in data.notes %}<div style="font-size:13px">{{ n }}</div>{% endfor %}</div></div>{% endif %}
+
+<form method="POST" action="/risk-assessments/import/{{ token }}" id="imp">
+<div class="au-card"><h3>Assessment details</h3><div class="au-body">
+  <div class="au-grid">
+  {% for name, needed, kind in [('title',true,'text'),('control_number',false,'text'),('department_id',true,'dept'),('responsible_name',true,'text'),('assessment_date',true,'date'),('next_review_date',false,'date'),('assessors_names',false,'text'),('hazard_id',false,'hazard')] %}
+    {% set value = fields.get(name, '') %}
+    <div><label>{{ {'department_id':'Department','hazard_id':'Link to hazard'}.get(name) or labels.get(name, name) }}{{ ' *' if needed }}
+        {% if value %}<span class="badge b-green">Read</span>{% elif needed %}<span class="badge b-red">Missing</span>{% endif %}</label>
+      {% if kind == 'dept' %}<select name="department_id" required><option value="">— choose —</option>{% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if value == d.id|string }}>{{ d.name }}</option>{% endfor %}</select>
+      {% elif kind == 'hazard' %}<select name="hazard_id"><option value="">— none —</option>{% for h in hazards %}<option value="{{ h.id }}" {{ 'selected' if value == h.id }}>{{ h.id }} · {{ (h.generic_hazard or '')[:60] }}</option>{% endfor %}</select>
+      {% else %}<input type="{{ kind }}" name="{{ name }}" value="{{ value }}" {{ 'required' if needed }}/>{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  {% set extra = [fields.get('references'), fields.get('comments')]|select|join('\n') %}
+  {% for name in ['general_description','reasons'] %}
+    {% set value = fields.get(name, '') %}{% if name == 'general_description' and extra %}{% set value = [value, extra]|select|join('\n\n') %}{% endif %}
+    <label class="au-lbl" style="margin-top:10px">{{ labels[name] }}{% if name == 'general_description' and extra %} <span class="au-muted">(comments and references from the document were added at the end)</span>{% endif %}</label>
+    <textarea name="{{ name }}" rows="3">{{ value }}</textarea>
+  {% endfor %}
+  <details style="margin-top:10px"><summary class="au-muted">Signatures and acceptance</summary><div class="au-grid" style="margin-top:8px">
+    {% for name in ['prepared_by_name','prepared_by_position','reviewed_by_name','reviewed_by_position','approved_by_name','approved_by_position','management_acceptance'] %}
+    <div><label>{{ labels[name] }}</label><input type="text" name="{{ name }}" value="{{ fields.get(name, '') }}"/></div>{% endfor %}
+  </div></details>
+</div></div>
+
+<div id="rows">
+{% for r in data.rows or [{'notes':['Type the hazard row from the document.']}] %}{% set n = loop.index %}
+<div class="au-card ra-row"><h3>Hazard row <span class="num">{{ n }}</span> <button type="button" class="btn btn-sm" onclick="dropRow(this)" style="float:right">Remove</button></h3><div class="au-body">
+  {% if r.notes %}<div class="au-quote row-notes" style="border-left:4px solid var(--amber);margin-bottom:8px">{% for x in r.notes %}<div>{{ x }}</div>{% endfor %}</div>{% endif %}
+  <div class="au-grid">
+    <div><label>Type of activity *</label><input type="text" data-f="activity" name="activity_{{ n }}" value="{{ r.activity or '' }}" required/></div>
+    <div><label>Generic hazard</label><input type="text" data-f="generic_hazard" name="generic_hazard_{{ n }}" value="{{ r.generic_hazard or '' }}"/></div>
+    <div><label>Specific components of the hazard</label><textarea rows="2" data-f="specific" name="specific_{{ n }}">{{ r.specific or '' }}</textarea></div>
+    <div><label>Consequences</label><textarea rows="2" data-f="consequences" name="consequences_{{ n }}">{{ r.consequences or '' }}</textarea></div>
+    <div><label>Existing controls</label><textarea rows="3" data-f="defenses" name="defenses_{{ n }}">{{ r.defenses or '' }}</textarea></div>
+    <div><label>Further mitigation measures</label><textarea rows="3" data-f="mitigations" name="mitigations_{{ n }}">{{ r.mitigations or '' }}</textarea></div>
+  </div>
+  <div class="au-grid" style="margin-top:8px">
+    {% for side, word, needed in [('i','Initial',true),('r','Residual',false)] %}
+    <div><label>{{ word }} likelihood{{ ' *' if needed }}</label><select data-f="lik_{{ side }}" name="lik_{{ side }}_{{ n }}" onchange="rate(this)" {{ 'required' if needed }}>
+      <option value="">— choose —</option>{% for v, t in [('5','Frequent'),('4','Occasional'),('3','Remote'),('2','Improbable'),('1','Extremely improbable')] %}<option value="{{ v }}" {{ 'selected' if r.get('lik_' ~ side) == v }}>{{ v }} {{ t }}</option>{% endfor %}</select></div>
+    <div><label>{{ word }} severity{{ ' *' if needed }}</label><select data-f="sev_{{ side }}" name="sev_{{ side }}_{{ n }}" onchange="rate(this)" {{ 'required' if needed }}>
+      <option value="">— choose —</option>{% for v, t in [('A','Catastrophic'),('B','Hazardous'),('C','Major'),('D','Minor'),('E','Negligible')] %}<option value="{{ v }}" {{ 'selected' if r.get('sev_' ~ side) == v }}>{{ v }} {{ t }}</option>{% endfor %}</select></div>
+    {% endfor %}
+  </div>
+  <div class="au-muted risk-line" style="margin-top:4px"></div>
+  <div class="au-grid" style="margin-top:8px">
+    <div><label>Responsible manager (for the action)</label><input type="text" data-f="resp_manager" name="resp_manager_{{ n }}" value="{{ r.manager or '' }}"/></div>
+    <div><label>Target date</label><input type="date" data-f="due_date" name="due_date_{{ n }}" value="{{ r.due or '' }}"/></div>
+  </div>
+</div></div>
+{% endfor %}
+</div>
+<button type="button" class="btn btn-sm" onclick="addRow()">+ Add hazard row</button>
+
+<div class="au-card" style="margin-top:12px"><div class="au-body">
+  <div class="au-muted">Each row with a further mitigation gets one action, as on the normal form. The assessment is saved as a Draft. It is not approved and nobody is assigned to it until you do that yourself.</div>
+  <div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="submit">Create risk assessment</button></div>
+</div></div>
+</form>
+<form method="POST" action="/risk-assessments/import/{{ token }}/cancel" style="margin-top:8px"><button class="btn btn-sm" type="submit">Cancel import</button></form>
+
+{% if data.unused %}<div class="au-card"><h3>Text in the document that was not placed in a field</h3><div class="au-body">
+  {% for x in data.unused %}<div class="au-muted" style="white-space:pre-wrap">{{ x }}</div>{% endfor %}</div></div>{% endif %}
+
+<script>
+const INTOL = ['5A','5B','5C','4A','4B','3A'], TOL = ['5D','5E','4C','4D','4E','3B','3C','3D','2A','2B','2C','1A'];
+function level(x){ return INTOL.includes(x) ? 'Intolerable' : TOL.includes(x) ? 'Tolerable' : 'Acceptable'; }
+function rate(el){
+  const card = el.closest('.ra-row'), v = f => card.querySelector('[data-f="' + f + '"]').value;
+  const one = (s, w) => v('lik_' + s) && v('sev_' + s) ? w + ' ' + v('lik_' + s) + v('sev_' + s) + ' ' + level(v('lik_' + s) + v('sev_' + s)) : w + ' not rated';
+  card.querySelector('.risk-line').textContent = one('i', 'Initial') + ' · ' + one('r', 'Residual');
+}
+function renumber(){
+  document.querySelectorAll('.ra-row').forEach((card, i) => {
+    card.querySelector('.num').textContent = i + 1;
+    card.querySelectorAll('[data-f]').forEach(el => el.name = el.dataset.f + '_' + (i + 1));
+  });
+}
+function addRow(){
+  const card = document.querySelector('.ra-row').cloneNode(true);
+  card.querySelectorAll('[data-f]').forEach(el => el.value = '');
+  const notes = card.querySelector('.row-notes'); if (notes) notes.remove();
+  document.getElementById('rows').appendChild(card); renumber(); rate(card.querySelector('[data-f="lik_i"]'));
+}
+function dropRow(btn){
+  if (document.querySelectorAll('.ra-row').length < 2) return;
+  btn.closest('.ra-row').remove(); renumber();
+}
+document.querySelectorAll('.ra-row [data-f="lik_i"]').forEach(rate);
+</script>
+{% endif %}
+{% endblock %}

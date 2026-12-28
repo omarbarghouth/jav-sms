@@ -15,6 +15,7 @@
   </select>
   <a href="/risk-assessments" class="btn btn-outline btn-sm">Clear</a>
   <a href="/risk-assessments/export-excel" class="btn btn-sm" style="background:var(--fill-grn);color:#fff;margin-left:auto">⬇ Export Excel</a>
+  {% if may('risk.create') %}<a href="/risk-assessments/import" class="btn btn-sm">⬆ Upload Existing Risk Assessment</a>{% endif %}
   <a href="/risk-assessments/new" class="btn btn-nav btn-sm">+ New Risk Assessment</a>
 </form>
 

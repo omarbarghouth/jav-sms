@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Safety Review{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<div class="au-head">
+  <div><h2 style="margin:0">Safety Review</h2><div class="au-muted">Mitigations submitted by Responsible Managers and waiting for your decision</div></div>
+  <div>{% if wanted %}<a class="btn btn-sm" href="/safety-review">Show all ({{ total }})</a>{% endif %}</div>
+</div>
+
+{% for i in items %}{% set a = i.action %}
+<div class="au-card" id="{{ a.id }}" style="border-left:4px solid var({{ '--cy' if i.kind=='submitted' else '--red' }})">
+  <h3>{{ a.id }} · {{ i.mit.mitigation }}</h3><div class="au-body">
+  <table style="font-size:12.5px"><tbody>
+    <tr><td class="au-muted">Risk assessment</td><td><a href="/risk-assessments/{{ i.ra.id }}">{{ i.ra.control_number }}</a></td>
+        <td class="au-muted">Hazard</td><td>{% if i.ra.hazard_id %}<a href="/hazard-log/{{ i.ra.hazard_id }}">{{ i.ra.hazard_id }}</a>{% else %}—{% endif %}</td></tr>
+    <tr><td class="au-muted">Hazard Seq #</td><td>{{ i.mit.hazard_seq }}</td>
+        <td class="au-muted">Action ID</td><td><a href="/actions/{{ a.id }}">{{ a.id }}</a></td></tr>
+    <tr><td class="au-muted">Responsible Manager</td><td>{{ i.manager or 'Not assigned' }}</td>
+        <td class="au-muted">Department</td><td>{{ i.department or '—' }}</td></tr>
+    <tr><td class="au-muted">Due date</td><td>{{ i.due or '—' }}</td>
+        <td class="au-muted">Submitted</td><td>{% if i.at %}{{ i.at.strftime('%Y-%m-%d %H:%M') }} UTC{% if i.by %} by {{ i.by }}{% endif %}{% else %}—{% endif %}</td></tr>
+    <tr><td class="au-muted">Review status</td><td colspan="3"><strong>{{ i.status }}</strong></td></tr>
+  </tbody></table>
+
+  <label class="au-lbl" style="margin-top:10px">Implementation details</label>
+  <div class="au-quote">{{ i.details or 'None entered.' }}</div>
+  {% if i.comments %}<label class="au-lbl" style="margin-top:8px">Manager's comments on the submission</label><div class="au-quote">{{ i.comments }}</div>{% endif %}
+  {% if i.blocked %}<div class="au-quote" style="border-left:4px solid var(--red);margin-top:8px"><strong>The manager wrote that it cannot be completed:</strong> {{ i.blocked }}</div>{% endif %}
+
+  <label class="au-lbl" style="margin-top:10px">Evidence ({{ i.files|length }})</label>
+  {% for f in i.files %}<div style="font-size:12.5px"><a href="/safety-review/{{ a.id }}/file/{{ f.id }}">{{ f.filename }}</a>
+    {% if f.content_type in ('application/pdf','image/png','image/jpeg','image/gif') %} · <a href="/safety-review/{{ a.id }}/file/{{ f.id }}?view=1" target="_blank">preview</a>{% endif %}
+    <span class="au-muted">— {{ f.uploaded_by }}, {{ f.uploaded_at.strftime('%Y-%m-%d %H:%M') if f.uploaded_at else '' }}</span></div>
+  {% else %}<div class="au-muted">No evidence file is attached.</div>{% endfor %}
+
+  {% if i.history %}<details style="margin-top:10px"><summary class="au-muted">Submission and review history ({{ i.history|length }})</summary>
+    {% for h in i.history %}<div style="font-size:12px;margin-top:4px">{{ h.changed_at.strftime('%Y-%m-%d %H:%M') if h.changed_at else '' }} · {{ h.changed_by }} · {{ label(h.from_status) }} → {{ label(h.to_status) }}{% if h.notes %} · {{ h.notes }}{% endif %}</div>{% endfor %}
+  </details>{% endif %}
+
+  {% if i.own %}<div class="au-muted" style="margin-top:10px">This is your own work, so someone else has to review it.</div>
+  {% else %}
+  <form method="POST" action="/safety-review/{{ a.id }}" style="margin-top:10px">
+    <label class="au-lbl">Review comments (required to return: say what implementation or evidence is missing)</label>
+    <textarea name="comments" rows="3"></textarea>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      {% if i.kind == 'submitted' %}<button class="btn btn-primary btn-sm" type="submit" name="do" value="approve">Approve</button>{% endif %}
+      <button class="btn btn-sm" type="submit" name="do" value="return">Return for revision</button>
+    </div>
+    <div class="au-muted" style="margin-top:6px">{% if i.kind == 'submitted' %}Approving verifies the implementation. The action and the risk are closed separately, as before.{% else %}It was not marked Implemented, so it can only be returned.{% endif %}</div>
+  </form>{% endif %}
+</div></div>
+{% else %}
+<div class="au-card"><div class="au-body"><div class="au-muted">No mitigation is waiting for review.</div></div></div>
+{% endfor %}
+
+{% if other %}<div class="au-card"><h3>Other work waiting for your review ({{ other|length }})</h3><div class="au-body">
+  {% for t in other %}<div style="font-size:13px;margin-bottom:4px"><a href="/tasks/{{ t.id }}">{{ t.ref }} · {{ t.title }}</a></div>{% endfor %}
+</div></div>{% endif %}
+{% endblock %}

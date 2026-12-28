@@ -54,6 +54,12 @@
   </div>
 </div>
 
+{% set source_files = ra_sources(ra) %}{% if source_files %}
+<div class="card"><div class="card-title">Source document</div>
+  {% for f in source_files %}<div style="font-size:13px"><a href="/risk-assessments/{{ ra.id }}/source/{{ f.id }}">{{ f.filename }}</a>
+    {% if f.content_type == 'application/pdf' %} · <a href="/risk-assessments/{{ ra.id }}/source/{{ f.id }}?view=1" target="_blank">open</a>{% endif %}
+    <span class="mc-muted">— uploaded by {{ f.uploaded_by }}, {{ f.uploaded_at.strftime('%Y-%m-%d %H:%M') if f.uploaded_at else '' }} · {{ ra.control_number }}</span></div>{% endfor %}
+</div>{% endif %}
 {% include "risk/_ra_assignment.html" %}
 
 <!-- LIFECYCLE WORKFLOW BAR -->

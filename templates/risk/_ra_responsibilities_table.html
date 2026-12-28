@@ -12,7 +12,8 @@
         <td style="font-size:12px;white-space:nowrap">{{ m.due or '—' }}</td>
         <td>{% if m.action_id %}{% if can_open('/actions/' ~ m.action_id) %}<a href="/actions/{{ m.action_id }}" class="mono" style="font-size:12px;color:var(--cy)">{{ m.action_id }}</a>{% else %}<span class="mono" style="font-size:12px">{{ m.action_id }}</span>{% endif %}{% else %}—{% endif %}</td>
         <td>
-          {% if m.action_id %}<span class="badge {{ 'b-green' if m.status=='Closed' else 'b-yellow' if m.status in ('Open','Assigned','Returned','Overdue') else 'b-blue' }}">{{ m.status }}</span>
+          {% if m.action_id %}<span class="badge {{ 'b-green' if m.status=='Closed' else 'b-yellow' if m.status in ('Open','Assigned','Returned','Overdue') else 'b-blue' }}">{{ mitigation_label(m.status) }}</span>
+            {% if m.status in ('Mitigation Implemented','Under Safety Review') and can_open('/safety-review') %}<a href="/safety-review?ra={{ ra.id }}#{{ m.action_id }}" class="btn btn-sm" style="margin-top:4px">Review</a>{% endif %}
           {% else %}<span class="badge b-red">Not linked to an action</span>
             {% if m.row_id and may('risk.edit') %}<form method="POST" action="/risk-assessments/{{ ra.id }}/rows/{{ m.row_id }}/create-action" style="margin-top:4px"><button class="btn btn-sm" type="submit">Create action</button></form>{% endif %}{% endif %}
         </td>
