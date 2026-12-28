@@ -16,14 +16,17 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import CondPageBreak, Image, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 import audit_module as am
-from models import AuditChecklist, AuditFile, AuditHistory, Department, User
+from models import AuditChecklist, AuditFile, Department, User
 from printing.components import NOT_RECORDED, clean, d
 
 PAGE_W, PAGE_H = landscape(A4)
 MARGIN = 12 * mm
 W = PAGE_W - 2 * MARGIN                     # 273 mm
 DARK, BAND, HEAD, LINE, INK = (HexColor(c) for c in ('#404040', '#E7E7E7', '#F3F3F3', '#BFBFBF', '#111111'))
-STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+# Full AviaS logo for dark backgrounds, and the box its artwork occupies inside the 1751 x 898 file
+LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'avias-banner-dark.png')
+LOGO_SIZE, LOGO_ART = (1751, 898), (134, 230, 1600, 722)
+NAVY = HexColor('#010D23')                    # the logo file's own background
 
 CELL = ParagraphStyle('cell', fontName='B612', fontSize=7.6, leading=10, textColor=INK, splitLongWords=1)
 LABEL = ParagraphStyle('label', parent=CELL, fontName='B612-Bold')
@@ -41,7 +44,10 @@ def P(value, style=CELL):
 
 
 def _table(rows, widths, style, repeat=0):
-    t = LongTable(rows, colWidths=[w * mm for w in widths], repeatRows=repeat, splitByRow=1, splitInRow=1)
+    # a row is only broken across pages when its text is too long to be moved whole
+    long_text = any(len(getattr(cell, 'text', '')) > 900 for row in rows for cell in row)
+    t = LongTable(rows, colWidths=[w * mm for w in widths], repeatRows=repeat, splitByRow=1,
+                  splitInRow=int(long_text))
     t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('GRID', (0, 0), (-1, -1), 0.5, LINE),
                            ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
                            ('TOPPADDING', (0, 0), (-1, -1), 3.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)] + style))
@@ -141,22 +147,27 @@ def finding_block(s, f):
             ('Auditor observations', _join(item.comment if item else '', f.investigation_notes))]))
 
     whys = '\n'.join(f'Why {n}: {w}' for n, w in enumerate(am.whys_of(f), 1) if w)
-    out += section(f'{ref} - Root cause and corrective action', pairs([
+    out += section(f'{ref} - Root cause analysis', fields([
+            ('Root cause analysis (5 Whys)', whys),
+            ('Root cause', f.root_cause),
+            ('Contributing factors', f.contributing_factors),
+            ('Analysis comments', f.rca_comments)]))
+    out += section(f'{ref} - Corrective action plan', pairs([
         ('Action reference', f.linked_action_id or f'Held in finding {ref}'),
         ('Responsible person', f.action_owner or f.cap_responsible or manager),
         ('Responsible manager', manager), ('Responsible department', dept),
         ('Assigned on', d(f.assigned_date)), ('Due date', d(f.cap_due_date)),
-        ('Target completion', d(f.action_target_date)), ('Implementation status', f.impl_status),
+        ('Target completion', d(f.action_target_date)), ('Priority', f.priority),
         ('Plan submitted', d(f.cap_submitted_at, True)),
         ('Shared with', ', '.join(am.user_name(i) for i in am.shared_ids(f)))]), fields([
-            ('Root cause analysis (5 Whys)', whys),
-            ('Root cause', f.root_cause),
-            ('Contributing factors', f.contributing_factors),
-            ('Analysis comments', f.rca_comments),
             ('Immediate correction', f.immediate_action),
             ('Corrective action', _join(f.corrective_action, f.longterm_action)),
-            ('Preventive action', f.preventive_action),
-            ('Implementation details', f.action_description)]))
+            ('Preventive action', f.preventive_action)]))
+    out += section(f'{ref} - Documentation and implementation status', pairs([
+        ('Implementation status', f.impl_status), ('Documentation status', '')]), fields([
+            ('Implementation description', f.action_description),
+            ('Supporting documentation', _names(_files(s.id, 'finding', f.id))),
+            ('Verification comments', f.review_notes)]))
 
     files = _files(s.id, 'finding', f.id)
     out += grid(f'{ref} - Supporting evidence and attachments', ['No', 'File name', 'Uploaded by', 'Uploaded on'],
@@ -184,13 +195,6 @@ def finding_block(s, f):
             ('Effectiveness review', f.effectiveness_notes),
             ('Closure comments', f.closure_notes)]))
 
-    history = AuditHistory.query.filter_by(entity='Finding', entity_id=f.id) \
-        .order_by(AuditHistory.at, AuditHistory.id).all()
-    rows = [[P(d(h.at, True)), P(h.username),
-             P('Finding created' if h.action == 'created' else
-               f'{am._TIMELINE[h.field]}: {h.old_value or "-"} > {h.new_value or "-"}')]
-            for h in history if h.action == 'created' or h.field in am._TIMELINE]
-    out += grid(f'{ref} - History', ['Date and time (UTC)', 'By', 'Change'], rows, [42, 45, 186])
     return out
 
 
@@ -205,28 +209,43 @@ def audit_info(s):
         ('Lead auditor', s.lead_auditor), ('Participating auditors', s.audit_team),
         ('Auditee', am.user_name(s.responsible_id) if s.responsible_id else ''),
         ('Audit status', am.display_status(s)),
-        ('Opening meeting', d(s.opening_meeting)), ('Closing meeting', d(s.closing_meeting)),
+        ('Closing meeting', d(s.closing_meeting)), ('Audit result', s.audit_result),
         ('Report issued', d(s.report_issued_date)), ('Issued by', s.report_issued_by)]), fields([
             ('Applicable standards', s.standard), ('Scope', s.scope), ('Objectives', s.objectives),
             ('Audit summary', s.summary), ('Final remarks', s.final_remarks)]))
 
 
+def opening_meeting(s):
+    """Meeting record. The audit module does not yet capture time, place, chair, agenda or minutes."""
+    plan = s.plan
+    standards = [s.standard, plan.standard if plan else '', plan.audit_criteria if plan else '']
+    standards += [i.standard for i in am.checklist_items(s)]
+    standards = ', '.join(dict.fromkeys(x for x in standards if x))
+    people = [('Lead auditor', s.lead_auditor)]
+    people += [('Auditor', n.strip()) for n in (s.audit_team or '').split(',') if n.strip()]
+    if s.responsible_id:
+        people.append(('Auditee representative', am.user_name(s.responsible_id)))
+    if plan and plan.auditee_contact:
+        people.append(('Auditee contact', plan.auditee_contact))
+    out = section('Opening meeting', pairs([
+        ('Meeting date', d(s.opening_meeting)), ('Meeting time', ''),
+        ('Meeting location', ''), ('Chairperson', '')]), fields([
+            ('Audit objectives', s.objectives or (plan.objectives if plan else '')),
+            ('Audit scope', s.scope or (plan.scope if plan else '')),
+            ('Applicable standards and references', standards),
+            ('Agenda', ''), ('Audit methodology', ''), ('Responsibilities and communication', ''),
+            ('Minutes', ''), ('Additional comments', '')]))
+    out += grid('Audit team and auditee (assigned to the audit; meeting attendance is not recorded)',
+                ['Role', 'Name'], [[P(r), P(n)] for r, n in people if n], [90, 183])
+    return out
+
+
 def signatures(rows):
     return grid('Signatures', ['Role', 'Name', 'Signature', 'Date'],
-                [[P(r), P(n), P(' ') if not n else '', ''] for r, n in rows], [60, 90, 83, 40])
-
-
-def _logo():
-    for name in ('company_logo.png', 'company_logo.jpg', 'avias-mark.png'):
-        path = os.path.join(STATIC, name)
-        if os.path.exists(path):
-            return ImageReader(path)
-    return None
+                [[P(r), P(n), '', ''] for r, n in rows], [60, 90, 83, 40])
 
 
 def _canvas(title, subtitle, right, foot):
-    logo = _logo()
-
     class Numbered(Canvas):
         """Holds the pages back until the total is known, then stamps header and footer."""
 
@@ -257,11 +276,19 @@ def _canvas(title, subtitle, right, foot):
             self.drawString(MARGIN, top - 14 * mm, subtitle)
             for n, line in enumerate(right):
                 self.drawRightString(PAGE_W - MARGIN, top - (8 + 4 * n) * mm, line)
-            if logo:
-                iw, ih = logo.getSize()
-                k = min(60 * mm / iw, 17 * mm / ih)
-                self.drawImage(logo, PAGE_W / 2 - iw * k / 2, top - 10.5 * mm - ih * k / 2, iw * k, ih * k,
-                               mask='auto')
+            box_x, box_y, box_w, box_h = MARGIN + W / 3 + 2 * mm, top - 20 * mm, W / 3 - 4 * mm, 19.5 * mm
+            self.saveState()
+            clip = self.beginPath()
+            clip.rect(box_x, box_y, box_w, box_h)
+            self.clipPath(clip, stroke=0, fill=0)
+            self.setFillColor(NAVY)
+            self.rect(box_x, box_y, box_w, box_h, stroke=0, fill=1)
+            left, upper, right_, lower = LOGO_ART
+            k = 17 * mm / (lower - upper)
+            self.drawImage(LOGO, box_x + box_w / 2 - (left + right_) / 2 * k,
+                           box_y + box_h / 2 - (LOGO_SIZE[1] - (upper + lower) / 2) * k,
+                           LOGO_SIZE[0] * k, LOGO_SIZE[1] * k)
+            self.restoreState()
             self.setFont('B612', 7)
             self.drawString(MARGIN, 8 * mm, foot)
             self.drawRightString(PAGE_W - MARGIN, 8 * mm, f'Page {self._pageNumber} / {total}')
@@ -310,6 +337,7 @@ def audit_report(s, who):
     story = [bar('AUDIT REPORT', dark=True), Spacer(1, 3 * mm),
              Paragraph(clean(f'{s.number or s.id} - {s.audit_type or ""} audit of {am.area_name(s)}'), TITLE)]
     story += audit_info(s)
+    story += opening_meeting(s)
     story += grid('Checklist summary', list(counts) + ['Total'],
                   [[P(v) for v in counts.values()] + [P(len(items))]] if items else [],
                   [273 / (len(counts) + 1)] * (len(counts) + 1))
