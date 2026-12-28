@@ -880,6 +880,15 @@ def review(tid):
     if step == 'return' and not comments:
         flash('Write what must be amended before returning the task.', 'error')
         return redirect(url_for('tasks.detail', tid=t.id))
+    if step == 'accept' and t.source_type == 'ra':
+        import ra_assignment
+        obj_ = source_obj(t)
+        left = [m['action'].id for m in ra_assignment.measures(obj_.assessment)
+                if m['mine'] and m['action'].status not in ('Mitigation Implemented', 'Under Safety Review',
+                                                             'Effectiveness Verification', 'Closed')] if obj_ else []
+        if left:
+            flash(f'It cannot be accepted: {", ".join(left)} not marked Implemented. Return it with a comment.', 'error')
+            return redirect(url_for('tasks.detail', tid=t.id))
     t.reviewed_by, t.reviewed_at, t.review_comments = actor(), datetime.utcnow(), comments
     t.status = RETURNED if step == 'return' else DONE
     if t.status == DONE:
@@ -1078,12 +1087,16 @@ def header_alerts():
     if not u:
         return dict(count=0, notices=[])
     q = AuditNotification.query.filter_by(user_id=u.id, is_read=False)
-    waiting = awaiting_review()
-    links = {f'/tasks/{t.id}' for t in waiting}
+    import ra_review
+    mitigations = ra_review.queue()
+    waiting = [t for t in awaiting_review() if t.source_type != 'ra']
+    links = {f'/tasks/{t.id}' for t in awaiting_review()} | {'/safety-review'}
     others = [n for n in q.order_by(AuditNotification.id.desc()).all() if n.link not in links]
-    notices = [dict(link=f'/tasks/{t.id}', title='Waiting for your safety review',
-                    body=f'{t.ref} · {t.title} · submitted by {t.submitted_by or "the assignee"}') for t in waiting[:5]]
-    return dict(count=len(waiting) + len(others), notices=notices + others[:5])
+    notices = [dict(link=f'/safety-review#{i["action"].id}', title='Waiting for your safety review',
+                    body=f'{i["action"].id} · {i["ra"].control_number} · {i["manager"]}') for i in mitigations]
+    notices += [dict(link=f'/tasks/{t.id}', title='Waiting for your safety review',
+                     body=f'{t.ref} · {t.title} · submitted by {t.submitted_by or "the assignee"}') for t in waiting]
+    return dict(count=len(notices) + len(others), notices=notices[:5] + others[:5])
 
 
 def init_app(app, send_email):

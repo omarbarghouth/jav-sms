@@ -439,6 +439,7 @@ POLICY = [
     _r(r'/hazard-log/' + ID + '/(assign|update|accept-risk)', 'hazard.assign'),
     _r(r'/hazard-log/' + ID + '/start-ra', 'risk.create|hazard.assign'),
     *_module('/hazard-log', 'hazard.view', 'hazard.edit'),
+    _r(r'/risk-assessments/import(/.*)?', 'risk.create'),
     _r(r'/risk-assessments/new', 'risk.create'),
     _r(r'/risk-assessments/' + ID + '/close', 'risk.approve'),
     *_module('/risk-assessments', 'risk.view', 'risk.edit'),
@@ -451,6 +452,7 @@ POLICY = [
     _r(r'/(risk|risk-action|control)(/.*)?', 'risk.edit', WRITE),
     _r(r'/quick-link', 'documents.manage|hazard.edit|audit.manage'),
     # actions
+    _r(r'/safety-review(/.*)?', 'tasks.view_all'),
     _r(r'/actions/new', 'actions.create'),
     _r(r'/actions/' + ID + '/update', 'actions.view_own|actions.view_department|actions.edit'),
     _r(r'/actions(/.*)?', 'actions.view_own|actions.view_department'),

@@ -5061,6 +5061,10 @@ import ra_responsibilities
 risk_register_module.init_app(app, new_id, get_tolerance, _is_scoped, lambda: _user_dept_id(), require_login)
 ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
+import ra_review
+ra_review.init_app(app, require_login)
+import ra_import
+ra_import.init_app(app, require_login, get_tolerance)
 from printing import routes as printing_routes
 printing_routes.init_app(app, require_login)
 

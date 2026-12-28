@@ -13,7 +13,7 @@ from flask import abort, flash, redirect, request, send_file, session, url_for
 import rbac
 import risk_register
 import tasks as T
-from models import (db, Action, AuditFile, Department, RAAssignment, RAMitigation, RiskAssessment, RbacDepartment,
+from models import (db, Action, ActionHistory, AuditFile, Department, RAAssignment, RAMitigation, RiskAssessment, RbacDepartment,
                     TaskAssignment, TaskEvent, User)
 
 KIND = 'ra'
@@ -254,6 +254,9 @@ class RASource(T.Source):
             left = [m for m in mine if m['action'].mitigation_status != 'Completed' and m['action'].status not in FINISHED]
             if left:
                 missing.append('"Implemented" on every measure of yours, or a reason why it cannot be done')
+            if any(m['action'].mitigation_status == 'Completed' and m['action'].status not in FINISHED
+                   and not (m['action'].corrective_description or '').strip() for m in mine):
+                missing.append('implementation details in the Comments box of each measure')
             count = AuditFile.query.filter(db.or_(
                 db.and_(AuditFile.entity == 'task', AuditFile.entity_id == str(t.id)),
                 db.and_(AuditFile.entity == 'measure',
@@ -263,16 +266,23 @@ class RASource(T.Source):
         return missing
 
     def apply(self, o, t, step, text, extra):
+        import ra_review                                 # ra_review reads this module
         for m in measures(o.assessment):
             if not m['mine']:
                 continue
             act = m['action']
-            if step == 'submit' and act.mitigation_status == 'Completed' and act.status not in FINISHED:
+            old = act.status
+            if step == 'submit' and act.mitigation_status == 'Completed' and act.status not in FINISHED + ('Mitigation Implemented',):
                 act.status = 'Mitigation Implemented'
                 act.evidence = f'{act.corrective_description or text}\n[{t.ref}]'
+                ra_review.log_submission(act, old)
             elif step in ('accept', 'return') and act.status == 'Mitigation Implemented':
                 act.safety_reviewer, act.safety_review_date, act.safety_review_notes = T.actor(), T.today(), text
                 act.status = 'Returned' if step == 'return' else 'Effectiveness Verification'
+                if step == 'return':
+                    act.mitigation_status = 'In Progress'
+                db.session.add(ActionHistory(action_id=act.id, changed_by=T.actor(), from_status=old,
+                                             to_status=act.status, field_changed='safety_review', notes=text))
 
     def can_take(self, o, user):
         return eligible(user, o.department_id)
