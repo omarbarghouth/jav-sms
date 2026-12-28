@@ -1,0 +1,330 @@
+"""Audit report and audit finding report, laid out like the company audit checklist form.
+
+A4 landscape, three-part header on every page, repeated table headings, Page X / Y.
+Reads stored records only: nothing here writes to the database.
+"""
+import io
+import os
+from datetime import datetime
+
+from reportlab.lib.colors import HexColor, white
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.platypus import CondPageBreak, Image, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+import audit_module as am
+from models import AuditChecklist, AuditFile, AuditHistory, Department, User
+from printing.components import NOT_RECORDED, clean, d
+
+PAGE_W, PAGE_H = landscape(A4)
+MARGIN = 12 * mm
+W = PAGE_W - 2 * MARGIN                     # 273 mm
+DARK, BAND, HEAD, LINE, INK = (HexColor(c) for c in ('#404040', '#E7E7E7', '#F3F3F3', '#BFBFBF', '#111111'))
+STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+
+CELL = ParagraphStyle('cell', fontName='B612', fontSize=7.6, leading=10, textColor=INK, splitLongWords=1)
+LABEL = ParagraphStyle('label', parent=CELL, fontName='B612-Bold')
+TITLE = ParagraphStyle('title', parent=CELL, fontName='B612', fontSize=13, leading=17, alignment=1)
+DARKBAR = ParagraphStyle('dark', parent=CELL, fontName='B612-Bold', fontSize=8.5, leading=11, alignment=1,
+                         textColor=white)
+SECTION = ParagraphStyle('section', parent=CELL, fontName='B612-Bold', fontSize=9.5, leading=13, alignment=1)
+
+
+def P(value, style=CELL):
+    text = str(value if value is not None else '').strip()
+    if not text or text == '—':
+        return Paragraph(f'<font color="#6b6b6b">{NOT_RECORDED}</font>', style)
+    return Paragraph(clean(text), style)
+
+
+def _table(rows, widths, style, repeat=0):
+    t = LongTable(rows, colWidths=[w * mm for w in widths], repeatRows=repeat, splitByRow=1, splitInRow=1)
+    t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('GRID', (0, 0), (-1, -1), 0.5, LINE),
+                           ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+                           ('TOPPADDING', (0, 0), (-1, -1), 3.5), ('BOTTOMPADDING', (0, 0), (-1, -1), 4)] + style))
+    return t
+
+
+def bar(text, dark=False):
+    t = Table([[Paragraph(clean(text), DARKBAR if dark else SECTION)]], colWidths=[W])
+    t.setStyle(TableStyle([('BACKGROUND', (0, 0), (-1, -1), DARK if dark else BAND),
+                           ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 8)]))
+    return t
+
+
+def section(title, *parts):
+    return [Spacer(1, 4 * mm), CondPageBreak(34 * mm), bar(title), *parts]
+
+
+def pairs(items):
+    """Label / value fields, two to a row."""
+    items = list(items) + ([('', ' ')] if len(items) % 2 else [])
+    rows = [[P(a[0], LABEL) if a[0] else '', P(a[1]) if a[0] else '',
+             P(b[0], LABEL) if b[0] else '', P(b[1]) if b[0] else ''] for a, b in zip(items[::2], items[1::2])]
+    return _table(rows, [38, 98.5, 38, 98.5], [('BACKGROUND', (0, 0), (0, -1), HEAD),
+                                               ('BACKGROUND', (2, 0), (2, -1), HEAD)])
+
+
+def fields(items):
+    """Label / full-width value, for long text. Text is printed complete."""
+    return _table([[P(k, LABEL), P(v)] for k, v in items], [38, 235], [('BACKGROUND', (0, 0), (0, -1), HEAD)])
+
+
+def grid(title, heads, rows, widths):
+    """A table whose section bar and column headings repeat on every page it continues onto."""
+    body = [[Paragraph(clean(title), SECTION)] + [''] * (len(heads) - 1), [P(h, LABEL) for h in heads]] + rows
+    if not rows:
+        body.append([Paragraph('None recorded.', CELL)] + [''] * (len(heads) - 1))
+    style = [('SPAN', (0, 0), (-1, 0)), ('BACKGROUND', (0, 0), (-1, 0), BAND), ('BACKGROUND', (0, 1), (-1, 1), HEAD)]
+    if not rows:
+        style.append(('SPAN', (0, 2), (-1, 2)))
+    return [Spacer(1, 4 * mm), CondPageBreak(34 * mm), _table(body, widths, style, repeat=2)]
+
+
+def _files(audit_id, entity, entity_id):
+    return AuditFile.query.filter_by(audit_id=audit_id, entity=entity, entity_id=str(entity_id)) \
+        .order_by(AuditFile.uploaded_at, AuditFile.id).all()
+
+
+def _names(files):
+    return '\n'.join(f.filename for f in files)
+
+
+def _result(item):
+    result = am.item_result(item)
+    short = {'Compliant': 'Yes', 'Non-compliant': 'No', 'Not Applicable': 'N/A'}.get(result)
+    return f'{result} ({short})' if short else (result or 'Not answered')
+
+
+def _join(*parts):
+    return '\n'.join(str(p) for p in parts if p)
+
+
+def checklist_block(s, items, title):
+    links = {f.id: f.finding_ref for f in s.findings}
+    every = {i.id: n for n, i in enumerate(am.checklist_items(s), 1)}
+    rows = [[P(every.get(i.id)), P(i.category), P(i.reference or i.item_ref), P(i.question),
+             P(_join(i.official_text, f'Standard: {i.standard}' if i.standard else '')),
+             P(_join(i.evidence, i.evidence_filename, _names(_files(s.id, 'checklist', i.id)))),
+             P(i.comment), P(_join(_result(i), links.get(i.linked_finding_id)))] for i in items]
+    return grid(title, ['No', 'Section / category', 'Reference', 'Checklist question', 'Requirement text',
+                        'Objective evidence and files', 'Auditor comment', 'Response'],
+                rows, [9, 28, 23, 60, 55, 39, 36, 23])
+
+
+def _checklist_item(s, f):
+    q = AuditChecklist.query.filter_by(schedule_id=s.id)
+    return (q.filter_by(id=f.checklist_id).first() if f.checklist_id else None) \
+        or q.filter_by(linked_finding_id=f.id).first()
+
+
+def finding_block(s, f):
+    """Everything stored about one finding: detail, action, evidence, verification, closure and history."""
+    item = _checklist_item(s, f)
+    dept = Department.query.get(f.responsible_dept_id) if f.responsible_dept_id else None
+    dept = dept.name if dept else f.assigned_dept
+    manager = am.user_name(f.responsible_id) if f.responsible_id else f.assigned_to
+    ref = f.finding_ref or f.id
+    kind = f.record_type or 'Finding'
+    out = section(f'{ref} - {kind} details', pairs([
+        ('Finding reference', ref), ('Record type', kind),
+        ('Finding title', f.finding_title or f.question_text), ('Classification', f.severity),
+        ('Category', f.category or (item.category if item else '')), ('Priority', f.priority),
+        ('Raised on', d(f.created_at)), ('Current status', am.status_label(f))]), fields([
+            ('Finding description', f.description or f.auditor_comment),
+            ('Applicable requirement', _join(f.question_ref or f.standard_ref, f.requirement, f.official_text)),
+            ('Non-compliance details', f.auditor_comment or f.description),
+            ('Objective evidence', f.evidence),
+            ('Auditor observations', _join(item.comment if item else '', f.investigation_notes))]))
+
+    whys = '\n'.join(f'Why {n}: {w}' for n, w in enumerate(am.whys_of(f), 1) if w)
+    out += section(f'{ref} - Root cause and corrective action', pairs([
+        ('Action reference', f.linked_action_id or f'Held in finding {ref}'),
+        ('Responsible person', f.action_owner or f.cap_responsible or manager),
+        ('Responsible manager', manager), ('Responsible department', dept),
+        ('Assigned on', d(f.assigned_date)), ('Due date', d(f.cap_due_date)),
+        ('Target completion', d(f.action_target_date)), ('Implementation status', f.impl_status),
+        ('Plan submitted', d(f.cap_submitted_at, True)),
+        ('Shared with', ', '.join(am.user_name(i) for i in am.shared_ids(f)))]), fields([
+            ('Root cause analysis (5 Whys)', whys),
+            ('Root cause', f.root_cause),
+            ('Contributing factors', f.contributing_factors),
+            ('Analysis comments', f.rca_comments),
+            ('Immediate correction', f.immediate_action),
+            ('Corrective action', _join(f.corrective_action, f.longterm_action)),
+            ('Preventive action', f.preventive_action),
+            ('Implementation details', f.action_description)]))
+
+    files = _files(s.id, 'finding', f.id)
+    out += grid(f'{ref} - Supporting evidence and attachments', ['No', 'File name', 'Uploaded by', 'Uploaded on'],
+                [[P(n), P(x.filename), P(x.uploaded_by), P(d(x.uploaded_at, True))]
+                 for n, x in enumerate(files, 1)], [12, 171, 50, 40])
+    for x in files:
+        if x.filename.rsplit('.', 1)[-1].lower() in ('png', 'jpg', 'jpeg'):
+            try:
+                data = x.data
+                iw, ih = ImageReader(io.BytesIO(data)).getSize()
+                k = min(150 * mm / iw, 95 * mm / ih, 1)
+                out += [Spacer(1, 3 * mm), P(f'Attachment: {x.filename}', LABEL),
+                        Image(io.BytesIO(data), width=iw * k, height=ih * k, hAlign='LEFT')]
+            except Exception:                                    # a damaged picture stays listed by name
+                out += [P(f'{x.filename}: the picture could not be shown.')]
+
+    out += section(f'{ref} - Verification and closure', pairs([
+        ('Reviewed by', f.reviewed_by), ('Review date', d(f.review_date)),
+        ('Effectiveness result', f.effectiveness_result), ('Verified by', f.effectiveness_by),
+        ('Verification date', d(f.effectiveness_date)), ('Closed by', f.closure_verified_by),
+        ('Closure date', d(f.closure_date)), ('Final status', am.status_label(f))]), fields([
+            ('Submitted evidence', _names(files)),
+            ('Verification comments', f.review_notes),
+            ('Returned with comments', f.revision_reason),
+            ('Effectiveness review', f.effectiveness_notes),
+            ('Closure comments', f.closure_notes)]))
+
+    history = AuditHistory.query.filter_by(entity='Finding', entity_id=f.id) \
+        .order_by(AuditHistory.at, AuditHistory.id).all()
+    rows = [[P(d(h.at, True)), P(h.username),
+             P('Finding created' if h.action == 'created' else
+               f'{am._TIMELINE[h.field]}: {h.old_value or "-"} > {h.new_value or "-"}')]
+            for h in history if h.action == 'created' or h.field in am._TIMELINE]
+    out += grid(f'{ref} - History', ['Date and time (UTC)', 'By', 'Change'], rows, [42, 45, 186])
+    return out
+
+
+def audit_info(s):
+    month = f'{am.MONTHS[s.plan.month - 1]} {s.plan.year}' if s.plan and s.plan.month else ''
+    title = f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
+    return section('Audit information', pairs([
+        ('Audit reference', s.number or s.id), ('Audit title', title),
+        ('Audit type', s.audit_type), ('Audited department', am.area_name(s)),
+        ('Audited area', am.area_name(s)), ('Location', s.location),
+        ('Audit date', _join(d(s.scheduled_date), s.audit_time)), ('Planned month', month),
+        ('Lead auditor', s.lead_auditor), ('Participating auditors', s.audit_team),
+        ('Auditee', am.user_name(s.responsible_id) if s.responsible_id else ''),
+        ('Audit status', am.display_status(s)),
+        ('Opening meeting', d(s.opening_meeting)), ('Closing meeting', d(s.closing_meeting)),
+        ('Report issued', d(s.report_issued_date)), ('Issued by', s.report_issued_by)]), fields([
+            ('Applicable standards', s.standard), ('Scope', s.scope), ('Objectives', s.objectives),
+            ('Audit summary', s.summary), ('Final remarks', s.final_remarks)]))
+
+
+def signatures(rows):
+    return grid('Signatures', ['Role', 'Name', 'Signature', 'Date'],
+                [[P(r), P(n), P(' ') if not n else '', ''] for r, n in rows], [60, 90, 83, 40])
+
+
+def _logo():
+    for name in ('company_logo.png', 'company_logo.jpg', 'avias-mark.png'):
+        path = os.path.join(STATIC, name)
+        if os.path.exists(path):
+            return ImageReader(path)
+    return None
+
+
+def _canvas(title, subtitle, right, foot):
+    logo = _logo()
+
+    class Numbered(Canvas):
+        """Holds the pages back until the total is known, then stamps header and footer."""
+
+        def __init__(self, *a, **kw):
+            super().__init__(*a, **kw)
+            self.pages = []
+
+        def showPage(self):
+            self.pages.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            for state in self.pages:
+                self.__dict__.update(state)
+                self.frame_page(len(self.pages))
+                Canvas.showPage(self)
+            Canvas.save(self)
+
+        def frame_page(self, total):
+            top = PAGE_H - 9 * mm
+            self.setStrokeColor(LINE)
+            self.line(MARGIN, top - 21 * mm, PAGE_W - MARGIN, top - 21 * mm)
+            for x in (MARGIN + W / 3, MARGIN + 2 * W / 3):
+                self.line(x, top, x, top - 21 * mm)
+            self.setFillColor(INK)
+            self.setFont('B612-Bold', 8.5)
+            self.drawString(MARGIN, top - 10 * mm, title)
+            self.drawString(MARGIN, top - 14 * mm, subtitle)
+            for n, line in enumerate(right):
+                self.drawRightString(PAGE_W - MARGIN, top - (8 + 4 * n) * mm, line)
+            if logo:
+                iw, ih = logo.getSize()
+                k = min(60 * mm / iw, 17 * mm / ih)
+                self.drawImage(logo, PAGE_W / 2 - iw * k / 2, top - 10.5 * mm - ih * k / 2, iw * k, ih * k,
+                               mask='auto')
+            self.setFont('B612', 7)
+            self.drawString(MARGIN, 8 * mm, foot)
+            self.drawRightString(PAGE_W - MARGIN, 8 * mm, f'Page {self._pageNumber} / {total}')
+
+    return Numbered
+
+
+def _build(story, title, subtitle, right, foot):
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=(PAGE_W, PAGE_H), leftMargin=MARGIN - 6, rightMargin=MARGIN - 6,
+                            topMargin=31 * mm, bottomMargin=13 * mm, title=f'{title} {subtitle}')
+    doc.build(story, canvasmaker=_canvas(title, subtitle, right, foot))
+    buf.seek(0)
+    return buf
+
+
+def _issue(s):
+    return f'Issued: {d(s.report_issued_date)}' if s.report_issued_date else 'DRAFT - not yet issued'
+
+
+def finding_report(s, f, who):
+    """The report for one finding: its audit, the original checklist item, then the whole finding record."""
+    ref = f.finding_ref or f.id
+    item = _checklist_item(s, f)
+    story = [bar('AUDIT FINDING REPORT', dark=True), Spacer(1, 3 * mm),
+             Paragraph(clean(f'{ref} - {s.audit_type or ""} audit of {am.area_name(s)}'), TITLE)]
+    story += audit_info(s)
+    if item:
+        story += checklist_block(s, [item], 'Original checklist item')
+    else:                                       # a finding raised without a checklist line keeps its copy
+        story += section('Original checklist item', fields([
+            ('Reference', f.question_ref), ('Question', f.question_text), ('Requirement text', f.official_text)]))
+    story += finding_block(s, f)
+    story += signatures([('Lead auditor', f.sig_auditor or s.lead_auditor),
+                         ('Responsible manager', f.sig_dept_manager
+                          or (am.user_name(f.responsible_id) if f.responsible_id else '')),
+                         ('Safety / Quality manager', f.sig_safety_manager or '')])
+    return _build(story, 'Audit Finding Report', f'{s.number or s.id} - {am.area_name(s)}',
+                  [f'Report {ref}', _issue(s), f'Printed: {d(datetime.utcnow())}'],
+                  f'{ref} | {s.number or s.id} | printed by {who} | AviaS')
+
+
+def audit_report(s, who):
+    """The whole audit: information, the complete checklist, then every finding and observation in full."""
+    items, counts = am.summary(s)
+    story = [bar('AUDIT REPORT', dark=True), Spacer(1, 3 * mm),
+             Paragraph(clean(f'{s.number or s.id} - {s.audit_type or ""} audit of {am.area_name(s)}'), TITLE)]
+    story += audit_info(s)
+    story += grid('Checklist summary', list(counts) + ['Total'],
+                  [[P(v) for v in counts.values()] + [P(len(items))]] if items else [],
+                  [273 / (len(counts) + 1)] * (len(counts) + 1))
+    story += checklist_block(s, items, 'Checklist items')
+    records = sorted(s.findings, key=lambda f: f.finding_ref or '')
+    for f in records:
+        story += finding_block(s, f)
+    if not records:
+        story += section('Findings and observations', fields([('Findings', 'None raised.')]))
+    am_user = User.query.filter_by(role=am.ROLE_AM, is_active=True).first()
+    qm_user = User.query.filter_by(role=am.ROLE_QM, is_active=True).first()
+    story += signatures([('Lead auditor', s.lead_auditor),
+                         ('Responsible manager', am.user_name(s.responsible_id) if s.responsible_id else ''),
+                         ('Quality manager', qm_user.full_name if qm_user else ''),
+                         ('Accountable manager', am_user.full_name if am_user else '')])
+    return _build(story, 'Audit Report', f'{s.number or s.id} - {am.area_name(s)}',
+                  [f'Report {s.number or s.id}', _issue(s), f'Printed: {d(datetime.utcnow())}'],
+                  f'{s.number or s.id} | printed by {who} | AviaS')

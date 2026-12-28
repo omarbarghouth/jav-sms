@@ -459,7 +459,7 @@ _last_run = {'day': None}
 # Pages of this module a Manager / Employee may use. Everything else is for audit staff.
 _OWN_ENDPOINTS = {'audit.findings', 'audit.actions', 'audit.finding', 'audit.finding_capa', 'audit.finding_assign',
                   'audit.finding_review', 'audit.finding_verify', 'audit.finding_close', 'audit.finding_delete',
-                  'audit.download_file', 'audit.notifications', 'audit.open_notification'}
+                  'audit.download_file', 'audit.notifications', 'audit.open_notification', 'audit.finding_pdf'}
 
 
 @audit.before_app_request
@@ -1670,97 +1670,24 @@ def close_audit(sid):
     return back_to(sid, 'report')
 
 
-def build_pdf(s):
-    from xml.sax.saxutils import escape
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    st = getSampleStyleSheet()
-    small = st['BodyText'].clone('small', fontSize=8.5, leading=11)
-    navy = colors.HexColor('#0f1c3f')
-    P = lambda t: Paragraph(escape(str(t if t not in (None, '') else '-')).replace('\n', '<br/>'), small)
-    B = lambda t: Paragraph('<b>' + escape(str(t)) + '</b>', small)
-
-    def table(rows, widths, head=True):
-        t = Table(rows, colWidths=[w * mm for w in widths], repeatRows=1 if head else 0)
-        style = [('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e1')), ('VALIGN', (0, 0), (-1, -1), 'TOP')]
-        if head:
-            style.append(('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e8ecf5')))
-        t.setStyle(TableStyle(style))
-        return t
-
-    items, counts = summary(s)
-    records = sorted(s.findings, key=lambda f: f.finding_ref or '')
-    month = f'{MONTHS[s.plan.month - 1]} {s.plan.year}' if s.plan and s.plan.month else '-'
-    story = [Paragraph(f'Audit Report {escape(s.number or s.id)}', st['Title'])]
-    if not s.report_issued_date:
-        story.append(Paragraph('<font color="#b91c1c"><b>DRAFT - not yet issued</b></font>', st['BodyText']))
-    story += [table([[B(k), P(v)] for k, v in [
-        ('Area', area_name(s)), ('Audit type', s.audit_type),
-        ('Planned month', month), ('Date and time', f'{s.scheduled_date or "-"} {s.audit_time or ""}'),
-        ('Location', s.location), ('Admin / lead auditor', s.lead_auditor), ('Auditors', s.audit_team),
-        ('Responsible manager', user_name(s.responsible_id)), ('Status', display_status(s)),
-        ('Report issued', f'{s.report_issued_date or "-"} {s.report_issued_by or ""}'),
-        ('Scope', s.scope), ('Summary', s.summary)]], [45, 135], head=False),
-        Paragraph('Checklist summary', st['Heading2']),
-        table([[B(k) for k in counts] + [B('Total')], [P(v) for v in counts.values()] + [P(len(items))]],
-              [30] * (len(counts) + 1))]
-    if items:
-        story += [Spacer(1, 4 * mm), table([[B('Reference'), B('Question'), B('Result'), B('Comment')]] + [
-            [P(i.reference or i.item_ref), P(i.question), P(item_result(i)), P(i.comment)] for i in items],
-            [28, 76, 26, 50])]
-    for title, group in (('Findings', [f for f in records if not is_obs(f)]),
-                         ('Observations', [f for f in records if is_obs(f)])):
-        story.append(Paragraph(title, st['Heading2']))
-        if not group:
-            story.append(P('None.'))
-        for f in group:
-            story += [table([[B(f.finding_ref), P(f'{f.severity or "Level not set"} - {f.status}')]] +
-                            [[B(k), P(v)] for k, v in [
-                                ('Reference', f.question_ref or f.standard_ref), ('Official text', f.official_text),
-                                ('Question', f.question_text or f.finding_title), ('Comment', f.auditor_comment or f.description),
-                                ('Evidence', f.evidence), ('Responsible', user_name(f.responsible_id)),
-                                ('Due date', f.cap_due_date), ('Priority', f.priority),
-                                ('5 Whys', '\n'.join(f'{i}. {w}' for i, w in enumerate(whys_of(f), 1) if w)),
-                                ('Root cause', f.root_cause),
-                                ('Effectiveness', f'{f.effectiveness_result} - {f.effectiveness_notes} '
-                                                  f'({f.effectiveness_by}, {f.effectiveness_date})'
-                                 if f.effectiveness_result else ''),
-                                ('Corrective action', f.corrective_action), ('Preventive action', f.preventive_action),
-                                ('Closed', f'{f.closure_date} by {f.closure_verified_by}' if f.closure_date else '')]],
-                            [40, 140]), Spacer(1, 4 * mm)]
-    am = User.query.filter_by(role=ROLE_AM, is_active=True).first()
-    qm = User.query.filter_by(role=ROLE_QM, is_active=True).first()
-    story += [Paragraph('Signatures', st['Heading2']),
-              table([[B('Role'), B('Name'), B('Signature'), B('Date')]] + [
-                  [P(r), P(n), P(' '), P(' ')] for r, n in [
-                      ('Lead Auditor', s.lead_auditor), ('Responsible Manager', user_name(s.responsible_id)),
-                      ('Quality Manager', (qm.full_name if qm else '')),
-                      ('Accountable Manager', (am.full_name if am else ''))]], [45, 55, 55, 25])]
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
-                            topMargin=14 * mm, bottomMargin=16 * mm, title=f'Audit Report {s.number}')
-
-    def footer(c, d):
-        c.setFont('Helvetica', 7.5)
-        c.setFillColor(navy)
-        c.drawString(15 * mm, 9 * mm, f'AviaS - {s.number}')
-        c.drawRightString(195 * mm, 9 * mm, f'Page {d.page}')
-
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
-    buf.seek(0)
-    return buf
+def _pdf(buf, name):
+    return send_file(buf, mimetype='application/pdf', download_name=f'{name}.pdf')
 
 
 @audit.route('/a/<sid>/report.pdf')
 @login_required
 def report_pdf(sid):
+    import audit_print
     s = get_audit(sid)
-    return send_file(build_pdf(s), mimetype='application/pdf', download_name=f'{s.number or s.id}.pdf')
+    return _pdf(audit_print.audit_report(s, _actor()), s.number or s.id)
+
+
+@audit.route('/finding/<fid>/report.pdf')
+@login_required
+def finding_pdf(fid):
+    import audit_print
+    f, s = get_finding(fid)
+    return _pdf(audit_print.finding_report(s, f, _actor()), f.finding_ref or f.id)
 
 
 @audit.route('/reports')
