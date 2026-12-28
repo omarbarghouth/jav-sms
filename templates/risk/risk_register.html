@@ -1,12 +1,41 @@
 {% extends "base.html" %}
 {% import "ui/register.html" as reg %}
-{% block title %}Risk Register{% endblock %}
+{% block title %}Risk Register<script>
+/* Export what the page shows: the table's own filters are sent with the request. */
+(function () {
+  var link = document.querySelector('[data-export]'), note = document.getElementById('export-note');
+  if (!link) return;
+  link.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (link.getAttribute('aria-busy')) return;
+    var reg = document.querySelector('.reg'), params = new URL(link.href).searchParams;
+    var search = reg.querySelector('[data-search]');
+    if (search && search.value.trim()) params.set('q', search.value.trim());
+    reg.querySelectorAll('select[data-filter]').forEach(function (s) { if (s.value) params.set('f_' + s.getAttribute('data-filter'), s.value); });
+    var cell = reg.querySelector('[data-pick][aria-pressed="true"]');
+    if (cell) params.set('f_cell', cell.getAttribute('data-pick').split(':')[1]);
+    link.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Preparing the Excel report…';
+    fetch(link.pathname + '?' + params.toString(), { credentials: 'same-origin' }).then(function (res) {
+      if (!res.ok || (res.headers.get('Content-Type') || '').indexOf('spreadsheetml') < 0) throw new Error();
+      var name = /filename="?([^";]+)/.exec(res.headers.get('Content-Disposition') || '');
+      return res.blob().then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name ? name[1] : 'AviaS_Risk_Register.xlsx';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        note.textContent = 'The Excel report was downloaded.';
+      });
+    }).catch(function () {
+      note.textContent = 'The Excel report could not be created. Refresh the page and try again.';
+    }).finally(function () { link.removeAttribute('aria-busy'); });
+  });
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="mc-ph">
   <div><h2>Risk Register</h2><div class="mc-muted">Every risk from every assessment: hazard, controls, mitigation, residual risk, ownership and closure</div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a href="/srm-dashboard" class="btn btn-sm">SRM Dashboard</a>
-    {% if may('data.export') %}<a href="/risk-register/export-excel?{{ request.query_string.decode() }}" class="btn btn-sm">Export to Excel</a>{% endif %}
+    {% if may('data.export') %}<a href="/risk-register/export-excel?{{ request.query_string.decode() }}" class="btn btn-sm" data-export>Export to Excel</a>{% endif %}
     {% if may('risk.create') %}<a href="/risk-assessments/import" class="btn btn-sm">⬆ Upload Existing Risk Assessment</a>{% endif %}
     {% if may('risk.create') %}<a href="/risk-assessments/new" class="btn p btn-sm">+ New Risk Assessment</a>{% endif %}
   </div>
@@ -30,6 +59,8 @@
   {% if tol_f or dept_f or src_f %}<a href="/risk-register" class="btn btn-sm">Clear</a>{% endif %}
 </form>
 
+<div id="export-note" role="status" class="mc-muted" style="font-size:13px;margin-bottom:8px" hidden></div>
+
 <div class="reg reg-wide" data-page="25" data-open>
   <details class="reg-panel" style="margin-bottom:12px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700">Risk matrix (select a cell to filter)</summary>
     <div style="max-width:430px;margin-top:10px">
@@ -45,7 +76,7 @@
     {{ reg.bar([('dept','All departments'),('initial','All initial indexes'),('residual','All residual indexes'),('owner','All owners'),('manager','All managers'),('impl','All implementation statuses'),('closure','All closure statuses')], 'Search risks') }}
     <div class="reg-scroll"><table class="reg-tb">
       <thead><tr><th data-sort>SEQ</th><th data-sort>Risk ID</th>
-        {% for name in ['Type of Activity','Department','Generic Hazard','Specific Components','Consequences','Initial L','Initial S','Initial Risk Index','Existing Controls (Existing Barriers)','Further Mitigation Measures','Residual L','Residual S','Residual Risk Index','Risk Owner','Responsible Manager','Mitigation Implementation Status','Closure Status','Last Updated'] %}<th data-sort data-col>{{ name }}</th>{% endfor %}
+        {% for name, kind in [('Type of Activity','mid'),('Department','mid'),('Generic Hazard','wide'),('Specific Components','wide'),('Consequences','wide'),('Initial L','num'),('Initial S','num'),('Initial Risk Index','num'),('Existing Controls (Existing Barriers)','wide'),('Further Mitigation Measures','wide'),('Residual L','num'),('Residual S','num'),('Residual Risk Index','num'),('Risk Owner','mid'),('Responsible Manager','mid'),('Mitigation Implementation Status','mid'),('Closure Status','mid'),('Last Updated','mid')] %}<th data-sort data-col class="{{ kind }}">{{ name }}</th>{% endfor %}
         <th data-nodrawer>Actions</th></tr></thead>
       <tbody>
       {% for x in items %}
@@ -54,10 +85,10 @@
         <td class="t"><a href="/risk-register/{{ x.id }}">{{ x.id }}</a>{% if x.ra %}<span class="ref">{{ x.ra.control_number }} · {{ x.row.seq_num }}</span>{% endif %}</td>
         <td>{{ x.activity or '—' }}</td><td>{{ x.department or '—' }}</td>
         <td class="wide">{{ x.generic or '—' }}</td><td class="wide">{{ x.specific or '—' }}</td><td class="wide">{{ x.consequences or '—' }}</td>
-        <td>{{ x.li or '—' }}</td><td>{{ x.si or '—' }}</td><td>{{ reg.risk(x.ri, x.ti) }}</td>
+        <td class="num">{{ x.li or '—' }}</td><td class="num">{{ x.si or '—' }}</td><td class="num">{{ reg.risk(x.ri, x.ti) }}</td>
         <td class="wide">{% for c in x.controls %}<div>{{ c }}</div>{% else %}—{% endfor %}</td>
         <td class="wide">{{ x.mitigation or '—' }}</td>
-        <td>{{ x.lr or '—' }}</td><td>{{ x.sr or '—' }}</td><td>{{ reg.risk(x.rr, x.tr) }}</td>
+        <td class="num">{{ x.lr or '—' }}</td><td class="num">{{ x.sr or '—' }}</td><td class="num">{{ reg.risk(x.rr, x.tr) }}</td>
         <td>{{ x.owner or '—' }}</td><td>{{ x.manager or 'Not assigned' }}</td>
         <td><span class="badge {{ 'b-green' if x.implementation in ('Completed','Implemented') else 'b-red' if x.implementation=='Returned for Amendment' else 'b-blue' if x.implementation in ('In Progress','Pending Verification') else 'b-gray' }}">{{ x.implementation or 'Not required' }}</span></td>
         <td><span class="badge {{ 'b-green' if x.closure=='Closed' else 'b-blue' if x.closure=='Pending Verification' else 'b-red' if x.closure=='Reopened' else 'b-yellow' }}">{{ x.closure }}</span></td>
@@ -72,4 +103,33 @@
     {{ reg.foot() }}
   </div>
 </div>
+<script>
+/* Export what the page shows: the table's own filters are sent with the request. */
+(function () {
+  var link = document.querySelector('[data-export]'), note = document.getElementById('export-note');
+  if (!link) return;
+  link.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (link.getAttribute('aria-busy')) return;
+    var reg = document.querySelector('.reg'), params = new URL(link.href).searchParams;
+    var search = reg.querySelector('[data-search]');
+    if (search && search.value.trim()) params.set('q', search.value.trim());
+    reg.querySelectorAll('select[data-filter]').forEach(function (s) { if (s.value) params.set('f_' + s.getAttribute('data-filter'), s.value); });
+    var cell = reg.querySelector('[data-pick][aria-pressed="true"]');
+    if (cell) params.set('f_cell', cell.getAttribute('data-pick').split(':')[1]);
+    link.setAttribute('aria-busy', 'true'); note.hidden = false; note.textContent = 'Preparing the Excel report…';
+    fetch(link.pathname + '?' + params.toString(), { credentials: 'same-origin' }).then(function (res) {
+      if (!res.ok || (res.headers.get('Content-Type') || '').indexOf('spreadsheetml') < 0) throw new Error();
+      var name = /filename="?([^";]+)/.exec(res.headers.get('Content-Disposition') || '');
+      return res.blob().then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name ? name[1] : 'AviaS_Risk_Register.xlsx';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+        note.textContent = 'The Excel report was downloaded.';
+      });
+    }).catch(function () {
+      note.textContent = 'The Excel report could not be created. Refresh the page and try again.';
+    }).finally(function () { link.removeAttribute('aria-busy'); });
+  });
+})();
+</script>
 {% endblock %}
