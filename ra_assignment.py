@@ -375,7 +375,9 @@ def nav():
         return None
     rows = TaskAssignment.query.filter(TaskAssignment.source_type == KIND, TaskAssignment.assigned_to == u.id,
                                        TaskAssignment.status != T.CANCELLED).all()
-    if not rows and 'tasks.view_department' not in rbac.effective(u):
+    # Safety and Administrators hand assessments out; the entry is for people who receive them
+    mine = rbac.effective(u)
+    if not rows and ('tasks.view_department' not in mine or 'tasks.view_all' in mine):
         return None
     return sum(1 for t in rows if t.status in (T.ASSIGNED, T.PROGRESS, T.RETURNED))
 
