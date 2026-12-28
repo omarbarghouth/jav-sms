@@ -1075,154 +1075,12 @@ def book_demo():
 
 # ─── ADMIN: DATABASE CLEANUP ──────────────────────────────────────────────────
 
-CLEANUP_TABLES = [
-    'audit_verification_items','audit_checklists','audit_findings',
-    'audit_actions','audit_schedules','audits','audit_plans',
-    'checklist_template_items','checklist_templates',
-    'ra_checklist_items','ra_controls','ra_mitigations',
-    'ra_review_cycles','ra_reviews','ra_rows',
-    'risk_actions','risk_occurrences','risk_acceptances',
-    'controls','risks','hazards','risk_assessments',
-    'report_feedback','confidential_access_logs','confidential_reports',
-    'voluntary_reports','asr_reports','hazard_reports',
-    'investigation_events','investigation_timelines','findings','investigations',
-    'action_history','actions',
-    'moc_hazards','moc_milestones','moc_stakeholders','moc_updates','moc',
-    'spi_escalations','spi_data','spi_indicators','leading_indicator_configs',
-    'survey_responses','safety_surveys','safety_promo_reads','safety_promo_acks',
-    'safety_campaigns','safety_newsletters','safety_bulletins',
-    'lessons_learned','trainings',
-    'doc_read_records','doc_acknowledgements','doc_distributions',
-    'doc_versions','document_links','distribution_lists',
-    'controlled_docs','sms_documents',
-    'srb_decisions','srb_attendees','srb_agenda_items','srb_meetings',
-    'just_culture_policies','safety_policies','compliance_obligations',
-    'regulatory_notifications','safety_recommendations','governance_audit_log',
-    'employee_notification_log','employees','safety_personnel',
-    'accountable_executives','erp_drills','erp_activations','erp',
-    'sod_violation_blocks','api_tokens','device_tokens','email_logs',
-    'demo_leads',
-]
-
+# The "database cleanup" pages deleted every operational record. They are disabled.
 @app.route('/admin/cleanup-database', methods=['GET', 'POST'])
-@require_login
+@app.route('/admin/cleanup', methods=['GET', 'POST'], endpoint='admin_cleanup')
 def admin_cleanup_database():
-    if session.get('role') != 'admin':
-        flash('Admin access required.', 'error')
-        return redirect(url_for('dashboard'))
-
-    from sqlalchemy import text as _t
-
-    if request.method == 'POST':
-        confirmed = request.form.get('confirm') == 'YES'
-        if not confirmed:
-            flash('Type YES to confirm deletion.', 'error')
-            return redirect(url_for('admin_cleanup_database'))
-        deleted = 0
-        seen = set()
-        with db.engine.begin() as conn:
-            for t in CLEANUP_TABLES:
-                if t in seen:
-                    continue
-                seen.add(t)
-                try:
-                    r = conn.execute(_t(f'DELETE FROM "{t}"'))
-                    deleted += r.rowcount
-                except Exception:
-                    pass
-        flash(f'Database cleaned — {deleted:,} demo records removed. Users and departments preserved.', 'success')
-        return redirect(url_for('dashboard'))
-
-    # GET — count rows
-    rows = []
-    total = 0
-    seen = set()
-    with db.engine.connect() as conn:
-        for t in CLEANUP_TABLES:
-            if t in seen:
-                continue
-            seen.add(t)
-            try:
-                n = conn.execute(_t(f'SELECT COUNT(*) FROM "{t}"')).scalar() or 0
-                rows.append((t, n))
-                total += n
-            except Exception:
-                pass
-
-    # Build inline HTML — no template file needed
-    rows_html = ''
-    for t, n in rows:
-        color = '#dc2626' if n > 0 else '#9ca3af'
-        label = 'Will be cleared' if n > 0 else 'Empty'
-        rows_html += (
-            f'<tr style="border-bottom:1px solid #f3f4f6">'
-            f'<td style="padding:9px 16px;font-family:monospace;font-size:12px;color:#111">{t}</td>'
-            f'<td style="padding:9px 16px;text-align:right;font-weight:700;color:{color}">{n}</td>'
-            f'<td style="padding:9px 16px;text-align:center;font-size:11px;color:{color}">{label}</td>'
-            f'</tr>'
-        )
-
-    status_block = ''
-    if total == 0:
-        status_block = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:24px;text-align:center"><div style="font-size:28px">&#10003;</div><div style="font-size:16px;font-weight:700;color:#15803d;margin-top:6px">Database is already clean</div><div style="color:#4b7c5e;font-size:13px;margin-top:4px">No demo records found.</div></div>'
-    else:
-        status_block = f'''
-<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:16px 20px;margin-bottom:20px">
-  <strong style="color:#9a3412">&#9888; {total:,} records will be permanently deleted</strong>
-  <div style="font-size:13px;color:#c2410c;margin-top:4px">Users, departments and system roles are preserved. This cannot be undone.</div>
-</div>
-<div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;margin-bottom:20px">
-  <table style="width:100%;border-collapse:collapse;font-size:13px">
-    <thead><tr style="background:#f9fafb;border-bottom:1px solid #e5e7eb">
-      <th style="padding:10px 16px;text-align:left">Table</th>
-      <th style="padding:10px 16px;text-align:right">Records</th>
-      <th style="padding:10px 16px;text-align:center">Status</th>
-    </tr></thead>
-    <tbody>{rows_html}</tbody>
-    <tfoot><tr style="background:#f9fafb;border-top:2px solid #e5e7eb">
-      <td style="padding:10px 16px;font-weight:700">Total</td>
-      <td style="padding:10px 16px;text-align:right;font-weight:800;color:#dc2626">{total:,}</td>
-      <td></td>
-    </tr></tfoot>
-  </table>
-</div>
-<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px 18px;margin-bottom:20px;font-size:13px;color:#1e40af">
-  <strong>Preserved:</strong> users &middot; departments (FO, ME, GO, CC, SD) &middot; safety roles &middot; document categories
-</div>
-<form method="POST">
-  <input type="hidden" name="csrf_token" value="{generate_csrf()}">
-  <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Type <strong>YES</strong> to confirm</label>
-  <input name="confirm" type="text" autocomplete="off" placeholder="Type YES"
-         style="border:2px solid #e5e7eb;border-radius:7px;padding:10px 14px;font-size:14px;width:100%;box-sizing:border-box;margin-bottom:12px">
-  <button type="submit" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;width:100%">
-    Delete All Demo Records
-  </button>
-</form>'''
-
-    html = f'''<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DB Cleanup &mdash; AviaS</title>
-<style>body{{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;padding:32px 16px}}</style>
-</head><body>
-<div style="max-width:720px;margin:0 auto">
-  <div style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08)">
-    <div style="background:#0b1929;padding:24px 28px;border-bottom:3px solid #c8a84b">
-      <div style="font-size:11px;letter-spacing:2px;color:#c8a84b;font-weight:700;text-transform:uppercase;margin-bottom:4px">Admin Tool</div>
-      <div style="font-size:22px;font-weight:800;color:#fff">Database Cleanup</div>
-      <div style="font-size:13px;color:#6a8aaa;margin-top:4px">Remove all demo / sample records</div>
-    </div>
-    <div style="padding:28px">
-      {status_block}
-      <div style="margin-top:20px;text-align:center">
-        <a href="/dashboard" style="font-size:13px;color:#6b7280;text-decoration:none">&larr; Back to Dashboard</a>
-      </div>
-    </div>
-  </div>
-</div>
-</body></html>'''
-    from flask import Response
-    return Response(html, mimetype='text/html')
-
+    return ('This page has been disabled. It deleted all operational records and can no longer be used. '
+            'Nothing was changed.'), 410
 
 # ── Admin: Demo Requests list ──────────────────────────────────────────────────
 
@@ -11206,40 +11064,6 @@ def delete_moc(mid):
 
 # ── Admin cleanup dashboard ───────────────────────────────────────────────────
 
-@app.route('/admin/cleanup', methods=['GET', 'POST'])
-@admin_required
-def admin_cleanup():
-    # ── POST: bulk delete all demo records ───────────────────────────────────
-    if request.method == 'POST' and request.form.get('confirm') == 'YES':
-        from sqlalchemy import text as _t
-        deleted = 0
-        with db.engine.begin() as conn:
-            for t in CLEANUP_TABLES:
-                try:
-                    r = conn.execute(_t(f'DELETE FROM "{t}"'))
-                    deleted += r.rowcount
-                except Exception:
-                    pass
-        flash(f'Database cleaned — {deleted:,} records removed. Users and departments preserved.', 'success')
-        return redirect(url_for('dashboard'))
-
-    counts = {
-        'hazard_reports':   HazardReport.query.count(),
-        'hazards':          Hazard.query.count(),
-        'asr_reports':      ASRReport.query.count(),
-        'actions':          Action.query.count(),
-        'risk_assessments': RiskAssessment.query.count(),
-        'audit_schedules':  AuditSchedule.query.count(),
-        'investigations':   Investigation.query.count(),
-        'training':         Training.query.count(),
-        'bulletins':        SafetyBulletin.query.count(),
-        'newsletters':      SafetyNewsletter.query.count(),
-        'surveys':          SafetySurvey.query.count(),
-        'campaigns':        SafetyCampaign.query.count(),
-        'lessons':          LessonLearned.query.count(),
-        'spi_data':         SPIData.query.count(),
-    }
-    return render_template('admin_cleanup.html', counts=counts, total=sum(counts.values()))
 
 
 # ─── Risk Matrix Reference ────────────────────────────────────────────────────
