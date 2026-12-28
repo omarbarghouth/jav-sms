@@ -96,6 +96,34 @@
     document.body.appendChild(shade); document.body.appendChild(box); close.focus();
   }
 
+  /* a second scrollbar above the table, step buttons, and "show all columns" */
+  function sideways(reg, table, menu) {
+    var box = table.parentNode, bar = document.createElement('div');
+    bar.className = 'reg-hbar';
+    bar.innerHTML = '<button type="button" class="btn btn-sm" aria-label="Scroll columns left">&#9664;</button>' +
+      '<div class="reg-top" aria-hidden="true"><div></div></div>' +
+      '<button type="button" class="btn btn-sm" aria-label="Scroll columns right">&#9654;</button>';
+    box.parentNode.insertBefore(bar, box);
+    var buttons = bar.querySelectorAll('button'), top = bar.querySelector('.reg-top'), inner = top.firstChild;
+    box.tabIndex = 0; box.setAttribute('aria-label', 'Risk register table, scrolls sideways');
+    function size() { inner.style.width = (top.clientWidth + box.scrollWidth - box.clientWidth) + 'px'; ends(); }
+    function ends() {
+      buttons[0].disabled = box.scrollLeft <= 0;
+      buttons[1].disabled = box.scrollLeft >= box.scrollWidth - box.clientWidth - 1;
+    }
+    top.addEventListener('scroll', function () { if (Math.abs(box.scrollLeft - top.scrollLeft) > 1) box.scrollLeft = top.scrollLeft; });
+    box.addEventListener('scroll', function () { if (Math.abs(top.scrollLeft - box.scrollLeft) > 1) top.scrollLeft = box.scrollLeft; ends(); });
+    buttons[0].onclick = function () { box.scrollBy({ left: -box.clientWidth * 0.6, behavior: 'smooth' }); };
+    buttons[1].onclick = function () { box.scrollBy({ left: box.clientWidth * 0.6, behavior: 'smooth' }); };
+    if (window.ResizeObserver) { var watch = new ResizeObserver(size); watch.observe(box); watch.observe(table); }
+    window.addEventListener('resize', size); size();
+    if (menu) {
+      var every = document.createElement('button'); every.type = 'button'; every.className = 'pi'; every.textContent = 'Show all columns';
+      every.onclick = function () { all(menu, 'input[type=checkbox]').forEach(function (c) { if (!c.checked) c.click(); }); };
+      menu.insertBefore(every, menu.firstChild);
+    }
+  }
+
   function register(reg) {
     var table = reg.querySelector('table.reg-tb'); if (!table) return;
     var body = table.tBodies[0], heads = all(table, 'thead th'), rows = all(body, 'tr[data-href]');
@@ -175,6 +203,8 @@
         };
       });
     }
+
+    if (reg.classList.contains('reg-wide')) sideways(reg, table, menu);
 
     body.addEventListener('click', function (e) {
       var row = e.target.closest('tr[data-href]');

@@ -308,14 +308,25 @@ button.mc-cl:hover{outline:2px solid var(--ink);outline-offset:-1px}
 @media(max-width:900px){.reg-tb td.t{display:block!important;text-align:left!important}.reg-tb td.t::before{display:none!important}}
 
 /* ── Wide register (all risk columns) ── */
-.reg-wide .reg-scroll{max-height:70vh;overflow:auto;padding:0}
+.reg-wide .reg-scroll{max-height:max(360px,calc(100vh - 200px));overflow:auto;padding:0;scrollbar-color:var(--ct) var(--p2)}
+.reg-wide .reg-scroll::-webkit-scrollbar,.reg-wide .reg-top::-webkit-scrollbar{width:14px;height:14px}
+.reg-wide .reg-scroll::-webkit-scrollbar-track,.reg-wide .reg-top::-webkit-scrollbar-track{background:var(--p2)}
+.reg-wide .reg-scroll::-webkit-scrollbar-thumb,.reg-wide .reg-top::-webkit-scrollbar-thumb{background:var(--ct);border:3px solid var(--p2);border-radius:7px;min-width:60px}
+.reg-wide .reg-hbar{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--ln)}
+.reg-wide .reg-top{flex:1;overflow-x:scroll;overflow-y:hidden;height:16px;scrollbar-color:var(--ct) var(--p2)}
+.reg-wide .reg-top div{height:1px}
+.reg-wide .reg-hbar button{min-width:44px}
 .reg-wide table.reg-tb{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
-.reg-wide .reg-tb th{position:sticky;top:0;z-index:2;background:var(--p2);white-space:nowrap}
-.reg-wide .reg-tb td{vertical-align:top;white-space:pre-line;min-width:90px;max-width:260px;overflow-wrap:anywhere;background:var(--pn)}
-.reg-wide .reg-tb td.wide{min-width:220px}
-@media(min-width:901px){
+.reg-wide .reg-tb th{position:sticky;top:0;z-index:2;background:var(--p2);white-space:normal;vertical-align:bottom;overflow-wrap:normal}
+.reg-wide .reg-tb td{vertical-align:top;background:var(--pn);overflow-wrap:break-word}
+.reg-wide .reg-tb .mid{min-width:150px;max-width:220px}
+.reg-wide .reg-tb .wide{min-width:260px;max-width:340px;white-space:pre-line}
+.reg-wide .reg-tb .num{min-width:78px;max-width:96px;text-align:center}
+.reg-wide .reg-tb td .badge{white-space:nowrap}
+@media(min-width:641px){
+  .reg-wide .reg-tb td.t{display:table-cell!important}
   .reg-wide .reg-tb th:nth-child(1),.reg-wide .reg-tb td:nth-child(1){position:sticky;left:0;width:56px;min-width:56px;max-width:56px;z-index:1}
-  .reg-wide .reg-tb th:nth-child(2),.reg-wide .reg-tb td:nth-child(2){position:sticky;left:56px;min-width:150px;z-index:1;border-right:1px solid var(--ct)}
+  .reg-wide .reg-tb th:nth-child(2),.reg-wide .reg-tb td:nth-child(2){position:sticky;left:56px;width:170px;min-width:170px;max-width:170px;z-index:1;border-right:1px solid var(--ct)}
   .reg-wide .reg-tb th:nth-child(1),.reg-wide .reg-tb th:nth-child(2){z-index:3}
 }
-@media(max-width:900px){.reg-wide .reg-scroll{max-height:none}.reg-wide .reg-tb{width:100%}.reg-wide .reg-tb td{max-width:none;min-width:0}}
+@media(max-width:640px){.reg-wide .reg-hbar{display:none}.reg-wide .reg-scroll{max-height:none}.reg-wide .reg-tb{width:100%}.reg-wide .reg-tb td{max-width:none!important;min-width:0!important}}
