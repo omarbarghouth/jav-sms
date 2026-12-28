@@ -164,7 +164,7 @@ def finding_block(s, f):
             ('Corrective action', _join(f.corrective_action, f.longterm_action)),
             ('Preventive action', f.preventive_action)]))
     out += section(f'{ref} - Documentation and implementation status', pairs([
-        ('Implementation status', f.impl_status), ('Documentation status', '')]), fields([
+        ('Auditor assessment', f.doc_impl or 'Not assessed'), ('Implementation status', f.impl_status)]), fields([
             ('Implementation description', f.action_description),
             ('Supporting documentation', _names(_files(s.id, 'finding', f.id))),
             ('Verification comments', f.review_notes)]))

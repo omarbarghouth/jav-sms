@@ -1115,6 +1115,7 @@ class AuditFinding(db.Model):
     action_owner         = db.Column(db.String(100))
     action_target_date   = db.Column(db.String(20))
     impl_status          = db.Column(db.String(20))
+    doc_impl             = db.Column(db.String(40))     # auditor: documented / implemented
     effectiveness_result = db.Column(db.String(20))     # Effective / Not effective
     effectiveness_notes  = db.Column(db.Text)
     effectiveness_by     = db.Column(db.String(100))

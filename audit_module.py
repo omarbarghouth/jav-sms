@@ -41,6 +41,7 @@ STANDARDS = ['San Marino CAA', 'ICAO Annexes', 'IS-BAO', 'IOSA', 'Company manual
 STATUS_FLOW = ['Planned', 'Notified', 'Scheduled', 'In Progress', 'Report Issued', 'Closed']
 RESULTS = ['Compliant', 'Non-compliant', 'Observation', 'Not Applicable']
 LEVELS = ['Level 1', 'Level 2', 'Observation']
+DOC_IMPL = ['Documented and Implemented', 'Implemented but not Documented', 'Documented but not Implemented']
 PRIORITIES = ['High', 'Medium', 'Low']
 TIMEFRAMES = [7, 14, 30, 60, 90]
 IMPL_STATUSES = ['Not started', 'In progress', 'Implemented']
@@ -84,7 +85,7 @@ def migrate(app):
             ('responsible_dept_id', 'INTEGER'), ('priority', 'VARCHAR(10)'), ('timeframe_days', 'INTEGER'),
             ('shared_with', 'VARCHAR(200)'), ('whys', 'TEXT'), ('rca_comments', 'TEXT'),
             ('action_description', 'TEXT'), ('action_owner', 'VARCHAR(100)'), ('action_target_date', 'VARCHAR(20)'),
-            ('impl_status', 'VARCHAR(20)'), ('effectiveness_result', 'VARCHAR(20)'), ('effectiveness_notes', 'TEXT'),
+            ('impl_status', 'VARCHAR(20)'), ('doc_impl', 'VARCHAR(40)'), ('effectiveness_result', 'VARCHAR(20)'), ('effectiveness_notes', 'TEXT'),
             ('effectiveness_by', 'VARCHAR(100)'), ('effectiveness_date', 'VARCHAR(20)')],
     }
     for table, cols in wanted.items():
@@ -459,7 +460,8 @@ _last_run = {'day': None}
 # Pages of this module a Manager / Employee may use. Everything else is for audit staff.
 _OWN_ENDPOINTS = {'audit.findings', 'audit.actions', 'audit.finding', 'audit.finding_capa', 'audit.finding_assign',
                   'audit.finding_review', 'audit.finding_verify', 'audit.finding_close', 'audit.finding_delete',
-                  'audit.download_file', 'audit.notifications', 'audit.open_notification', 'audit.finding_pdf'}
+                  'audit.download_file', 'audit.notifications', 'audit.open_notification', 'audit.finding_pdf',
+                  'audit.finding_doc_impl'}
 
 
 @audit.before_app_request
@@ -1288,7 +1290,7 @@ def assignees():
 @audit.app_template_global()
 def audit_assign_options():
     return dict(managers=assignees(), departments=Department.query.order_by(Department.name).all(),
-                levels=LEVELS, priorities=PRIORITIES, timeframes=TIMEFRAMES)
+                levels=LEVELS, priorities=PRIORITIES, timeframes=TIMEFRAMES, doc_impl=DOC_IMPL)
 
 
 @audit.app_template_global()
@@ -1349,7 +1351,7 @@ def actions():
 
 # Timeline entries shown on the finding (the full audit history stays with the audit).
 _TIMELINE = {'status': 'Status', 'assigned_to': 'Assigned to', 'cap_due_date': 'Due date', 'severity': 'Classification',
-             'priority': 'Priority', 'revision_reason': 'Returned with comments', 'review_notes': 'Review comments',
+             'priority': 'Priority', 'doc_impl': 'Documented / implemented', 'revision_reason': 'Returned with comments', 'review_notes': 'Review comments',
              'effectiveness_result': 'Effectiveness', 'closure_notes': 'Closure notes'}
 
 
@@ -1369,6 +1371,22 @@ def finding(fid):
                            timeline=timeline, impl_statuses=IMPL_STATUSES, preview=set(PREVIEW_TYPES),
                            accept=','.join('.' + e for e in sorted(EVIDENCE_TYPES)),
                            shared=[user_name(i) for i in shared_ids(f)], shared_list=shared_ids(f))
+
+
+@audit.route('/finding/<fid>/doc-impl', methods=['POST'])
+@login_required
+def finding_doc_impl(fid):
+    """The auditor's assessment once the assignment form is no longer shown."""
+    f, s = get_finding(fid)
+    if not rights(f, s)['reviewer'] or f.status == 'Closed':
+        return deny('Only the audit team, Safety or Quality can record this, before the finding is closed.')
+    value = request.form.get('doc_impl', '')
+    if value not in DOC_IMPL + ['']:
+        return deny('Choose one of the listed options.')
+    f.doc_impl = value or None
+    db.session.commit()
+    flash('✓ Assessment saved.', 'success')
+    return redirect(url_for('audit.finding', fid=f.id))
 
 
 @audit.route('/finding/<fid>/assign', methods=['POST'])
@@ -1417,6 +1435,8 @@ def finding_assign(fid):
     changed = (previous, f.cap_due_date, f.severity, f.priority) != (responsible, due or None, level, priority or None)
     f.severity = level
     f.record_type = 'Observation' if obs else 'Finding'
+    if form.get('doc_impl', f.doc_impl or '') in DOC_IMPL + ['']:
+        f.doc_impl = form.get('doc_impl', f.doc_impl or '') or None
     f.priority = priority or None
     f.timeframe_days = days
     f.responsible_id = responsible
