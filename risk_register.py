@@ -9,7 +9,7 @@ import io
 import re
 from datetime import date, datetime
 
-from flask import (abort, flash, redirect, render_template, request, send_file, session, url_for)
+from flask import (abort, current_app, flash, redirect, render_template, request, send_file, session, url_for)
 
 import rbac
 import tasks as task_module
@@ -511,47 +511,14 @@ def evidence(rid, fid):
     return resp
 
 
-EXPORT = [('SEQ', None), ('Risk ID', 'id'), ('Type of Activity', 'activity'), ('Department', 'department'),
-          ('Generic Hazard', 'generic'), ('Specific Components', 'specific'), ('Consequences', 'consequences'),
-          ('Initial L', 'li'), ('Initial S', 'si'), ('Initial Risk Index', 'ri'),
-          ('Existing Controls (Existing Barriers)', 'controls'), ('Further Mitigation Measures', 'mitigation'),
-          ('Residual L', 'lr'), ('Residual S', 'sr'), ('Residual Risk Index', 'rr'), ('Risk Owner', 'owner'),
-          ('Responsible Manager', 'manager'), ('Mitigation Implementation Status', 'implementation'),
-          ('Closure Status', 'closure'), ('Last Updated', 'updated')]
-
-
 def export():
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Risk Register'
-    ws.append([h for h, _ in EXPORT])
-    for n, x in enumerate(register({k: request.args.get(k, '') for k in ('dept', 'tolerance', 'source')}), 1):
-        line = []
-        for _, key in EXPORT:
-            v = n if key is None else x[key]
-            if key == 'controls':
-                v = '\n'.join(v)
-            elif key == 'updated':
-                v = v.strftime('%Y-%m-%d') if v else ''
-            if isinstance(v, str) and v[:1] in ('=', '+', '-', '@'):
-                v = "'" + v                      # never let typed text run as a formula
-            line.append(v)
-        ws.append(line)
-    for i, cell in enumerate(ws[1]):
-        cell.font = Font(bold=True, color='FFFFFF')
-        cell.fill = PatternFill('solid', fgColor='0F1C3F')
-        ws.column_dimensions[cell.column_letter].width = 8 if i in (0, 7, 8, 9, 12, 13, 14) else 26
-    for r in ws.iter_rows():
-        for cell in r:
-            cell.alignment = Alignment(wrap_text=True, vertical='top')
-    ws.freeze_panes = 'C2'
-    out = io.BytesIO()
-    wb.save(out)
-    out.seek(0)
-    return send_file(out, as_attachment=True, download_name=f'risk_register_{date.today().isoformat()}.xlsx',
-                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    """The register as an Excel report (see register_export.py)."""
+    import register_export
+    try:
+        return register_export.response()
+    except Exception:
+        current_app.logger.exception('risk register export failed')
+        return 'The Excel report could not be created. Nothing was changed.', 500
 
 
 _SAVE = re.compile(r'^/risk-assessments/(?P<ra>[^/]+)/(?P<what>.+)$')
