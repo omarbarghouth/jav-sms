@@ -33,7 +33,7 @@
     {% with promo_full=True %}{% include "_promo_menu.html" %}{% endwith %}
     {{ allowed('Documents', 'documents', [('/docs-lib','Document Library'),('/dms','Controlled Documents'),('/traceability','Traceability')]) }}
     {{ allowed('Governance', 'governance', [('/governance/ae','Accountable Exec'),('/governance/srb','Safety Review Board'),('/governance/risk-acceptance','Risk Acceptance'),('/governance/audit-log','Governance Log')]) }}
-    {{ allowed('Users and access', 'users', [('/admin/users','User Management'),('/employee-management','Employees'),('/admin/demo-requests','Demo Requests'),('/admin/notifications','Notifications'),('/admin/cleanup','DB Cleanup')]) }}
+    {{ allowed('Users and access', 'users', [('/admin/users','User Management'),('/employee-management','Employees'),('/admin/demo-requests','Demo Requests'),('/admin/notifications','Notifications')]) }}
 {% else %}
     {# ── USER PORTAL MENU ── #}
     {{ ui.link('/user/dashboard', 'My Dashboard', 'overview') }}
