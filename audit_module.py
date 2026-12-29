@@ -7,6 +7,7 @@ corrective actions -> report -> closure.
 Uses the existing app database, users, login and design. URL prefix: /audit
 """
 import calendar
+from urllib.parse import urlencode
 import json
 import functools
 import io
@@ -62,6 +63,14 @@ SETTING_DEFAULTS = {
 MAX_FILE_BYTES = 5 * 1024 * 1024
 
 
+PRINT_SETTINGS = {
+    'company_name': 'Company name printed on the audit checklist',
+    'checklist_doc_ref': 'Checklist document reference (optional)',
+    'checklist_revision': 'Checklist revision (optional)',
+}
+PLAN_STATES = ['Planned', 'Scheduled', 'In Progress', 'Closed', 'Cancelled']
+
+
 def configure(send_email, new_id):
     global _send_email, _new_id
     _send_email, _new_id = send_email, new_id
@@ -70,11 +79,13 @@ def configure(send_email, new_id):
 def migrate(app):
     """Additive migration: new columns on the existing audit tables."""
     wanted = {
-        'audit_plans': [('standard', 'VARCHAR(60)'), ('responsible_id', 'INTEGER')],
+        'audit_plans': [('standard', 'VARCHAR(60)'), ('responsible_id', 'INTEGER'),
+                        ('title', 'VARCHAR(200)'), ('audited_area', 'VARCHAR(200)'), ('notes', 'TEXT'), ('cancel_reason', 'TEXT')],
         'audit_schedules': [
             ('number', 'VARCHAR(20)'), ('standard', 'VARCHAR(60)'), ('lead_auditor_id', 'INTEGER'),
             ('auditor_ids', 'VARCHAR(200)'), ('responsible_id', 'INTEGER'), ('audit_time', 'VARCHAR(10)'),
-            ('location', 'VARCHAR(150)'), ('report_issued_by', 'VARCHAR(100)'), ('report_issued_date', 'VARCHAR(20)')],
+            ('location', 'VARCHAR(150)'), ('report_issued_by', 'VARCHAR(100)'), ('report_issued_date', 'VARCHAR(20)'),
+            ('title', 'VARCHAR(200)'), ('audited_area', 'VARCHAR(200)'), ('notes', 'TEXT'), ('cancel_reason', 'TEXT')],
         'audit_checklists': [
             ('reference', 'VARCHAR(200)'), ('official_text', 'TEXT'), ('standard', 'VARCHAR(60)'),
             ('result', 'VARCHAR(20)'), ('question_id', 'INTEGER')],
@@ -573,12 +584,23 @@ def settings():
                         db.session.add(AuditSetting(key=key, value=val))
                     elif row.value != val:
                         row.value = val
+            for key in PRINT_SETTINGS:
+                if key not in request.form:
+                    continue
+                val = request.form[key].strip()[:100]
+                row = AuditSetting.query.get(key)
+                if not row:
+                    if val:
+                        db.session.add(AuditSetting(key=key, value=val))
+                elif row.value != val:
+                    row.value = val
             db.session.commit()
             flash('✓ Settings saved.', 'success')
         return redirect(url_for('audit.settings'))
     history = AuditHistory.query.filter_by(entity='Setting').order_by(AuditHistory.at.desc()).limit(20).all()
     return render_template('auditm/settings.html', history=history,
-                           items=[(k, setting(k), v[1]) for k, v in SETTING_DEFAULTS.items()])
+                           items=[(k, setting(k), v[1]) for k, v in SETTING_DEFAULTS.items()],
+                           texts=[(k, setting(k), v) for k, v in PRINT_SETTINGS.items()])
 
 
 # ═══ STEP 1 · ANNUAL AUDIT PLAN ═════════════════════════════════════════════
@@ -598,7 +620,8 @@ def create_audit_for(p):
         return None
     s = AuditSchedule(id=_new_id('AUD'), number=next_number('AUD', p.year), plan_id=p.id,
                       department_id=p.department_id, audit_type=p.audit_type, standard=p.standard,
-                      responsible_id=p.responsible_id, scope=p.scope, scheduled_date='', status='Planned')
+                      responsible_id=p.responsible_id, scope=p.scope, scheduled_date='', status='Planned',
+                      objectives=p.objectives, title=p.title, audited_area=p.audited_area, notes=p.notes)
     db.session.add(s)
     db.session.flush()
     return s
@@ -621,38 +644,313 @@ def plan():
         flash(f'✓ Added to the {p.year} plan. Approve the plan to create the audit.', 'success')
         return redirect(url_for('audit.plan', year=p.year))
 
-    plans = AuditPlan.query.filter(AuditPlan.year == year, AuditPlan.status != 'Cancelled').all()
+    plans = AuditPlan.query.filter(AuditPlan.year == year).all()
     if not view_all():
         mine = {s.plan_id for s in visible_audits()}
         plans = [p for p in plans if p.id in mine]
     departments = Department.query.order_by(Department.name).all()
+    rows = [plan_row(p, p.schedules[0] if p.schedules else None) for p in plans]
+    rows += [plan_row(None, s) for s in visible_audits()          # audits from before the annual plan
+             if not s.plan and (audit_date(s) or s.created_at or date.today()).year == year]
+    rows.sort(key=lambda r: (r['month'] or 13, r['ref'] or '~', r['area']))
     matrix = {d.id: {m: [] for m in range(1, 13)} for d in departments}
-    for p in plans:
-        if p.department_id in matrix and p.month:
-            matrix[p.department_id][p.month].append(p)
+    for r in rows:
+        if r['p'] and r['department_id'] in matrix and r['month']:
+            matrix[r['department_id']][r['month']].append(r)
     # waiting = not yet approved, or approved earlier but without an audit record
-    drafts = [p for p in plans if p.approval_status != 'Approved'
-              or (not p.schedules and p.status != 'Completed')]
-    edit = AuditPlan.query.get(request.args.get('edit')) if request.args.get('edit') else None
+    drafts = [p for p in plans if p.status != 'Cancelled' and (p.approval_status != 'Approved'
+              or (not p.schedules and p.status != 'Completed'))]
+    leads = sorted({r['lead'] for r in rows if r['lead']})
+    flt = dict(department=request.args.get('department', type=int), type=request.args.get('type', ''),
+               lead=request.args.get('lead', ''), status=request.args.get('status', ''))
+    rows = [r for r in rows if (not flt['department'] or r['department_id'] == flt['department'])
+            and (not flt['type'] or r['type'] == flt['type']) and (not flt['lead'] or r['lead'] == flt['lead'])]
+    counts = {k: sum(1 for r in rows if r['state'] == k) for k in PLAN_STATES}
+    counts['Overdue'] = sum(1 for r in rows if r['overdue'])
+    total = len(rows)
+    if flt['status'] == 'Overdue':
+        rows = [r for r in rows if r['overdue']]
+    elif flt['status'] in PLAN_STATES:
+        rows = [r for r in rows if r['state'] == flt['status']]
+    base = {k: v for k, v in flt.items() if v and k != 'status'}
     return render_template('auditm/plan.html', year=year, departments=departments, matrix=matrix,
-                           plans=plans, drafts=drafts, edit=edit, months=MONTHS, types=AUDIT_TYPES,
-                           standards=STANDARDS, users=active_users(), can_manage=can_manage(),
-                           can_approve=can_approve_plan(),
+                           rows=rows, drafts=drafts, months=MONTHS, types=AUDIT_TYPES, users=active_users(),
+                           can_manage=can_manage(), can_approve=can_approve_plan(), flt=flt, counts=counts,
+                           total=total, states=PLAN_STATES, leads=leads, filter_base=urlencode(dict(base, year=year)),
                            years=range(date.today().year - 1, date.today().year + 3))
 
 
-@audit.route('/plan/<pid>/edit', methods=['POST'])
+def audit_title(p, s=None):
+    x = s or p
+    dept = x.department.name if x.department else 'area not set'
+    return x.title or f'{x.audit_type or "Internal"} audit - {dept}'
+
+
+def plan_row(p, s):
+    """One line of the annual plan. The status comes from the audit's own workflow, never from the date."""
+    x = s or p
+    real = display_status(s) if s else None
+    if real == 'Cancelled' or (p and p.status == 'Cancelled'):
+        state = 'Cancelled'
+    elif real in ('Closed', 'Scheduled'):
+        state = real
+    elif real in ('In Progress', 'Report Issued'):
+        state = 'In Progress'
+    else:
+        state = 'Planned'
+    when = audit_date(s) if s else None
+    if not when and p and p.planned_start:
+        try:
+            when = datetime.strptime(p.planned_start, '%Y-%m-%d').date()
+        except ValueError:
+            when = None
+    month = p.month if p and p.month else (when.month if when else None)
+    year = p.year if p else (when.year if when else None)
+    deadline = when
+    if month and year and (not when or real == 'In Progress'):
+        end = date(year, month, calendar.monthrange(year, month)[1])
+        deadline = max(end, when) if when else end
+    overdue = bool(state in ('Planned', 'Scheduled', 'In Progress') and real != 'Report Issued'
+                   and deadline and deadline < date.today())
+    note = ''
+    if not s and p.approval_status != 'Approved':
+        note = 'Awaiting approval'
+    elif real in ('Notified', 'Report Issued'):
+        note = real
+    elif state == 'Cancelled':
+        note = x.cancel_reason or ''
+    return dict(p=p, s=s, state=state, overdue=overdue, note=note, month=month,
+                ref=s.number if s else '', title=audit_title(p, s), type=x.audit_type or '',
+                department_id=x.department_id, department=x.department.name if x.department else '',
+                area=x.audited_area or (x.department.name if x.department else ''),
+                planned=when.isoformat() if when else '',
+                planned_month=f'{MONTHS[month - 1]} {year}' if month and year else '',
+                actual=(s.actual_date if s else '') or '', lead=(s.lead_auditor if s else p.auditor_name) or '',
+                auditors=(s.audit_team if s else p.audit_team) or '',
+                completed=(s.closure_date if s and real == 'Closed' else '') or '',
+                url=f'/audit/a/{s.id}' if s else f'/audit/plan/{p.id}/edit',
+                edit=f'/audit/a/{s.id}/edit' if s else f'/audit/plan/{p.id}/edit')
+
+
+# ── Editing one plan entry (the plan line and its audit are one record to the user) ──
+def edit_choices(s, p):
+    real = display_status(s) if s else None
+    if not s:
+        return ['Cancelled'] + ['Planned'] if p.status == 'Cancelled' else ['Planned', 'Cancelled']
+    if real == 'Cancelled':
+        return ['Cancelled', 'Planned']
+    if real in ('Planned', 'Notified'):
+        return ['Planned', 'Scheduled', 'Cancelled']
+    if real == 'Scheduled':
+        return ['Scheduled', 'In Progress', 'Cancelled']
+    if real == 'In Progress':
+        return ['In Progress', 'Cancelled']
+    if real == 'Report Issued':
+        return ['In Progress'] + ([] if close_blockers(s) else ['Closed'])
+    return ['Closed']
+
+
+def _with_team(pool, s):
+    """Keep the current auditors listed, so saving an edit never drops one by accident."""
+    have = {u.id for u in pool}
+    return pool + [u for u in (User.query.get(i) for i in team_ids(s) if i not in have) if u]
+
+
+def _iso(value):
+    try:
+        return datetime.strptime(value or '', '%Y-%m-%d').date().isoformat()
+    except ValueError:
+        return ''
+
+
+def _save_entry(p, s, f, limited, dept_locked):
+    """Check everything first, then write. Returns an error message, or None when saved."""
+    x = s or p
+    title = f.get('title', '').strip()[:200]
+    if not title:
+        return 'Audit title is required.'
+    area = f.get('audited_area', '').strip()[:200]
+    notes = f.get('notes', '').strip()
+    real = display_status(s) if s else None
+    choices = edit_choices(s, p)
+    target = f.get('status') or choices[0]
+    if target not in choices:
+        return 'That status change is not allowed from here.'
+
+    if limited:                                   # report issued or closed: descriptive fields only
+        x.title, x.audited_area, x.notes = title, area, notes
+        if target == 'Closed' and real == 'Report Issued':
+            mark_closed(s)
+        return None
+
+    atype = f.get('audit_type', '')
+    if atype not in AUDIT_TYPES and atype != x.audit_type:
+        return 'Choose an audit type.'
+    dept = x.department_id if dept_locked else f.get('department_id', type=int)
+    if not dept or not Department.query.get(dept):
+        return 'Choose the audited department.'
+    month = f.get('month', type=int)
+    year = f.get('year', type=int) if p else None
+    if p and not (month and 1 <= month <= 12 and year and 2000 <= year <= 2100):
+        return 'Planned month and year are required.'
+    for key, label in (('planned_date', 'Planned date'), ('actual_date', 'Actual audit date')):
+        if f.get(key, '').strip() and not _iso(f.get(key)):
+            return f'{label} is not a valid date.'
+    when, actual = _iso(f.get('planned_date')), _iso(f.get('actual_date'))
+    responsible = f.get('responsible_id', type=int)
+    at, where = f.get('audit_time', '').strip()[:10], f.get('location', '').strip()[:150]
+    lead = f.get('lead_auditor_id', type=int) if s else None
+    others = [int(v) for v in f.getlist('auditor_ids') if v.isdigit() and int(v) != lead] if s else []
+    reason = f.get('cancel_reason', '').strip()
+
+    if target == 'Cancelled':
+        if not reason:
+            return 'Give the reason for cancelling the audit.'
+        if s and any(not is_obs(v) and v.status != 'Closed' for v in s.findings):
+            return 'This audit has open findings. Close them before cancelling it.'
+    if s:
+        pool = {u.id: u for u in auditor_pool()}
+        already = set(team_ids(s))
+        name = Department.query.get(dept).name
+        for uid in ([lead] if lead else []) + others:
+            u = pool.get(uid) or (User.query.get(uid) if uid in already else None)
+            if not u:
+                return 'Select auditors from the list.'
+            if u.department_id and u.department_id == dept:
+                return f'{u.full_name or u.username} belongs to {name} and cannot audit their own department.'
+            if uid == responsible:
+                return f'{u.full_name or u.username} is the responsible manager and cannot also audit this area.'
+        complete = bool(lead and responsible and when and at and where)
+        if complete and target == 'Planned':
+            target = 'Scheduled'
+        if target == 'Scheduled' and not complete:
+            return 'A scheduled audit needs lead auditor, manager, planned date, time and location.'
+        if target == 'In Progress' and actual and actual > date.today().isoformat():
+            return 'The actual audit date cannot be in the future.'
+
+    # ── write ──
+    if s:
+        before = (s.lead_auditor_id, s.auditor_ids or '', s.responsible_id, s.scheduled_date or '',
+                  s.audit_time or '', s.location or '')
+        old_team = team_ids(s)
+    if not responsible and dept != x.department_id:
+        responsible = area_manager_id(dept)
+    for rec in (p, s):
+        if rec is None:
+            continue
+        rec.title, rec.audited_area, rec.notes = title, area, notes
+        rec.audit_type, rec.department_id = atype, dept
+        rec.scope = f.get('scope', '').strip()
+        rec.objectives = f.get('objectives', '').strip()
+        rec.responsible_id = responsible
+        rec.cancel_reason = reason if target == 'Cancelled' else None
+    standards = f.get('standards', '').strip()
+    if p:
+        p.year, p.month, p.audit_criteria = year, month, standards
+        p.responsible_manager = user_name(responsible) if responsible else ''
+        if not s:
+            p.planned_start = when
+    elif s:
+        s.standard = standards[:60]
+    if target == 'Cancelled':
+        if p:
+            p.status = 'Cancelled'
+    elif p and p.status == 'Cancelled':
+        p.status = 'Approved' if p.approval_status == 'Approved' else 'Planned'
+    if not s:
+        return None
+
+    s.lead_auditor_id, s.auditor_ids = lead, ','.join(str(i) for i in others)
+    s.lead_auditor = user_name(lead) if lead else ''
+    s.audit_team = ', '.join(user_name(i) for i in others)[:200]
+    s.scheduled_date, s.audit_time, s.location = when, at, where
+    if target == 'Cancelled':
+        if real != 'Cancelled':
+            s.status = 'Cancelled'
+            notify(team_ids(s) + [responsible], f'cancel:{s.id}:{datetime.utcnow():%Y%m%d%H%M%S%f}',
+                   'Audit cancelled', f'Audit {s.number} ({area_name(s)}) is cancelled. Reason: {reason}',
+                   f'/audit/a/{s.id}')
+        return None
+    if target == 'Planned':
+        if real != 'Notified':
+            s.status = 'Planned'
+    else:
+        s.status = target
+    if target == 'In Progress':
+        s.actual_date = actual or s.actual_date or date.today().isoformat()
+    after = (s.lead_auditor_id, s.auditor_ids, s.responsible_id, when, at, where)
+    if before != after and target in ('Scheduled', 'In Progress'):
+        announce_schedule(s, bool(before[0] and before[3]), old_team)
+    return None
+
+
+def _edit_page(p, s):
+    if not can_manage():
+        return deny('Only an Admin can change the plan.')
+    x = s or p
+    real = display_status(s) if s else None
+    limited = real in ('Report Issued', 'Closed')
+    dept_locked = bool(s and (limited or real == 'In Progress' or checklist_items(s) or s.findings))
+    year = p.year if p else (audit_date(s) or date.today()).year
+    if request.method == 'POST':
+        error = _save_entry(p, s, request.form, limited, dept_locked)
+        if not error:
+            db.session.commit()
+            flash(f'✓ Changes saved for {s.number if s else "the plan entry"}.', 'success')
+            return redirect(url_for('audit.plan', year=p.year if p else year))
+        db.session.rollback()
+        flash('✗ ' + error, 'error')
+
+    sent = request.form if request.method == 'POST' else None
+
+    def val(key, current):
+        if sent is not None and key in sent:
+            return sent[key]
+        return '' if current is None else current
+
+    values = dict(
+        title=val('title', audit_title(p, s)), audit_type=val('audit_type', x.audit_type),
+        department_id=int(val('department_id', x.department_id) or 0),
+        audited_area=val('audited_area', x.audited_area or (x.department.name if x.department else '')),
+        month=int(val('month', p.month if p else (audit_date(s).month if audit_date(s) else 0)) or 0),
+        year=int(val('year', year) or year),
+        planned_date=val('planned_date', s.scheduled_date if s else p.planned_start),
+        actual_date=val('actual_date', s.actual_date if s else ''),
+        audit_time=val('audit_time', s.audit_time if s else ''), location=val('location', x.location),
+        responsible_id=int(val('responsible_id', x.responsible_id) or 0),
+        lead_auditor_id=int(val('lead_auditor_id', s.lead_auditor_id if s else 0) or 0),
+        auditor_ids=[int(i) for i in sent.getlist('auditor_ids') if i.isdigit()] if sent is not None
+        else (team_ids(s) if s else []),
+        scope=val('scope', x.scope), objectives=val('objectives', x.objectives),
+        standards=val('standards', (p.audit_criteria or p.standard) if p else s.standard) or (s.standard if s else ''),
+        status=val('status', 'In Progress' if real == 'Report Issued' else
+                   ('Planned' if real == 'Notified' else real or
+                    ('Cancelled' if p.status == 'Cancelled' else 'Planned'))),
+        cancel_reason=val('cancel_reason', x.cancel_reason), notes=val('notes', x.notes))
+    types = AUDIT_TYPES + ([x.audit_type] if x.audit_type and x.audit_type not in AUDIT_TYPES else [])
+    return render_template('auditm/edit.html', p=p, a=s, v=values, choices=edit_choices(s, p), types=types,
+                           limited=limited, dept_locked=dept_locked, real=real, months=MONTHS,
+                           departments=Department.query.order_by(Department.name).all(),
+                           pool=_with_team(auditor_pool(), s) if s else [], year=year,
+                           years=sorted({*range(date.today().year - 1, date.today().year + 3), year}),
+                           close_blockers=close_blockers(s) if real == 'Report Issued' else [])
+
+
+@audit.route('/plan/<pid>/edit', methods=['GET', 'POST'])
 @login_required
 def plan_edit(pid):
     p = AuditPlan.query.get_or_404(pid)
-    if not can_manage():
-        return deny('Only an Admin can change the plan.')
-    if p.approval_status == 'Approved':
-        return deny('This entry is approved. Change the date on the audit itself.')
-    _plan_from_form(p, request.form)
-    db.session.commit()
-    flash('✓ Plan entry updated.', 'success')
-    return redirect(url_for('audit.plan', year=p.year))
+    s = AuditSchedule.query.filter_by(plan_id=pid).first()
+    if s:
+        return redirect(url_for('audit.audit_edit', sid=s.id))
+    return _edit_page(p, None)
+
+
+@audit.route('/a/<sid>/edit', methods=['GET', 'POST'])
+@login_required
+def audit_edit(sid):
+    s = get_audit(sid)
+    return _edit_page(s.plan, s)
 
 
 @audit.route('/plan/<pid>/delete', methods=['POST'])
@@ -766,12 +1064,22 @@ TAB_CONTEXT['team'] = lambda s: dict(pool=auditor_pool(), users=active_users(),
                                      selected=team_ids(s))
 
 
+def announce_schedule(s, was_scheduled, old_team):
+    word = 'changed' if was_scheduled else 'scheduled'
+    stamp = datetime.utcnow().strftime('%Y%m%d%H%M%S%f')
+    notify(team_ids(s) + old_team + [s.responsible_id], f'sched:{s.id}:{stamp}', f'Audit {word}',
+           f'Audit {s.number} ({area_name(s)}) is {word}: {s.scheduled_date} at {s.audit_time}, {s.location}. '
+           f'Lead auditor: {s.lead_auditor}.', f'/audit/a/{s.id}')
+
+
 @audit.route('/a/<sid>/team', methods=['POST'])
 @login_required
 def save_team(sid):
     s = get_audit(sid)
     if not can_manage():
         return deny('Only an Admin can assign auditors and schedule audits.')
+    if display_status(s) == 'Cancelled':
+        return deny('This audit is cancelled. Use Edit to bring it back first.')
     if display_status(s) in ('Report Issued', 'Closed'):
         return deny('The report has been issued. The schedule can no longer change.')
     f = request.form
@@ -819,11 +1127,7 @@ def save_team(sid):
     if display_status(s) in ('Planned', 'Notified'):
         s.status = 'Scheduled'
     if changed:
-        word = 'changed' if was_scheduled else 'scheduled'
-        stamp = datetime.utcnow().strftime('%Y%m%d%H%M%S%f')
-        notify(team_ids(s) + old_team + [responsible], f'sched:{s.id}:{stamp}', f'Audit {word}',
-               f'Audit {s.number} ({area_name(s)}) is {word}: {when} at {at}, {where}. '
-               f'Lead auditor: {s.lead_auditor}.', f'/audit/a/{s.id}')
+        announce_schedule(s, was_scheduled, old_team)
     db.session.commit()
     flash('✓ Schedule saved.' + (' Auditors and auditee notified.' if changed else ''), 'success')
     return back_to(sid, 'team')
@@ -842,7 +1146,7 @@ def schedule():
         if d and d.year == year and d.month == month:
             by_day.setdefault(d.day, []).append(s)
             month_list.append(s)
-    unscheduled = sorted((s for s in rows if not audit_date(s) and display_status(s) != 'Closed' and s.plan),
+    unscheduled = sorted((s for s in rows if not audit_date(s) and display_status(s) not in ('Closed', 'Cancelled') and s.plan),
                          key=lambda s: (s.plan.year, s.plan.month or 0))
     prev = (year - 1, 12) if month == 1 else (year, month - 1)
     nxt = (year + 1, 1) if month == 12 else (year, month + 1)
@@ -1045,7 +1349,7 @@ def checklist_items(s):
 
 
 def locked(s):
-    return display_status(s) in ('Report Issued', 'Closed')
+    return display_status(s) in ('Report Issued', 'Closed', 'Cancelled')
 
 
 TAB_CONTEXT['checklist'] = lambda s: dict(
@@ -1671,6 +1975,14 @@ def issue_report(sid):
     return back_to(sid, 'report')
 
 
+def mark_closed(s):
+    """Only called after close_blockers() is empty."""
+    s.status = 'Closed'
+    s.closure_date, s.closed_by = date.today().isoformat(), _actor()
+    if s.plan:
+        s.plan.status = 'Completed'
+
+
 @audit.route('/a/<sid>/close', methods=['POST'])
 @login_required
 def close_audit(sid):
@@ -1681,10 +1993,7 @@ def close_audit(sid):
     if blockers:
         flash('Cannot close the audit: ' + ' '.join(blockers), 'error')
         return back_to(sid, 'report')
-    s.status = 'Closed'
-    s.closure_date, s.closed_by = date.today().isoformat(), _actor()
-    if s.plan:
-        s.plan.status = 'Completed'
+    mark_closed(s)
     db.session.commit()
     flash(f'✓ Audit {s.number} closed.', 'success')
     return back_to(sid, 'report')
@@ -1710,6 +2019,19 @@ def finding_pdf(fid):
     return _pdf(audit_print.finding_report(s, f, _actor()), f.finding_ref or f.id)
 
 
+@audit.route('/a/<sid>/checklist.pdf')
+@login_required
+def checklist_pdf(sid):
+    import audit_print
+    s = get_audit(sid)
+    buf = audit_print.checklist_report(s, _actor())
+    if buf is None:
+        flash(f'There is no checklist to print: {area_name(s)} has no saved questions yet.', 'error')
+        return back_to(sid, 'checklist')
+    return send_file(buf, mimetype='application/pdf', download_name=f'{s.number or s.id}-checklist.pdf',
+                     as_attachment=request.args.get('download') == '1')
+
+
 @audit.route('/reports')
 @login_required
 def reports():
@@ -1725,7 +2047,7 @@ def reports():
 def dashboard():
     today = date.today()
     year = request.args.get('year', today.year, type=int)
-    audits = visible_audits()
+    audits = [s for s in visible_audits() if display_status(s) != 'Cancelled']
     this_month = []
     for s in audits:
         d = audit_date(s) or month_start(s)

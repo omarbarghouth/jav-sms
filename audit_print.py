@@ -6,6 +6,7 @@ Reads stored records only: nothing here writes to the database.
 import io
 import os
 from datetime import datetime
+from types import SimpleNamespace
 
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.pagesizes import A4, landscape
@@ -15,8 +16,10 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import CondPageBreak, Image, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from sqlalchemy import or_
+
 import audit_module as am
-from models import AuditChecklist, AuditFile, Department, User
+from models import AuditChecklist, AuditFile, AuditQuestion, Department, User
 from printing.components import NOT_RECORDED, clean, d
 
 PAGE_W, PAGE_H = landscape(A4)
@@ -200,12 +203,13 @@ def finding_block(s, f):
 
 def audit_info(s):
     month = f'{am.MONTHS[s.plan.month - 1]} {s.plan.year}' if s.plan and s.plan.month else ''
-    title = f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
+    title = s.title or f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
     return section('Audit information', pairs([
         ('Audit reference', s.number or s.id), ('Audit title', title),
         ('Audit type', s.audit_type), ('Audited department', am.area_name(s)),
-        ('Audited area', am.area_name(s)), ('Location', s.location),
+        ('Audited area', s.audited_area or am.area_name(s)), ('Location', s.location),
         ('Audit date', _join(d(s.scheduled_date), s.audit_time)), ('Planned month', month),
+        ('Actual audit date', d(s.actual_date)), ('Completion date', d(s.closure_date)),
         ('Lead auditor', s.lead_auditor), ('Participating auditors', s.audit_team),
         ('Auditee', am.user_name(s.responsible_id) if s.responsible_id else ''),
         ('Audit status', am.display_status(s)),
@@ -243,6 +247,79 @@ def opening_meeting(s):
 def signatures(rows):
     return grid('Signatures', ['Role', 'Name', 'Signature', 'Date'],
                 [[P(r), P(n), '', ''] for r, n in rows], [60, 90, 83, 40])
+
+
+def _blank(value):
+    """Checklist cells stay empty, ready for handwriting, when nothing has been recorded."""
+    text = str(value or '').strip()
+    return Paragraph(clean(text), CELL) if text else ''
+
+
+def _saved_questions(s):
+    """The department's saved checklist, for printing before it has been added to the audit. Nothing is written."""
+    q = AuditQuestion.query.filter(AuditQuestion.is_active.is_(True), or_(
+        AuditQuestion.department_id == s.department_id, AuditQuestion.department_id.is_(None)))
+    return [SimpleNamespace(id=None, category=am.area_name(s), reference=x.reference, item_ref='',
+                            question=x.question, official_text=x.official_text, standard=x.standard,
+                            evidence='', evidence_filename='', comment='', result=None, response=None,
+                            linked_finding_id=None) for x in q.order_by(AuditQuestion.reference, AuditQuestion.id)]
+
+
+def checklist_report(s, who):
+    """The checklist of one audit: blank for handwriting, or with the recorded answers. None if there is none."""
+    items = am.checklist_items(s) or _saved_questions(s)
+    if not items:
+        return None
+    plan = s.plan
+    findings = {f.id: f.finding_ref for f in s.findings}
+    by_item = {f.checklist_id: f.finding_ref for f in s.findings if f.checklist_id}
+    rows = []
+    for n, i in enumerate(items, 1):
+        result = am.item_result(i)
+        answer = {'Compliant': 'Yes', 'Non-compliant': 'No', 'Not Applicable': 'N/A',
+                  'Observation': 'Yes\n(Observation)'}.get(result) or '[   ] Yes\n[   ] No\n[   ] N/A'
+        evidence = _join(i.evidence, i.evidence_filename,
+                         _names(_files(s.id, 'checklist', i.id)) if i.id else '')
+        pending = not (result or evidence or i.comment)
+        rows.append([P(n), P(i.category or am.area_name(s)), _blank(i.reference or i.item_ref), P(i.question),
+                     _blank(_join(i.official_text, f'Standard: {i.standard}' if i.standard else '')),
+                     _blank(evidence), _blank(i.comment) or (Spacer(1, 17 * mm) if pending else ''),
+                     P(answer), _blank(findings.get(i.linked_finding_id) or by_item.get(i.id))])
+
+    month = f'{am.MONTHS[plan.month - 1]} {plan.year}' if plan and plan.month else ''
+    standards = [plan.audit_criteria if plan else '', plan.standard if plan else '', s.standard]
+    standards += [i.standard for i in items]
+    standards = ', '.join(dict.fromkeys(x for x in standards if x))
+    title = s.title or f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
+    company = am.setting('company_name')
+    doc_ref, revision = am.setting('checklist_doc_ref'), am.setting('checklist_revision')
+    story = [bar('AUDIT CHECKLIST', dark=True), Spacer(1, 3 * mm), Paragraph(clean(title), TITLE)]
+    story += section('Audit information', pairs([
+        ('Company', company), ('Audit reference', s.number or s.id),
+        ('Audit title', title), ('Audit type', s.audit_type),
+        ('Audited department', am.area_name(s)), ('Audited area', s.audited_area or am.area_name(s)),
+        ('Audit location', s.location), ('Planned audit date', _join(d(s.scheduled_date), s.audit_time) if s.scheduled_date else month),
+        ('Actual audit date', d(s.actual_date)), ('Audit status', am.display_status(s)),
+        ('Lead auditor', s.lead_auditor), ('Participating auditors', s.audit_team),
+        ('Auditee', am.user_name(s.responsible_id) if s.responsible_id else ''),
+        ('Document reference / revision', ' / '.join(x for x in (doc_ref, revision) if x))]), fields([
+            ('Audit scope', s.scope), ('Audit objectives', s.objectives),
+            ('Applicable standards and references', standards)]))
+    story += grid('Checklist items', ['No', 'Section / category', 'Checklist reference', 'Checklist question',
+                                      'Requirement text', 'Objective evidence', 'Auditor comments',
+                                      'Response', 'Finding ref.'],
+                  rows, [9, 23, 22, 55, 48, 37, 40, 17, 22])
+    people = [('Lead auditor', s.lead_auditor)]
+    people += [('Participating auditor', n.strip()) for n in (s.audit_team or '').split(',') if n.strip()]
+    people += [('Auditee / department representative',
+                am.user_name(s.responsible_id) if s.responsible_id else '')]
+    story += grid('Signatures', ['Role', 'Name', 'Signature', 'Date'],
+                  [[P(r), _blank(n), Spacer(1, 9 * mm), ''] for r, n in people], [60, 90, 83, 40])
+    right = [f'Audit {s.number or s.id}', f'Issue date: {d(datetime.utcnow())}']
+    if doc_ref or revision:
+        right.insert(1, ' '.join(x for x in (doc_ref, f'Rev {revision}' if revision else '') if x))
+    return _build(story, 'Audit Checklist', company or f'{s.number or s.id} - {am.area_name(s)}', right,
+                  f'{s.number or s.id} | printed by {who} | AviaS')
 
 
 def _canvas(title, subtitle, right, foot):

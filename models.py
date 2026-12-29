@@ -834,6 +834,10 @@ class AuditPlan(db.Model):
     reschedule_reason  = db.Column(db.Text)
     standard           = db.Column(db.String(60))     # San Marino CAA / ICAO Annexes / IS-BAO / IOSA / Company manuals
     responsible_id     = db.Column(db.Integer)        # users.id of the responsible manager
+    title              = db.Column(db.String(200))
+    audited_area       = db.Column(db.String(200))
+    notes              = db.Column(db.Text)
+    cancel_reason      = db.Column(db.Text)
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
     department         = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("audit_plan_set", lazy=True))
     schedules          = db.relationship('AuditSchedule', backref='plan', lazy=True,
@@ -968,6 +972,10 @@ class AuditSchedule(db.Model):
     location           = db.Column(db.String(150))
     report_issued_by   = db.Column(db.String(100))
     report_issued_date = db.Column(db.String(20))
+    title              = db.Column(db.String(200))
+    audited_area       = db.Column(db.String(200))
+    notes              = db.Column(db.Text)
+    cancel_reason      = db.Column(db.Text)
     department         = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("audit_schedule_set", lazy=True))
     checklist_items    = db.relationship('AuditChecklist', backref='schedule', lazy=True,
                                           cascade='all, delete-orphan')
