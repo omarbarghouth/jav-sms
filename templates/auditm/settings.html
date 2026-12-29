@@ -9,6 +9,9 @@
     <div style="display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin-bottom:8px">
       <span style="font-size:12.5px">{{ label }}</span><input type="number" min="0" max="730" name="{{ key }}" value="{{ value }}"/></div>
     {% endfor %}
+    {% for key,value,label in texts %}
+    <div style="margin-bottom:8px"><span style="font-size:12.5px">{{ label }}</span><input type="text" maxlength="100" name="{{ key }}" value="{{ value }}"/></div>
+    {% endfor %}
     <button class="btn btn-nav">Save settings</button>
   </form>
   <form method="POST" style="margin-top:10px"><input type="hidden" name="action" value="run"/>

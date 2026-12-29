@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ a.number if a else 'plan entry' }}{% endblock %}
+{% block content %}
+{% include "auditm/_style.html" %}
+<div style="margin-bottom:8px"><a href="/audit/plan?year={{ year }}" class="au-muted">← Annual Audit Plan</a></div>
+<div class="au-head"><div><div class="page-title">Edit {{ a.number if a else 'draft plan entry' }}</div>
+  <div class="page-sub">{% if a %}The audit reference stays {{ a.number }}.{% else %}The audit reference is issued when the plan is approved.{% endif %} Fields marked * are required.</div></div></div>
+{% if limited %}<div class="au-card"><div class="au-body">The report has been issued. Only the title, audited area and notes can change.</div></div>{% endif %}
+<form method="POST">
+{% set off = 'disabled' if limited else '' %}
+<div class="au-card"><h3>Audit</h3><div class="au-body">
+  <div class="au-grid">
+    <div style="grid-column:1/-1"><label>Audit title *</label><input type="text" name="title" maxlength="200" required value="{{ v.title }}"/></div>
+    <div><label>Audit type *</label><select name="audit_type" {{ off }}>{% for t in types %}<option {% if v.audit_type==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label>Audited department *</label><select name="department_id" {{ 'disabled' if dept_locked }}>{% for d in departments %}<option value="{{ d.id }}" {% if v.department_id==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+      {% if dept_locked and not limited %}<div class="au-muted">Fixed: the checklist or audit has already started.</div>{% endif %}</div>
+    <div><label>Audited area</label><input type="text" name="audited_area" maxlength="200" value="{{ v.audited_area }}"/></div>
+    {% if p %}
+    <div><label>Planned month *</label><select name="month" {{ off }}><option value="">Select…</option>{% for m in months %}<option value="{{ loop.index }}" {% if v.month==loop.index %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+    <div><label>Year *</label><select name="year" {{ off }}>{% for y in years %}<option {% if v.year==y %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div><label>Planned date</label><input type="date" name="planned_date" value="{{ v.planned_date }}" {{ off }}/></div>
+    {% if a %}<div><label>Actual audit date</label><input type="date" name="actual_date" value="{{ v.actual_date }}" {{ off }}/><div class="au-muted">Kept when the status is In Progress.</div></div>
+    <div><label>Time</label><input type="time" name="audit_time" value="{{ v.audit_time }}" {{ off }}/></div>
+    <div><label>Location</label><input type="text" name="location" maxlength="150" value="{{ v.location }}" {{ off }}/></div>{% endif %}
+  </div>
+</div></div>
+<div class="au-card"><h3>Auditors</h3><div class="au-body">
+  <div class="au-grid">
+    <div><label>Manager (auditee)</label><select name="responsible_id" {{ off }}><option value="">Not chosen</option>
+      {% for u in audit_managers(v.responsible_id or None) %}<option value="{{ u.id }}" {% if v.responsible_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}{% if u.department %} — {{ u.department.name }}{% endif %}</option>{% endfor %}</select></div>
+    {% if a %}<div><label>Lead auditor</label><select name="lead_auditor_id" {{ off }}><option value="">Not chosen</option>
+      {% for u in pool %}<option value="{{ u.id }}" {% if v.lead_auditor_id==u.id %}selected{% endif %}>{{ u.full_name or u.username }}</option>{% endfor %}</select></div>{% endif %}
+  </div>
+  {% if a %}<div style="margin-top:10px"><span class="au-lbl">Participating auditors</span><div style="display:flex;gap:14px;flex-wrap:wrap">
+    {% for u in pool %}<label style="font-size:12.5px"><input type="checkbox" name="auditor_ids" value="{{ u.id }}" {% if u.id in v.auditor_ids and u.id!=v.lead_auditor_id %}checked{% endif %} {{ off }}/> {{ u.full_name or u.username }}</label>{% endfor %}</div>
+    <div class="au-muted">Auditors cannot audit their own department.</div></div>
+  {% else %}<div class="au-muted" style="margin-top:8px">Auditors are chosen after the plan is approved.</div>{% endif %}
+</div></div>
+<div class="au-card"><h3>Content</h3><div class="au-body">
+  <span class="au-lbl">Audit scope</span><textarea name="scope" rows="3" {{ off }}>{{ v.scope }}</textarea>
+  <span class="au-lbl" style="margin-top:10px">Audit objectives</span><textarea name="objectives" rows="3" {{ off }}>{{ v.objectives }}</textarea>
+  <span class="au-lbl" style="margin-top:10px">Applicable standards and references</span><textarea name="standards" rows="2" {{ off }}>{{ v.standards }}</textarea>
+  <span class="au-lbl" style="margin-top:10px">Audit notes</span><textarea name="notes" rows="3">{{ v.notes }}</textarea>
+</div></div>
+<div class="au-card"><h3>Status</h3><div class="au-body">
+  <div class="au-grid">
+    <div><label>Audit status</label><select name="status">{% for c in choices %}<option value="{{ c }}" {% if v.status==c %}selected{% endif %}>{{ c }}{% if real=='Report Issued' and c=='In Progress' %} (report issued){% endif %}</option>{% endfor %}</select></div>
+    {% if 'Cancelled' in choices %}<div style="grid-column:span 2"><label>Cancellation reason (required to cancel)</label><input type="text" name="cancel_reason" value="{{ v.cancel_reason }}"/></div>{% endif %}
+  </div>
+  <div class="au-muted" style="margin-top:6px">Only the next steps of the audit workflow are offered. An audit becomes Closed after its report is issued and all findings are closed.</div>
+  {% for b in close_blockers %}<div style="color:var(--red);font-size:12.5px">Cannot close yet: {{ b }}</div>{% endfor %}
+</div></div>
+<div style="display:flex;gap:8px"><button class="btn btn-nav">Save changes</button><a class="btn btn-outline" href="/audit/plan?year={{ year }}">Cancel</a></div>
+</form>
+{% endblock %}
