@@ -3,6 +3,7 @@ import re
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify
 from sqlalchemy import text as _sa_text
 import storage
+import demo_email
 from types import SimpleNamespace
 from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditCriterion, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
 try:
@@ -59,9 +60,11 @@ app = Flask(__name__)
 
 @app.after_request
 def _add_cors(response):
-    response.headers['Access-Control-Allow-Origin'] = '*'
-    response.headers['Access-Control-Allow-Headers'] = 'Content-Type'
-    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    # setdefault: Flask runs this after add_cors(), so it must not overwrite
+    # the wider mobile API headers set there.
+    response.headers.setdefault('Access-Control-Allow-Origin', '*')
+    response.headers.setdefault('Access-Control-Allow-Headers', 'Content-Type')
+    response.headers.setdefault('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     return response
 
 @app.template_filter('fromjson')
@@ -404,10 +407,11 @@ def inject_globals():
 def add_cors(response):
     from flask import request as _req
     # Only allow CORS on mobile API routes — never on web/admin pages
-    if _req.path.startswith('/api/') and not _req.path.startswith('/api/admin'):
+    if (_req.path.startswith(('/api/', '/enforcement/api/mobile/'))
+            and not _req.path.startswith('/api/admin')):
         response.headers['Access-Control-Allow-Origin']  = '*'
         response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Dept-Id'
-        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
     return response
 
 
@@ -799,169 +803,6 @@ def request_brochure():
 #  BOOK A DEMO — B2B Lead Generation Workflow
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def _demo_customer_email(lead):
-    """Premium branded confirmation email sent to the prospect."""
-    modules_html = ''
-    if lead.interested_modules:
-        items = [m.strip() for m in lead.interested_modules.split(',') if m.strip()]
-        modules_html = '<ul style="margin:8px 0 16px 0;padding-left:18px;color:#374151">' + \
-                       ''.join(f'<li style="margin:3px 0">{m}</li>' for m in items) + '</ul>'
-
-    return f'''<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:0;background:#f0f2f8;font-family:'Segoe UI',Arial,sans-serif">
-<table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table width="600" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(10,22,40,.12)">
-
-  <!-- Header -->
-  <tr><td style="background:linear-gradient(135deg,#0a1628 0%,#112040 100%);padding:0">
-    <table width="100%" cellpadding="0" cellspacing="0">
-      <tr><td style="padding:28px 32px;border-bottom:3px solid #c8a84b">
-        <table cellpadding="0" cellspacing="0"><tr>
-          <td style="background:#c8a84b;border-radius:8px;padding:6px 14px;margin-right:12px">
-            <span style="font-size:13px;font-weight:900;color:#0a1628;letter-spacing:.05em">AviaS</span>
-          </td>
-          <td style="padding-left:14px">
-            <span style="color:rgba(255,255,255,.5);font-size:10px;text-transform:uppercase;letter-spacing:1.5px">Aviation Safety Management System</span>
-          </td>
-        </tr></table>
-      </td></tr>
-      <tr><td style="padding:24px 32px 28px">
-        <div style="color:rgba(255,255,255,.45);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px">Demo Request Confirmation</div>
-        <div style="color:#ffffff;font-size:24px;font-weight:800;line-height:1.2">Thank You for Your Interest in AviaS</div>
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <!-- Body -->
-  <tr><td style="padding:32px 32px 24px">
-    <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px">
-      Dear <strong style="color:#0a1628">{lead.full_name}</strong>,
-    </p>
-    <p style="color:#374151;font-size:14px;line-height:1.7;margin:0 0 20px">
-      Thank you for your interest in AviaS. We have received your request for a product demonstration
-      and are pleased to introduce you to <strong>AviaS</strong> — an integrated Aviation Safety
-      Management System designed to connect safety reporting, risk management, investigations,
-      corrective actions, safety assurance, safety promotion, and employee engagement in one
-      unified platform.
-    </p>
-
-    <!-- Platform highlight box -->
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px">
-      <tr><td style="background:#f5f7fb;border-left:3px solid #c8a84b;border-radius:0 8px 8px 0;padding:16px 20px">
-        <div style="color:#0a1628;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">AviaS Platform Modules</div>
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td width="50%" style="vertical-align:top;padding:0 8px 0 0">
-              <div style="font-size:12px;color:#374151;line-height:1.8">
-                ✈ Safety Reporting<br>⚠ Risk Management<br>🔍 Investigations<br>✅ Corrective Actions<br>📋 Audit Management
-              </div>
-            </td>
-            <td width="50%" style="vertical-align:top">
-              <div style="font-size:12px;color:#374151;line-height:1.8">
-                📊 Safety Performance (SPI)<br>📢 Safety Promotion<br>🎓 Training Records<br>📄 Controlled Documents<br>📱 Mobile Application
-              </div>
-            </td>
-          </tr>
-        </table>
-      </td></tr>
-    </table>
-
-    <p style="color:#374151;font-size:14px;line-height:1.7;margin:0 0 20px">
-      Our team will review your request and contact you shortly to arrange a suitable time
-      for your personalised demonstration.
-    </p>
-    <p style="color:#374151;font-size:14px;line-height:1.7;margin:0 0 28px">
-      We look forward to showing you how AviaS can support
-      <strong>{lead.company}</strong>'s safety management processes.
-    </p>
-
-    <!-- What happens next -->
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px">
-      <tr><td style="background:#0a1628;border-radius:10px;padding:20px 24px">
-        <div style="color:#c8a84b;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px">What Happens Next</div>
-        <table cellpadding="0" cellspacing="0">
-          <tr><td style="padding:4px 0"><span style="color:#c8a84b;font-weight:700">01 &nbsp;</span><span style="color:rgba(255,255,255,.8);font-size:13px">Our team reviews your request</span></td></tr>
-          <tr><td style="padding:4px 0"><span style="color:#c8a84b;font-weight:700">02 &nbsp;</span><span style="color:rgba(255,255,255,.8);font-size:13px">We contact you to confirm a suitable time</span></td></tr>
-          <tr><td style="padding:4px 0"><span style="color:#c8a84b;font-weight:700">03 &nbsp;</span><span style="color:rgba(255,255,255,.8);font-size:13px">Personalised demonstration of AviaS</span></td></tr>
-          <tr><td style="padding:4px 0"><span style="color:#c8a84b;font-weight:700">04 &nbsp;</span><span style="color:rgba(255,255,255,.8);font-size:13px">Discussion of your specific requirements</span></td></tr>
-        </table>
-      </td></tr>
-    </table>
-
-    <p style="color:#6b7a99;font-size:13px;line-height:1.6;margin:0">
-      We have also attached the AviaS Product Brochure to this email for your reference.
-    </p>
-  </td></tr>
-
-  <!-- Signature -->
-  <tr><td style="padding:0 32px 32px">
-    <table cellpadding="0" cellspacing="0">
-      <tr><td style="border-top:1px solid #e8ecf5;padding-top:20px">
-        <div style="color:#0a1628;font-size:14px;font-weight:700">Kind regards,</div>
-        <div style="color:#0a1628;font-size:15px;font-weight:800;margin:4px 0 2px">The AviaS Team</div>
-        <div style="color:#6b7a99;font-size:12px">Aviation Safety Management System</div>
-        <div style="color:#c8a84b;font-size:11px;margin-top:4px">ICAO Annex 19 &bull; Doc 9859 4th Edition</div>
-      </td></tr>
-    </table>
-  </td></tr>
-
-  <!-- Footer -->
-  <tr><td style="background:#f5f7fb;border-top:1px solid #e8ecf5;padding:16px 32px">
-    <p style="color:#9ca3af;font-size:10px;margin:0;line-height:1.6">
-      This email was sent in response to a demo request submitted at avias.aero.
-      If you did not submit this request, please disregard this message.
-    </p>
-  </td></tr>
-
-</table>
-</td></tr></table>
-</body></html>'''
-
-
-def _demo_admin_notification(lead):
-    """Internal notification email sent to the AviaS sales team."""
-    admin_url = os.environ.get('APP_BASE_URL', 'https://jav-sms.onrender.com')
-    lead_url  = f"{admin_url}/admin/demo-requests/{lead.id}"
-    modules   = lead.interested_modules or '—'
-    return f'''<!DOCTYPE html>
-<html>
-<body style="background:#f0f2f8;font-family:Arial,sans-serif;padding:24px;margin:0">
-<table width="580" style="background:#fff;border-radius:12px;overflow:hidden;margin:0 auto;box-shadow:0 4px 20px rgba(10,22,40,.1)">
-  <tr><td style="background:#0a1628;padding:20px 28px;border-bottom:3px solid #c8a84b">
-    <span style="color:#c8a84b;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em">🔔 New Demo Request</span>
-    <div style="color:#fff;font-size:18px;font-weight:800;margin-top:4px">AviaS — Lead Notification</div>
-  </td></tr>
-  <tr><td style="padding:24px 28px">
-    <table width="100%" cellpadding="0" cellspacing="0">
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Reference</strong> <span style="color:#c8a84b;font-weight:700">{lead.lead_ref}</span></td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Name</strong> {lead.full_name}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Company</strong> {lead.company}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Position</strong> {lead.position or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Email</strong> <a href="mailto:{lead.email}" style="color:#1d4ed8">{lead.email}</a></td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Phone</strong> {lead.phone or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Country</strong> {lead.country or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Org Type</strong> {lead.org_type or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Fleet Size</strong> {lead.fleet_size or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Employees</strong> {lead.employee_count or "—"}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Requested Date</strong> {lead.preferred_date or "—"} {lead.preferred_time or ""}</td></tr>
-      <tr><td style="padding:6px 0;border-bottom:1px solid #f0f2f8;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Interested In</strong> {modules}</td></tr>
-      <tr><td style="padding:6px 0;font-size:13px"><strong style="color:#0a1628;width:140px;display:inline-block">Message</strong> {lead.message or "—"}</td></tr>
-    </table>
-    <div style="margin-top:24px;text-align:center">
-      <a href="{lead_url}" style="background:#c8a84b;color:#0a1628;padding:12px 28px;border-radius:8px;font-weight:700;font-size:13px;text-decoration:none;display:inline-block">
-        Open Lead in Admin Panel →
-      </a>
-    </div>
-  </td></tr>
-  <tr><td style="background:#f5f7fb;padding:12px 28px;font-size:10px;color:#9ca3af">
-    AviaS · Sales Lead Notification · {lead.submitted_at.strftime("%d %b %Y %H:%M UTC")}
-  </td></tr>
-</table>
-</body></html>'''
-
-
 _demo_submissions: dict = {}   # ip → last submission time (rate-limit in memory)
 
 @app.route('/book-demo', methods=['POST', 'OPTIONS'])
@@ -1050,23 +891,25 @@ def book_demo():
         app.logger.error('book_demo DB error: %s', db_err)
         return jsonify({'error': 'Database error. Please try again.'}), 500
 
-    # ── Brochure path ─────────────────────────────────────────────
-    brochure_path = os.path.join(BASE_DIR, 'static', 'AviaS_Brochure.pdf')
-
-    # ── Send customer confirmation + brochure ─────────────────────
-    customer_subject = 'Thank You for Your Interest in AviaS'
-    customer_html    = _demo_customer_email(lead)
-    send_email_with_attachment(
-        [email], customer_subject, customer_html,
+    # ── Send the confirmation with the company brochure ──────────
+    brochure_path = os.path.join(BASE_DIR, 'static', 'AviaS-Company-Brochure.pdf')
+    attached = os.path.exists(brochure_path)
+    subject, html = demo_email.customer_email(lead, attached)
+    sent, error = send_email_with_attachment(
+        [email], subject, html,
         attachment_path=brochure_path,
-        attachment_name='AviaS_Product_Brochure.pdf',
+        attachment_name='AviaS-Company-Brochure.pdf',
     )
+    if not sent:
+        app.logger.error('book_demo customer email not sent: %s', error)
 
-    # ── Send internal sales notification ─────────────────────────
+    # ── Tell the team, including whether the customer got it ─────
     ADMIN_EMAIL = os.environ.get('ADMIN_NOTIFY_EMAIL', 'omarbarghouthi680@gmail.com')
-    admin_subject = f'🔔 New Demo Request — {full_name} | {company} | {country}'
-    admin_html    = _demo_admin_notification(lead)
-    send_email([ADMIN_EMAIL], admin_subject, admin_html)
+    note = ('Sent' + ('' if attached else ' without the brochure (file missing)')) if sent else f'NOT sent: {error}'
+    admin_subject, admin_html = demo_email.team_email(lead, note)
+    sent, error = send_email([ADMIN_EMAIL], admin_subject, admin_html)
+    if not sent:
+        app.logger.error('book_demo team email not sent: %s', error)
 
     resp = jsonify({'success': True, 'lead_ref': lead_ref})
     resp.headers['Access-Control-Allow-Origin'] = '*'
@@ -1873,6 +1716,10 @@ def api_mobile_hazard():
         except Exception:
             pass
 
+        # A blank name means the reporter wants to stay anonymous:
+        # neither the name nor the account is stored with the report.
+        typed_name = (f.get('reporter_name') or '').strip()
+
         from datetime import date as _d
         # Resolve dept_id: payload > X-Dept-Id header > None
         dept_id_raw = str(f.get('dept_id', ''))
@@ -1906,7 +1753,7 @@ def api_mobile_hazard():
             consequences         = f.get('consequences', ''),
             immediate_action     = f.get('immediate_action', ''),
             suggested_mitigation = f.get('suggested_mitigation', ''),
-            reporter             = identity_name or f.get('reporter_name', '') or 'Anonymous',
+            reporter             = (identity_name or typed_name) if typed_name else 'Anonymous',
             reporter_severity    = 'Medium',
             status               = 'Submitted',
         )
@@ -1916,7 +1763,7 @@ def api_mobile_hazard():
         # Phase 2: Create reporter feedback record (ICAO Annex 19 §3.1.2)
         try:
             reporter_uid = None
-            if token:
+            if token and typed_name:
                 tok = ApiToken.query.filter_by(token=token).first()
                 if tok:
                     reporter_uid = tok.user_id
@@ -15966,6 +15813,14 @@ def hazard_report_print(rep_id):
                            get_tolerance=get_tolerance)
 
 # ─── 4. ASR PRINT ─────────────────────────────────────────────────────────────
+@app.route('/asr/<asr_id>')
+@require_login
+def asr_view(asr_id):
+    """The View links open the report page (ASRs have one page, the printable one)."""
+    ASRReport.query.get_or_404(asr_id)
+    return redirect(url_for('asr_print', asr_id=asr_id))
+
+
 @app.route('/asr/<asr_id>/print')
 @require_login
 def asr_print(asr_id):
@@ -18166,7 +18021,7 @@ def _dms_compliance_stats(doc):
             audience = Employee.query.count()
             break
         elif d.audience_type == 'department' and d.department:
-            audience += Employee.query.filter_by(department=d.department).count()
+            audience += Employee.query.filter(Employee.department.has(name=d.department)).count()
         elif d.audience_type == 'role' and d.employee_role:
             audience += Employee.query.filter_by(role=d.employee_role).count()
         elif d.audience_type == 'employee' and d.employee_id:
@@ -18247,7 +18102,7 @@ def dms_detail(doc_id):
         )
     else:
         acks = set()
-    departments = [d[0] for d in db.session.query(Employee.department).distinct().all() if d[0]]
+    departments = [d.name for d in Department.query.order_by(Department.name).all()]
     return render_template('dms/detail.html', doc=doc, versions=versions,
                            categories=categories, stats=stats,
                            read_records=read_records, acks=acks, departments=departments)
