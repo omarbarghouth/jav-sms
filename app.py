@@ -3055,8 +3055,18 @@ def employee_management():
     """Web Admin: Employee Management landing page."""
     departments = Department.query.order_by(Department.name).all()
     employees   = Employee.query.order_by(Employee.full_name).all()
+    # Login accounts from User Management are listed here too, so nobody has
+    # to be created twice. Read only: they are still edited in User Management.
+    profiled = {e.username.lower() for e in employees if e.username}
+    accounts = [
+        {'u': u, 'roles': ', '.join(r.name for r, _ in rbac.user_roles(u))
+                          or (u.role or 'employee').replace('_', ' ').capitalize()}
+        for u in User.query.order_by(User.full_name).all()
+        if u.username.lower() != 'admin' and u.username.lower() not in profiled
+    ]
     return render_template('employee_management.html',
                            employees=employees, departments=departments,
+                           accounts=accounts, can_manage_users=rbac.has('users.manage'),
                            page_title='Employee Management')
 
 
@@ -4811,6 +4821,11 @@ def _department_scope_check(path):
     rec = _scope_record(kind, rid)
     if rec is None:
         return None
+    if isinstance(rec, (HazardReport, ASRReport, VoluntaryReport)) and _own_reports_only():
+        if _is_my_report(rec):
+            return None
+        flash('⚠ You can open only the reports you submitted.', 'error')
+        return redirect(url_for('user_dashboard'))
     me = User.query.filter_by(username=session.get('admin_user')).first()
     names = {n for n in (session.get('admin_user'), session.get('admin_name')) if n}
     if _record_department(rec) in rbac.managed_departments(me) or _named_on(rec, names):
@@ -4819,11 +4834,49 @@ def _department_scope_check(path):
     return redirect(url_for('user_dashboard'))
 
 
+def _web_reporter_uid():
+    """'usr_<id>' of the signed-in account, or None on the public forms."""
+    if not session.get('admin_logged_in'):
+        return None
+    me = User.query.filter_by(username=session.get('admin_user')).first()
+    return f'usr_{me.id}' if me else None
+
+
+def _own_reports_only():
+    """Employees see only what they submitted; Managers see their department."""
+    return (_is_scoped() and session.get('admin_role') in ('employee', 'flight_crew')
+            and not rbac.has('tasks.view_department'))
+
+
+def _is_my_report(rec):
+    """True when the signed-in account submitted this Hazard, Air Safety or Voluntary report."""
+    me = User.query.filter_by(username=session.get('admin_user')).first()
+    if me is None:
+        return False
+    names = {n.strip().lower() for n in (me.username, me.full_name) if n}
+    uid = f'usr_{me.id}'
+    if isinstance(rec, ASRReport):
+        if any((n or '').strip().lower() in names for n in (rec.captain, rec.copilot)):
+            return True
+        return bool(rec.hazard_id and HazardReport.query.filter_by(
+            hazard_id=rec.hazard_id, reporter_user_id=uid).first())
+    if isinstance(rec, VoluntaryReport):
+        return (rec.reporter_name or '').strip().lower() in names
+    return rec.reporter_user_id == uid or (
+        not rec.reporter_user_id and (rec.reporter or '').strip().lower() in names)
+
+
+def _my_rows(rows):
+    return [r for r in rows if _is_my_report(r)]
+
+
 def _scoped_asr_reports():
-    """All ASRs for the Admin; own department's (or own) for Manager and Employee."""
+    """All ASRs for the Admin; the department's for a Manager; own only for an Employee."""
     rows = ASRReport.query.order_by(ASRReport.date.desc()).all()
     if not _is_scoped():
         return rows
+    if _own_reports_only():
+        return _my_rows(rows)
     me = User.query.filter_by(username=session.get('admin_user')).first()
     names = {n for n in (session.get('admin_user'), session.get('admin_name')) if n}
     return [r for r in rows if _named_on(r, names)
@@ -5392,6 +5445,8 @@ def hazard_report():
             status='Submitted',
             hazard_id=hid
         )
+        if rep.reporter.strip().lower() != 'anonymous':
+            rep.reporter_user_id = _web_reporter_uid()
         db.session.add(rep)
 
         # 3. Update statuses and commit together
@@ -5878,6 +5933,7 @@ def asr():
                 reporter_severity = se,
                 report_type  = 'ASR',
                 status       = 'Submitted',
+                reporter_user_id = _web_reporter_uid(),
             )
             db.session.add(hr)
             db.session.flush()
@@ -19782,10 +19838,7 @@ def user_dashboard():
 
     # ── MY HAZARD REPORTS ───────────────────────────────────────────
     try:
-        my_haz = HazardReport.query.filter(
-            db.or_(HazardReport.reporter_name == name,
-                   HazardReport.reporter_name == username)
-        ).order_by(HazardReport.created_at.desc()).limit(8).all()
+        my_haz = _my_rows(HazardReport.query.order_by(HazardReport.created_at.desc()).all())[:8]
     except Exception:
         db.session.rollback()
         my_haz = []
@@ -19856,19 +19909,13 @@ def user_my_reports():
 
     db.session.rollback()
     try:
-        haz_reports = HazardReport.query.filter(
-            db.or_(HazardReport.reporter_name == name,
-                   HazardReport.reporter_name == username)
-        ).order_by(HazardReport.created_at.desc()).all()
+        haz_reports = _my_rows(HazardReport.query.order_by(HazardReport.created_at.desc()).all())
     except Exception:
         db.session.rollback()
         haz_reports = []
 
     try:
-        asr_reports = ASRReport.query.filter(
-            db.or_(ASRReport.reporter_name == name,
-                   ASRReport.reporter_name == username)
-        ).order_by(ASRReport.date.desc()).all()
+        asr_reports = _my_rows(ASRReport.query.order_by(ASRReport.date.desc()).all())
     except Exception:
         db.session.rollback()
         asr_reports = []
@@ -19901,6 +19948,8 @@ def user_reports():
         if dept_id:
             q = q.filter_by(department_id=dept_id)
         haz_reports = q.order_by(HazardReport.created_at.desc()).all()
+        if _own_reports_only():
+            haz_reports = _my_rows(haz_reports)
     except Exception:
         db.session.rollback()
         haz_reports = []
@@ -19914,6 +19963,8 @@ def user_reports():
         if dept_id:
             q = q.filter_by(department_id=dept_id)
         vol_reports = q.order_by(VoluntaryReport.date.desc()).all()
+        if _own_reports_only():
+            vol_reports = _my_rows(vol_reports)
     except Exception:
         db.session.rollback()
         vol_reports = []
@@ -19935,6 +19986,8 @@ def user_hazard_reports():
         if dept_id:
             q = q.filter_by(department_id=dept_id)
         reports = q.order_by(HazardReport.created_at.desc()).all()
+        if _own_reports_only():
+            reports = _my_rows(reports)
     except Exception:
         db.session.rollback()
         reports = []
@@ -19970,6 +20023,8 @@ def user_voluntary_reports():
         if dept_id:
             q = q.filter_by(department_id=dept_id)
         reports = q.order_by(VoluntaryReport.date.desc()).all()
+        if _own_reports_only():
+            reports = _my_rows(reports)
     except Exception:
         db.session.rollback()
         reports = []
