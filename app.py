@@ -3890,8 +3890,8 @@ def api_mobile_safety_feed():
                 item['already_responded'] = bool(already)
                 items.append(item)
 
-        # Lessons Learned
-        if not ftype or ftype == 'lesson':
+        # Lessons Learned (hidden: listed only when asked for by name)
+        if ftype == 'lesson':
             rows = LessonLearned.query.filter(LessonLearned.status == 'Published').all()
             for l in rows:
                 items.append(_sp_item(l, 'lesson', 'id', 'title', 'date',
@@ -3937,7 +3937,7 @@ def api_mobile_safety_unread_count():
             ~SafetyBulletin.bulletin_type.ilike('%alert%')).all()
         newsletters = SafetyNewsletter.query.filter_by(status='Published').all()
         surveys     = SafetySurvey.query.filter_by(status='Active').all()
-        lessons     = LessonLearned.query.filter_by(status='Published').all()
+        lessons     = []          # hidden module: not counted
 
         counts = {
             'alert':      _unread(alerts,      'alert'),
@@ -4004,6 +4004,9 @@ def api_mobile_safety_acknowledge():
 
     if not ctype or not cid:
         return api_err('type and id required', 400)
+    if (safety_promo.kind(ctype) in safety_promo.TYPES
+            and not safety_promo.is_published(ctype, safety_promo.get_item(ctype, cid))):
+        return api_err('This item is not available.', 404)
 
     try:
         existing = SafetyPromoAck.query.filter_by(
@@ -4095,7 +4098,7 @@ def api_mobile_safety_search():
                 items.append(_sp_item(s, 'survey', 'id', 'title', 'start_date',
                                       summary_attr='description', read_set=read_set, ack_set=ack_set))
 
-        if not ftype or ftype == 'lesson':
+        if ftype == 'lesson':
             rows = LessonLearned.query.filter(
                 LessonLearned.status == 'Published',
                 db.or_(LessonLearned.title.ilike(pat),
@@ -4779,7 +4782,7 @@ ra_responsibilities.init_app(app, require_login)
 import ra_review
 ra_review.init_app(app, require_login)
 import safety_promo
-safety_promo.init_app(app, require_login, _fcm_send_multicast)
+safety_promo.init_app(app, require_login, _fcm_send_multicast, _get_identity, api_ok, api_err)
 import ra_import
 ra_import.init_app(app, require_login, get_tolerance)
 from printing import routes as printing_routes

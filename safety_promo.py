@@ -4,17 +4,20 @@ Content stays in the existing tables. Confirmations stay in SafetyPromoAck and n
 existing app log, web bell and push sender. Only an explicit "I HAVE READ THIS" counts as read.
 """
 import io
+import json
 import re
 from datetime import datetime, timedelta
 
-from flask import abort, flash, redirect, render_template, request, send_file, session, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
+from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
 import rbac
+import storage
 from models import (db, AuditNotification, Department, DeviceToken, Employee, EmployeeNotificationLog,
                     SafetyBulletin, SafetyNewsletter, SafetyPromoAck, SafetySurvey, SpAudience,
-                    SpPublication, Training, User)
+                    SpPublication, SurveyResponse, Training, User)
 
 DUE_DAYS = 7
 # content type: (model, statuses that mean "published", label, plural)
@@ -53,14 +56,26 @@ def me():
     return rbac.current_user()
 
 
-def monitor_scope():
+def is_employee(u):
+    """Employees and flight crew never see who has or has not read, whatever boxes they hold."""
+    kinds = {r.base_type for r, _ in rbac.user_roles(u)} or {u.role or 'employee'}
+    return kinds <= {'employee', 'flight_crew'}
+
+
+def _scope_of(user):
     """None = whole organisation; a set of department ids = a manager; False = no monitoring."""
-    if can_manage():
+    if user is None or is_employee(user):
+        return False
+    perms = rbac.effective(user)
+    if 'promotion.manage' in perms:
         return None
-    u = me()
-    if u is not None and (u.role == 'dept_manager' or rbac.has('tasks.view_department')):
-        return set(rbac.managed_departments(u))
+    if user.role == 'dept_manager' or 'tasks.view_department' in perms:
+        return set(rbac.managed_departments(user))
     return False
+
+
+def monitor_scope():
+    return _scope_of(me())
 
 
 # ── Publishing ───────────────────────────────────────────────────────────────
@@ -422,6 +437,164 @@ def _reader_guard():
     return None
 
 
+# ── Mobile app ───────────────────────────────────────────────────────────────
+# Same figures and rules as the web pages, answered for the signed-in app account.
+
+_identity = _ok = _err = None
+FILE_MINUTES = 10
+
+
+def _app_account():
+    """(identity, every id this person confirms under, User or None) from the Bearer token."""
+    who = _identity(request.headers.get('Authorization', '').replace('Bearer ', ''))
+    if not who:
+        return None, [], None
+    uid, name = str(who['uid']), (who.get('username') or '').lower()
+    user = None
+    if not uid.startswith('emp_'):
+        user = db.session.get(User, int(uid.replace('usr_', '')))
+        if user is not None and not user.is_active:
+            return None, [], None
+    other = (Employee if not uid.startswith('emp_') else User).query.filter(
+        db.func.lower((Employee if not uid.startswith('emp_') else User).username) == name).first()
+    ids = [uid] + ([('emp_' if not uid.startswith('emp_') else 'usr_') + str(other.id)] if other else [])
+    return who, ids, user
+
+
+def _day(value):
+    return value.strftime('%Y-%m-%d') if value else ''
+
+
+def _stamp(value):
+    return value.strftime('%Y-%m-%d %H:%M') if value else ''
+
+
+def _figures(p):
+    return {k: p[k] for k in ('total', 'read', 'unread', 'overdue', 'pct')}
+
+
+def app_my():
+    who, ids, user = _app_account()
+    if who is None:
+        return _err('Unauthorized', 401)
+    now, items = datetime.utcnow(), []
+    for pub in SpPublication.query.order_by(SpPublication.published_at.desc()).all():
+        item = get_item(pub.content_type, pub.content_id)
+        if not is_published(pub.content_type, item):
+            continue
+        acks = acks_for(pub.content_type, pub.content_id)
+        at = next((acks[i] for i in ids if i in acks), None)
+        items.append(dict(type=pub.content_type, id=pub.content_id, title=item.title or '',
+                          published=_day(pub.published_at), due=_day(pub.due_at), confirmed_at=_stamp(at),
+                          state='Read' if at else 'Overdue' if now > pub.due_at else 'Pending'))
+    return _ok({'items': items, 'can_monitor': _scope_of(user) is not False})
+
+
+def app_item(ctype, cid):
+    who, ids, user = _app_account()
+    if who is None:
+        return _err('Unauthorized', 401)
+    ctype = kind(ctype)
+    item = get_item(ctype, cid)
+    if ctype not in TYPES or not is_published(ctype, item):
+        return _err('This item is not available.', 404)
+    pub = SpPublication.query.filter_by(content_type=ctype, content_id=str(cid)).first()
+    acks = acks_for(ctype, cid)
+    at = next((acks[i] for i in ids if i in acks), None)
+    out = dict(type=ctype, id=str(cid), title=item.title or '', label=TYPES[ctype][2],
+               published=_day(pub.published_at) if pub else '', due=_day(pub.due_at) if pub else '',
+               confirmed_at=_stamp(at), summary='', content='', recommendations='', questions=[],
+               survey_open=False, already_responded=False, attachment_name='', attachment_path='',
+               feed_type=ctype)
+    if ctype == 'bulletin':
+        out.update(content=item.content or '', recommendations=item.recommendations or '')
+        if (item.bulletin_type or '').lower() in ('safety alert', 'alert'):
+            out['feed_type'] = 'alert'
+    elif ctype == 'newsletter':
+        out.update(summary=item.summary or '', content=item.content or '')
+    else:
+        try:
+            questions = json.loads(item.questions) if item.questions else []
+        except ValueError:
+            questions = []
+        out.update(content=item.description or '', questions=questions,
+                   survey_open=item.status == 'Active',
+                   already_responded=SurveyResponse.query.filter(
+                       SurveyResponse.survey_id == item.id,
+                       SurveyResponse.respondent_email.in_(ids)).first() is not None)
+    if item.attachment:
+        token = URLSafeTimedSerializer(current_app.secret_key, salt='sp-file').dumps(item.attachment)
+        out.update(attachment_name=item.attachment.split('_', 1)[-1],
+                   attachment_path=f'/api/mobile/safety/file/{token}')
+    return _ok(out)
+
+
+def app_file(token):
+    """The app opens attachments outside itself, so the link carries a short-lived signature."""
+    try:
+        name = URLSafeTimedSerializer(current_app.secret_key, salt='sp-file').loads(
+            token, max_age=FILE_MINUTES * 60)
+    except BadData:
+        return _err('This link has expired. Open the item again.', 403)
+    return storage.send(name, current_app.config['UPLOAD_FOLDER'])
+
+
+def app_training():
+    who, _, _ = _app_account()
+    if who is None:
+        return _err('Unauthorized', 401)
+    names = {n.strip().lower() for n in (who.get('name'), who.get('username')) if n}
+    rows = Training.query.filter(db.func.lower(Training.employee_name).in_(names)
+                                 ).order_by(Training.created_at.desc()).limit(100).all()
+    return _ok({'items': [dict(
+        name=t.training_program or t.training_type or 'Training', category=t.training_type or '',
+        status=t.status or '', scheduled=t.scheduled_date or '', completed=t.training_date or '',
+        expiry=t.expiry_date or '', provider=t.instructor or '') for t in rows]})
+
+
+def app_monitor():
+    who, _, user = _app_account()
+    if who is None:
+        return _err('Unauthorized', 401)
+    scope = _scope_of(user)
+    if scope is False:
+        return _err('You do not have permission.', 403)
+    f = _filters()
+    f['item'] = ''
+    pubs = publications(scope, f)
+    rows = [r for p in pubs for r in p['rows']]
+    cats = []
+    for key, (_, _, _, plural) in TYPES.items():
+        mine = [p for p in pubs if p['pub'].content_type == key]
+        cats.append(dict(key=key, name=plural, items=len(mine),
+                         **totals([r for p in mine for r in p['rows']])))
+    return _ok(dict(
+        published=len(pubs), targeted=len({r['a'].user_id for r in rows}), totals=totals(rows),
+        categories=cats, training=training_figures(scope, f),
+        departments=[dict(id=str(d.id), name=d.name) for d in _departments(scope)],
+        items=[dict(id=p['pub'].id, type=p['pub'].content_type, title=p['pub'].title, label=p['label'],
+                    published=_day(p['pub'].published_at), status=p['status'], **_figures(p))
+               for p in pubs]))
+
+
+def app_monitor_item(pid):
+    who, _, user = _app_account()
+    if who is None:
+        return _err('Unauthorized', 401)
+    scope = _scope_of(user)
+    if scope is False:
+        return _err('You do not have permission.', 403)
+    pubs = publications(scope, {'item': str(pid), 'dept': request.args.get('dept', '')})
+    if not pubs:
+        return _err('Not found', 404)
+    p = pubs[0]
+    return _ok(dict(
+        title=p['pub'].title, label=p['label'], published=_day(p['pub'].published_at), status=p['status'],
+        **_figures(p),
+        users=[dict(name=r['a'].full_name, department=r['a'].department_name or '', role=r['a'].role or '',
+                    state=r['state'], confirmed_at=_stamp(r['at'])) for r in p['rows']]))
+
+
 # ── Start-up ─────────────────────────────────────────────────────────────────
 
 def migrate():
@@ -440,10 +613,15 @@ def record_existing():
             _record(ctype, item, 'Published before tracking', item.created_at or datetime.utcnow(), True)
 
 
-def init_app(app, require_login, push):
-    global _push
-    _push = push
+def init_app(app, require_login, push, identity, api_ok, api_err):
+    global _push, _identity, _ok, _err
+    _push, _identity, _ok, _err = push, identity, api_ok, api_err
+    for rule, view in (('my', app_my), ('item/<ctype>/<cid>', app_item), ('file/<token>', app_file),
+                       ('training', app_training), ('monitor', app_monitor),
+                       ('monitor/<int:pid>', app_monitor_item)):
+        app.add_url_rule(f'/api/mobile/safety/{rule}', f'sp_{view.__name__}', view, methods=['GET'])
     app.before_request(_reader_guard)
+    app.jinja_env.globals['sp_monitor'] = lambda: monitor_scope() is not False
     for rule, name, view, methods in (
             ('/safety-promotion/my', 'sp_my', my_reading, ['GET']),
             ('/safety-promotion/read/<ctype>/<cid>', 'sp_read', read_page, ['GET']),
