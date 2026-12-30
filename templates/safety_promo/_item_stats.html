@@ -1,0 +1,12 @@
+{% if r %}
+<div style="margin:10px 0;border-top:1px solid var(--border);padding-top:10px">
+  <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Published {{ r.pub.published_at.strftime('%d %b %Y') }}</div>
+  <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end">
+    <div><b style="font-size:18px">{{ r.total }}</b><div style="font-size:12px;color:var(--muted)">Targeted</div></div>
+    <div><b style="font-size:18px;color:var(--grn)">{{ r.read }}</b><div style="font-size:12px;color:var(--muted)">Read</div></div>
+    <div><b style="font-size:18px;color:var(--amb)">{{ r.unread }}</b><div style="font-size:12px;color:var(--muted)">Non-read</div></div>
+    <div><b style="font-size:18px">{{ r.pct }}%</b><div style="font-size:12px;color:var(--muted)">Compliance</div></div>
+    <a href="/safety-promotion/records?item={{ r.pub.id }}" class="btn btn-sm" style="margin-left:auto;background:#087E8B;color:#fff">View Dashboard</a>
+  </div>
+</div>
+{% endif %}
