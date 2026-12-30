@@ -1,7 +1,7 @@
 {# Safety Promotion as one sidebar group. promo_full=True shows every page (Admin). #}
 {% import "ui/macros.html" as ui with context %}
 {% if promo_full %}
-  {{ ui.group('Safety Promotion', 'promotion', [('/safety-promotion','SP Dashboard'),('/safety-promotion/bulletins','Safety Bulletins'),('/safety-promotion/newsletters','Newsletters'),('/safety-promotion/campaigns','Campaigns'),('/safety-promotion/lessons','Lessons Learned'),('/safety-promotion/surveys','Safety Surveys'),('/safety-promotion/training','Training Records'),('/safety-promotion/training?status=Expired','Expiry Tracking'),('/safety-promotion/training/export/xlsx','Export Excel')]) }}
+  {{ ui.group('Safety Promotion', 'promotion', [('/safety-promotion','SP Dashboard'),('/safety-promotion/my','My Reading'),('/safety-promotion/records','Read / Non-read'),('/safety-promotion/bulletins','Safety Bulletins'),('/safety-promotion/newsletters','Newsletters'),('/safety-promotion/surveys','Safety Surveys'),('/safety-promotion/training','Training Records'),('/safety-promotion/training?status=Expired','Expiry Tracking'),('/safety-promotion/training/export/xlsx','Export Excel')]) }}
 {% else %}
-  {{ ui.group('Safety Promotion', 'promotion', [('/safety-promotion/bulletins','Safety Bulletins'),('/safety-policy','Safety Policy')]) }}
+  {{ ui.group('Safety Promotion', 'promotion', [('/safety-promotion','Safety Promotion'),('/safety-promotion/my','My Reading'),('/safety-policy','Safety Policy')]) }}
 {% endif %}

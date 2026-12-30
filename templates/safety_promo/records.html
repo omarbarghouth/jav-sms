@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Read and Non-read Lists{% endblock %}
+{% block content %}
+{% include "safety_promo/_style.html" %}
+<div class="sp">
+<div style="margin-bottom:10px"><a href="/safety-promotion" style="color:var(--muted);font-size:13px">← Safety Promotion</a></div>
+{% if one %}
+<div class="sp-hero"><div><h2>{{ one.pub.title }}</h2>
+  <p>{{ one.label }} · Published {{ one.pub.published_at.strftime('%d %b %Y') }} · Status: {{ one.status }}{% if one.pub.backfilled %} · published before tracking: list is the users active when tracking began, no notification was sent{% endif %}</p></div>
+  <a class="btn btn-sm btn-outline" style="color:#fff" href="/safety-promotion/records">All items</a></div>
+{% else %}<div class="page-title">Read and Non-read Lists</div>{% endif %}
+
+<div class="sp-grid sp-4">
+  <div class="sp-box sp-kpi"><b>{{ sums.total }}</b><span>{{ 'Active users targeted' if one else 'Readings requested' }}</span></div>
+  <div class="sp-box sp-kpi" style="border-top-color:var(--ok)"><b>{{ sums.read }}</b><span>Read</span></div>
+  <div class="sp-box sp-kpi" style="border-top-color:var(--wait)"><b>{{ sums.unread }}</b><span>Not read</span><small class="{{ 'sp-Overdue' if sums.overdue }}">{{ sums.overdue }} overdue</small></div>
+  <div class="sp-box sp-kpi"><b>{{ sums.pct }}%</b><span>Reading percentage</span></div>
+</div>
+
+<nav class="sp-tabs">
+  <a href="{{ url_for('sp_records', tab='read', **query) }}" {% if f.tab=='read' %}aria-current="page"{% endif %}>READ LIST ({{ sums.read }})</a>
+  <a href="{{ url_for('sp_records', tab='unread', **query) }}" {% if f.tab=='unread' %}aria-current="page"{% endif %}>NON-READ LIST ({{ sums.unread }})</a>
+</nav>
+
+<form class="sp-filters" method="GET">
+  <input type="hidden" name="tab" value="{{ f.tab }}">{% if f.item %}<input type="hidden" name="item" value="{{ f.item }}">{% endif %}
+  <div><label>User name</label><input type="search" name="q" value="{{ f.q }}" placeholder="Search"></div>
+  <div><label>Department</label><select name="dept"><option value="">All</option>
+    {% for d in departments %}<option value="{{ d.id }}" {% if f.dept==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div><label>User role</label><select name="role"><option value="">All</option>
+    {% for r in roles %}<option {% if f.role==r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  {% if not one %}
+  <div><label>Category</label><select name="category"><option value="">All</option>
+    {% for k,v in types.items() %}<option value="{{ k }}" {% if f.category==k %}selected{% endif %}>{{ v[3] }}</option>{% endfor %}</select></div>
+  <div><label>Published from</label><input type="date" name="from" value="{{ f['from'] }}"></div>
+  <div><label>to</label><input type="date" name="to" value="{{ f.to }}"></div>
+  {% endif %}
+  <div><label>Reading status</label><select name="status"><option value="">All</option>
+    {% for s in (['Read'] if f.tab=='read' else ['Pending','Overdue']) %}<option {% if f.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm btn-nav">Apply</button>
+  {% if can_export %}<a class="btn btn-sm btn-outline" href="{{ url_for('sp_records_export', tab=f.tab, **query) }}">Export Excel</a>{% endif %}
+</form>
+
+<div class="sp-box sp-scroll" style="padding:0">
+<table class="sp-table">
+  <tr>{% if not one %}<th>Content</th>{% endif %}<th>User name</th><th>Department</th><th>User role</th>
+    {% if f.tab=='read' %}<th>Confirmation date</th><th>Time (UTC)</th><th>Status</th>{% else %}<th>Publication date</th><th>Reading status</th>{% endif %}</tr>
+  {% for r in rows %}<tr>
+    {% if not one %}<td><a href="/safety-promotion/records?item={{ r.pub.id }}&tab={{ f.tab }}">{{ r.pub.title }}</a><div class="sp-muted">{{ types[r.pub.content_type][2] }}</div></td>{% endif %}
+    <td><b>{{ r.a.full_name }}</b></td><td>{{ r.a.department_name or '—' }}</td><td>{{ r.a.role }}</td>
+    {% if f.tab=='read' %}<td>{{ r.at.strftime('%d %b %Y') }}</td><td>{{ r.at.strftime('%H:%M') }}</td>{% else %}<td>{{ r.pub.published_at.strftime('%d %b %Y') }}</td>{% endif %}
+    <td><span class="sp-tag sp-{{ r.state }}">{{ r.state }}</span></td>
+  </tr>{% else %}<tr><td colspan="7" class="sp-muted">No users in this list.</td></tr>{% endfor %}
+</table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Safety Promotion Dashboard{% endblock %}
+{% block content %}
+{% include "safety_promo/_style.html" %}
+<div class="sp">
+<div class="sp-hero">
+  <div><h2>Safety Promotion Dashboard</h2>
+    <p>Who has confirmed reading, who has not, and what is overdue. A reading is due 7 days after publication.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn btn-sm btn-outline" style="color:#fff" href="/safety-promotion/records">Read / Non-read lists</a>
+    {% if manage %}<a class="btn btn-sm btn-nav" href="/safety-promotion/bulletin/new">+ Bulletin</a>
+    <a class="btn btn-sm btn-nav" href="/safety-promotion/newsletter/new">+ Newsletter</a>
+    <a class="btn btn-sm btn-nav" href="/safety-promotion/survey/new">+ Survey</a>{% endif %}
+  </div>
+</div>
+
+<form class="sp-filters" method="GET">
+  <div><label>Published from</label><input type="date" name="from" value="{{ f['from'] }}"></div>
+  <div><label>to</label><input type="date" name="to" value="{{ f.to }}"></div>
+  <div><label>Department</label><select name="dept"><option value="">All</option>
+    {% for d in departments %}<option value="{{ d.id }}" {% if f.dept==d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+  <div><label>Category</label><select name="category"><option value="">All</option>
+    {% for k,v in types.items() %}<option value="{{ k }}" {% if f.category==k %}selected{% endif %}>{{ v[3] }}</option>{% endfor %}</select></div>
+  <button class="btn btn-sm btn-nav">Apply</button>
+  <a class="btn btn-sm btn-outline" href="/safety-promotion">Clear</a>
+</form>
+
+<div class="sp-grid sp-5">
+  <div class="sp-box sp-kpi"><b>{{ pubs|length }}</b><span>Total published items</span><small>bulletins, newsletters, surveys</small></div>
+  <div class="sp-box sp-kpi"><b>{{ targeted }}</b><span>Total users targeted</span><small>different people</small></div>
+  <div class="sp-box sp-kpi" style="border-top-color:var(--ok)"><b>{{ kpi.read }}</b><span>Total confirmed reads</span><small>of {{ kpi.total }} requested</small></div>
+  <div class="sp-box sp-kpi" style="border-top-color:var(--wait)"><b>{{ kpi.unread }}</b><span>Total pending reads</span><small class="{{ 'sp-Overdue' if kpi.overdue }}">{{ kpi.overdue }} overdue</small></div>
+  <div class="sp-box sp-kpi"><b>{{ kpi.pct }}%</b><span>Overall reading compliance</span>
+    <div class="sp-bar"><i class="sp-read" style="width:{{ kpi.pct }}%"></i></div></div>
+</div>
+
+<div class="sp-grid sp-4">
+  {% for c in cats if c.key == 'bulletin' %}{% include "safety_promo/_cat.html" %}{% endfor %}
+  <div class="sp-box">
+    <h3>Safety Training</h3>
+    <div style="font-size:26px;font-weight:800">{{ training.pct }}%</div>
+    <div class="sp-muted">completed, {{ training.total }} assigned record{{ '' if training.total==1 else 's' }}</div>
+    <div class="sp-bar">{% if training.total %}<i class="sp-read" style="width:{{ 100*training.done/training.total }}%"></i><i class="sp-pend" style="width:{{ 100*training.open/training.total }}%"></i><i class="sp-late" style="width:{{ 100*training.expired/training.total }}%"></i>{% endif %}</div>
+    <div class="sp-muted">{{ training.done }} completed · {{ training.open }} open · <span class="{{ 'sp-Overdue' if training.expired }}">{{ training.expired }} expired</span></div>
+    {% if may('training.manage') %}<a class="sp-muted" href="/safety-promotion/training">Open training records →</a>{% endif %}
+  </div>
+  {% for c in cats if c.key != 'bulletin' %}{% include "safety_promo/_cat.html" %}{% endfor %}
+</div>
+
+<div class="sp-grid sp-2">
+  <div class="sp-box">
+    <h3>Read and not read</h3>
+    {% if kpi.total %}
+    <div class="sp-bar" style="height:22px"><i class="sp-read" style="width:{{ 100*kpi.read/kpi.total }}%"></i><i class="sp-pend" style="width:{{ 100*(kpi.unread-kpi.overdue)/kpi.total }}%"></i><i class="sp-late" style="width:{{ 100*kpi.overdue/kpi.total }}%"></i></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px">
+      <span class="sp-Read">■ Read {{ kpi.read }}</span><span class="sp-Pending">■ Pending {{ kpi.unread-kpi.overdue }}</span><span class="sp-Overdue">■ Overdue {{ kpi.overdue }}</span></div>
+    {% else %}<div class="sp-muted">Nothing published for these filters.</div>{% endif %}
+  </div>
+  <div class="sp-box">
+    <h3>Engagement by category</h3>
+    {% for c in cats %}<div style="font-size:12.5px;display:flex;justify-content:space-between"><span>{{ c.name }}</span><b>{{ c.pct }}%</b></div>
+    <div class="sp-bar"><i style="width:{{ c.pct }}%;background:#087E8B"></i></div>{% endfor %}
+  </div>
+  <div class="sp-box">
+    <h3>Latest published</h3>
+    {% for p in latest %}<div class="sp-row"><div><a href="/safety-promotion/records?item={{ p.pub.id }}">{{ p.pub.title }}</a>
+      <div class="sp-muted">{{ p.label }} · {{ p.pub.published_at.strftime('%d %b %Y') }} · {{ p.status }}</div></div><b>{{ p.pct }}%</b></div>
+    {% else %}<div class="sp-muted">Nothing published yet.</div>{% endfor %}
+  </div>
+  <div class="sp-box">
+    <h3>Most pending readers</h3>
+    {% for p in pending %}<div class="sp-row"><div><a href="/safety-promotion/records?item={{ p.pub.id }}&tab=unread">{{ p.pub.title }}</a>
+      <div class="sp-muted">{{ p.label }}{% if p.overdue %} · <span class="sp-Overdue">{{ p.overdue }} overdue</span>{% endif %}</div></div>
+      <span class="sp-tag sp-Pending">{{ p.unread }} not read</span></div>
+    {% else %}<div class="sp-muted">Everyone has confirmed.</div>{% endfor %}
+  </div>
+</div>
+</div>
+{% endblock %}

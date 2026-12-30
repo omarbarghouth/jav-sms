@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block content %}
+{% include "safety_promo/_style.html" %}
+<div class="sp" style="max-width:820px">
+<div style="margin-bottom:10px"><a href="/safety-promotion/my" style="color:var(--muted);font-size:13px">← My Safety Reading</a></div>
+<div class="sp-hero"><div><p>{{ label }}{% if pub %} · Published {{ pub.published_at.strftime('%d %b %Y') }}{% endif %}</p><h2>{{ item.title }}</h2></div>
+  {% if monitor and pub %}<a class="btn btn-sm btn-outline" style="color:#fff" href="/safety-promotion/records?item={{ pub.id }}">Readership</a>{% endif %}</div>
+<div class="sp-box" style="margin-bottom:14px;font-size:14px;line-height:1.8">
+  {% if ctype=='bulletin' %}<div style="white-space:pre-wrap">{{ item.content }}</div>
+    {% if item.recommendations %}<h3 style="margin-top:14px">Recommendations</h3><div style="white-space:pre-wrap">{{ item.recommendations }}</div>{% endif %}
+  {% elif ctype=='newsletter' %}{% if item.summary %}<p><i>{{ item.summary }}</i></p>{% endif %}<div style="white-space:pre-wrap">{{ item.content }}</div>
+  {% else %}<div style="white-space:pre-wrap">{{ item.description }}</div>
+    {% if item.status=='Active' %}<p style="margin-top:12px"><a class="btn btn-nav" href="/safety-promotion/survey/{{ item.id }}/respond-public" target="_blank">Answer the survey</a></p>
+    <div class="sp-muted">Submitting the survey does not confirm reading. Use the button below as well.</div>
+    {% else %}<p class="sp-muted">This survey is closed.</p>{% endif %}
+  {% endif %}
+  {% if item.attachment %}<p style="margin-top:14px">📎 <a href="/spi/evidence/{{ item.attachment }}" target="_blank">{{ item.attachment.split('_',1)[-1] }}</a></p>{% endif %}
+</div>
+<div class="sp-box" style="text-align:center">
+  {% if at %}<div class="sp-Read" style="font-weight:800">✓ You confirmed reading on {{ at.strftime('%d %b %Y at %H:%M') }} UTC</div>
+  {% else %}
+  <form method="POST" action="/safety-promotion/confirm/{{ ctype }}/{{ cid }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-nav" style="background:#087E8B;color:#fff;font-size:15px;padding:12px 34px">I HAVE READ THIS</button>
+  </form>
+  <div class="sp-muted" style="margin-top:8px">Opening this page does not count. This records your own name, date and time.</div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

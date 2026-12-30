@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}My Safety Reading{% endblock %}
+{% block content %}
+{% include "safety_promo/_style.html" %}
+<div class="sp">
+<div class="sp-hero"><div><h2>My Safety Reading</h2><p>Open each item, read it, then press "I HAVE READ THIS".</p></div>
+  {% if monitor %}<a class="btn btn-sm btn-outline" style="color:#fff" href="/safety-promotion">Dashboard</a>{% endif %}</div>
+<nav class="sp-tabs">
+  <a href="/safety-promotion/my" {% if not category %}aria-current="page"{% endif %}>All</a>
+  {% for k,v in types.items() %}<a href="/safety-promotion/my?category={{ k }}" {% if category==k %}aria-current="page"{% endif %}>{{ v[3] }}</a>{% endfor %}
+  <a href="/user/my-training">Safety Training</a>
+</nav>
+<div class="sp-box">
+  {% for i in items %}<div class="sp-row">
+    <div><a href="/safety-promotion/read/{{ i.pub.content_type }}/{{ i.pub.content_id }}" style="font-weight:700">{{ i.pub.title }}</a>
+      <div class="sp-muted">{{ i.label }} · {{ i.pub.published_at.strftime('%d %b %Y') }}{% if i.state!='Read' %} · due {{ i.pub.due_at.strftime('%d %b %Y') }}{% endif %}</div></div>
+    <div><span class="sp-tag sp-{{ i.state }}">{{ 'Confirmed' if i.state=='Read' else i.state }}</span></div>
+  </div>{% else %}<div class="sp-muted">Nothing has been published.</div>{% endfor %}
+</div>
+</div>
+{% endblock %}

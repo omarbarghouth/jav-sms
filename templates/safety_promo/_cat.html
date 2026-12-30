@@ -1,0 +1,8 @@
+<div class="sp-box">
+  <h3>{{ c.name }}</h3>
+  <div style="font-size:26px;font-weight:800">{{ c.pct }}%</div>
+  <div class="sp-muted">confirmed, {{ c['items'] }} published</div>
+  <div class="sp-bar">{% if c.total %}<i class="sp-read" style="width:{{ 100*c.read/c.total }}%"></i><i class="sp-pend" style="width:{{ 100*(c.unread-c.overdue)/c.total }}%"></i><i class="sp-late" style="width:{{ 100*c.overdue/c.total }}%"></i>{% endif %}</div>
+  <div class="sp-muted">{{ c.read }} read · {{ c.unread }} not read · <span class="{{ 'sp-Overdue' if c.overdue }}">{{ c.overdue }} overdue</span></div>
+  <a class="sp-muted" href="/safety-promotion/records?category={{ c.key }}">View lists →</a>
+</div>
