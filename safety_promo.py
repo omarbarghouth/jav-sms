@@ -272,6 +272,14 @@ def totals(rows):
                 pct=round(100 * read / total) if total else 0)
 
 
+def readership(ctype):
+    """{content id: figures} of published items, for the category pages. Empty for non-monitors."""
+    scope = monitor_scope()
+    if scope is False:
+        return {}
+    return {p['pub'].content_id: p for p in publications(scope, {'category': ctype})}
+
+
 def training_figures(scope, f):
     q = Training.query
     if scope is not None:
@@ -326,7 +334,7 @@ def _record_rows():
     if scope is False:
         abort(403)
     f = _filters()
-    f['tab'] = 'read' if f['tab'] == 'read' else 'unread'
+    f['tab'] = 'unread' if f['tab'] == 'unread' else 'read'
     pubs = publications(scope, f)
     everyone = [r for p in pubs for r in p['rows']]
     rows = [r for r in everyone if (r['state'] == 'Read') == (f['tab'] == 'read')]
@@ -340,10 +348,12 @@ def _record_rows():
 
 
 def records():
+    """The readership dashboard of one published item."""
     scope, f, pubs, everyone, rows = _record_rows()
-    one = pubs[0] if f['item'] and pubs else None
+    if not f['item'] or not pubs:
+        return redirect(url_for('safety_promotion'))
     return render_template(
-        'safety_promo/records.html', f=f, rows=rows, one=one, sums=totals(everyone),
+        'safety_promo/records.html', f=f, rows=rows, one=pubs[0], sums=totals(everyone),
         roles=sorted({r['a'].role for r in everyone if r['a'].role}),
         departments=_departments(scope), types=TYPES, can_export=rbac.has('data.export'),
         query={k: v for k, v in f.items() if v and k != 'tab'})
@@ -358,12 +368,13 @@ def export():
     wb = Workbook()
     ws = wb.active
     ws.title = 'Read list' if f['tab'] == 'read' else 'Non-read list'
-    last = ['Confirmation date', 'Confirmation time (UTC)'] if f['tab'] == 'read' else ['Publication date']
+    last = (['Confirmation date', 'Confirmation time (UTC)'] if f['tab'] == 'read'
+            else ['Publication date', 'Deadline'])
     ws.append(['Content title', 'Category', 'User name', 'Department', 'User role'] + last + ['Status'])
     for r in rows:
         a, pub = r['a'], r['pub']
         when = ([r['at'].strftime('%Y-%m-%d'), r['at'].strftime('%H:%M')] if r['at']
-                else [pub.published_at.strftime('%Y-%m-%d')])
+                else [pub.published_at.strftime('%Y-%m-%d'), pub.due_at.strftime('%Y-%m-%d')])
         line = [pub.title, TYPES[pub.content_type][2], a.full_name, a.department_name, a.role] + when + [r['state']]
         ws.append([("'" + v) if isinstance(v, str) and v[:1] in '=+-@' else v for v in line])
     for cell in ws[1]:
@@ -425,7 +436,7 @@ def _reader_guard():
     if not session.get('admin_logged_in') or request.method != 'GET' or can_manage():
         return None
     m = _READER_LIST.match(request.path)
-    if m:
+    if m and monitor_scope() is False:      # managers may open the lists, without edit controls
         return redirect(url_for('sp_my', category=m.group(1)))
     m = _READER_ITEM.match(request.path)
     if m and m.group(2) != 'new':
@@ -621,6 +632,7 @@ def init_app(app, require_login, push, identity, api_ok, api_err):
                        ('monitor/<int:pid>', app_monitor_item)):
         app.add_url_rule(f'/api/mobile/safety/{rule}', f'sp_{view.__name__}', view, methods=['GET'])
     app.before_request(_reader_guard)
+    app.jinja_env.globals['sp_readership'] = readership
     app.jinja_env.globals['sp_monitor'] = lambda: monitor_scope() is not False
     for rule, name, view, methods in (
             ('/safety-promotion/my', 'sp_my', my_reading, ['GET']),
