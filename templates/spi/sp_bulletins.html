@@ -12,16 +12,22 @@
   </select>
   <select name="status" onchange="this.form.submit()">
     <option value="">All Statuses</option>
+    {% if may('promotion.manage') %}<option {% if status_f=="Draft" %}selected{% endif %}>Draft</option>{% endif %}
     <option {% if status_f=="Active" %}selected{% endif %}>Active</option>
     <option {% if status_f=="Archived" %}selected{% endif %}>Archived</option>
   </select>
   {% if type_f or status_f %}<a href="/safety-promotion/bulletins" class="btn btn-outline btn-sm">Clear</a>{% endif %}
-  <span style="margin-left:auto;color:var(--muted);font-size:12px">{{ bulletins|length }} bulletin(s)</span>
-  <a href="/safety-promotion/bulletin/new" class="btn btn-nav btn-sm">+ New Bulletin</a>
+  <span style="margin-left:auto;color:var(--muted);font-size:12px">{{ (bulletins if may('promotion.manage') else bulletins|rejectattr('status','equalto','Draft')|list)|length }} bulletin(s)</span>
+  {% if may('promotion.manage') %}<a href="/safety-promotion/bulletin/new" class="btn btn-nav btn-sm">+ New Bulletin</a>{% endif %}
 </form>
 {% if bulletins %}
+{% set readership = sp_readership('bulletin') %}
+{% for heading, status in [('Published','Active'),('Drafts','Draft'),('Archived','Archived')] %}
+{% set group = bulletins|selectattr('status','equalto',status)|list %}
+{% if group and (status != 'Draft' or may('promotion.manage')) %}
+<h3 style="font-size:14px;margin:18px 0 10px">{{ heading }} ({{ group|length }})</h3>
 <div style="display:flex;flex-direction:column;gap:12px">
-{% for b in bulletins %}
+{% for b in group %}
 {% set lc = {"Critical":"var(--red)","High":"var(--amb)","Information":"var(--cy)"}.get(b.severity,"var(--sub)") %}
 <div class="card" style="border-left:5px solid {{ lc }};padding:0;overflow:hidden">
   <div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
@@ -31,7 +37,7 @@
         <span class="badge {% if b.bulletin_type=="Alert" %}b-red{% elif b.bulletin_type=="Urgent" %}b-orange{% else %}b-blue{% endif %}">{{ b.bulletin_type }}</span>
         {% if b.severity=="Critical" %}<span class="badge b-red">Critical</span>
         {% elif b.severity=="High" %}<span class="badge b-orange">High</span>{% endif %}
-        {% if b.status=="Archived" %}<span class="badge b-gray">Archived</span>{% endif %}
+        {% if b.status=="Archived" %}<span class="badge b-gray">Archived</span>{% elif b.status=="Draft" %}<span class="badge b-yellow">Draft</span>{% endif %}
       </div>
       <div style="font-size:15px;font-weight:800;color:var(--ink)">{{ b.title }}</div>
       <div style="font-size:12px;color:var(--muted);margin-top:3px">
@@ -42,19 +48,26 @@
     <div style="display:flex;gap:6px;flex-shrink:0">
       <a href="/safety-promotion/bulletin/{{ b.id }}" class="btn btn-nav btn-sm">View</a>
       <a href="/safety-promotion/bulletin/{{ b.id }}/print" target="_blank" class="btn btn-outline btn-sm">PDF</a>
-      <form method="POST" action="/delete/bulletin/{{ b.id }}" style="display:inline"
+      {% if may('promotion.manage') %}<form method="POST" action="/delete/bulletin/{{ b.id }}" style="display:inline"
             onsubmit="return confirm('Delete Bulletin {{ b.id }}?')">
         <button class="btn btn-sm" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-      </form>
+      </form>{% endif %}
       <a href="/safety-promotion/bulletin/{{ b.id }}/print" target="_blank" class="btn btn-outline btn-sm">PDF</a>
+      {% if may('promotion.manage') %}<a href="/safety-promotion/bulletin/{{ b.id }}/edit" class="btn btn-outline btn-sm">Edit</a>{% endif %}
+      {% if b.status=="Draft" %}
+      {% if may('promotion.manage') %}<form method="POST" action="/safety-promotion/bulletin/{{ b.id }}/publish" style="display:inline" onsubmit="return confirm('Publish and notify all active users?')">
+        <button class="btn btn-nav btn-sm">Publish</button>
+      </form>{% endif %}
+      {% endif %}
       {% if b.status=="Active" %}
-      <form method="POST" action="/safety-promotion/bulletin/{{ b.id }}/archive" style="display:inline">
+      {% if may('promotion.manage') %}<form method="POST" action="/safety-promotion/bulletin/{{ b.id }}/archive" style="display:inline">
         <button class="btn btn-outline btn-sm">Archive</button>
-      </form>
+      </form>{% endif %}
       {% endif %}
     </div>
   </div>
   <div style="padding:0 16px 12px;font-size:12px;color:var(--ink);line-height:1.6">{{ (b.content or "")[:200] }}{% if (b.content or "")|length > 200 %}…{% endif %}</div>
+  <div style="padding:0 16px">{% with r = readership.get(b.id|string) %}{% include "safety_promo/_item_stats.html" %}{% endwith %}</div>
   {% if b.attachment %}
   <div style="padding:6px 16px;background:var(--bgrn);border-top:1px solid var(--grn);font-size:12px">
     <a href="/spi/evidence/{{ b.attachment }}" target="_blank" style="color:var(--grn);font-weight:700">
@@ -65,6 +78,8 @@
 </div>
 {% endfor %}
 </div>
+{% endif %}
+{% endfor %}
 {% else %}
 <div class="card" style="text-align:center;padding:40px;border:2px dashed var(--border)">
   <div style="font-size:32px;margin-bottom:12px">🔔</div>

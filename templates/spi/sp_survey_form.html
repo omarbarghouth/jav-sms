@@ -6,7 +6,7 @@
 </div>
 <div class="page-title">{{ '✏️ Edit Survey' if survey else '📋 New Dynamic Survey' }}</div>
 
-<form method="POST" id="surveyForm">
+<form method="POST" id="surveyForm" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
   <input type="hidden" name="questions_json" id="questions_json"/>
 
@@ -19,6 +19,10 @@
         <div class="fg"><label>Survey Title *</label>
           <input type="text" name="title" required placeholder="e.g. Annual Safety Culture Survey 2026"
                  value="{{ survey.title if survey else '' }}"/>
+        </div>
+        <div class="fg"><label>Attachment (PDF, DOCX, XLSX or image)</label>
+          <input type="file" name="attachment" accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg"/>
+          {% if survey and survey.attachment %}<div style="font-size:12px">Current: <a href="/spi/evidence/{{ survey.attachment }}" target="_blank">{{ survey.attachment.split('_',1)[-1] }}</a></div>{% endif %}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="fg"><label>Survey Type</label>

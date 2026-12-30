@@ -5,11 +5,16 @@
 <div class="page-title">Safety Surveys</div>
 <div class="page-sub">Safety culture · Fatigue · Training feedback · Reporting culture measurement</div>
 <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
-  <a href="/safety-promotion/survey/new" class="btn btn-nav btn-sm">+ New Survey</a>
+  {% if may('promotion.manage') %}<a href="/safety-promotion/survey/new" class="btn btn-nav btn-sm">+ New Survey</a>{% endif %}
 </div>
 {% if surveys %}
+{% set readership = sp_readership('survey') %}
+{% for heading, status in [('Published','Active'),('Drafts','Draft'),('Closed','Closed')] %}
+{% set group = surveys|selectattr('status','equalto',status)|list %}
+{% if group and (status != 'Draft' or may('promotion.manage')) %}
+<h3 style="font-size:14px;margin:18px 0 10px">{{ heading }} ({{ group|length }})</h3>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px">
-{% for s in surveys %}
+{% for s in group %}
 {% set pct = ((s.response_count or 0) / (s.target_count or 1) * 100)|int %}
 <div class="card" style="border-top:4px solid {% if s.status=="Active" %}var(--grn){% elif s.status=="Closed" %}var(--ct){% else %}var(--amb){% endif %}">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -31,13 +36,14 @@
     <div style="font-size:12px;color:var(--muted);margin-top:3px">{{ s.response_count or 0 }} of {{ s.target_count or 0 }} responses</div>
   </div>
   <div style="font-size:12px;color:var(--muted);margin-bottom:10px">{{ s.start_date or "—" }} → {{ s.end_date or "—" }}</div>
+  {% with r = readership.get(s.id|string) %}{% include "safety_promo/_item_stats.html" %}{% endwith %}
   <div style="display:flex;gap:6px;flex-wrap:wrap">
-    <a href="/safety-promotion/survey/{{ s.id }}" class="btn btn-nav btn-sm">Dashboard</a>
-    <form method="POST" action="/delete/survey/{{ s.id }}" style="display:inline"
+    <a href="/safety-promotion/survey/{{ s.id }}" class="btn btn-nav btn-sm">View</a>
+    {% if may('promotion.manage') %}<form method="POST" action="/delete/survey/{{ s.id }}" style="display:inline"
           onsubmit="return confirm('Delete Survey {{ s.id }}?')">
       <button class="btn btn-sm" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-    </form>
-    {% if s.status=="Draft" %}
+    </form>{% endif %}
+    {% if may('promotion.manage') %}{% if s.status=="Draft" %}
     <form method="POST" action="/safety-promotion/survey/{{ s.id }}/activate" style="display:inline">
       <button class="btn btn-outline btn-sm">Activate</button>
     </form>
@@ -48,11 +54,13 @@
     <form method="POST" action="/safety-promotion/survey/{{ s.id }}/close" style="display:inline">
       <button class="btn btn-outline btn-sm">Close</button>
     </form>
-    {% endif %}
+    {% endif %}{% endif %}
   </div>
 </div>
 {% endfor %}
 </div>
+{% endif %}
+{% endfor %}
 {% else %}
 <div class="card" style="text-align:center;padding:40px;border:2px dashed var(--border)">
   <div style="font-size:32px;margin-bottom:12px">📋</div>

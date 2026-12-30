@@ -20,6 +20,7 @@
     <a href="/safety-promotion/email-log" style="font-size:12px;color:var(--muted)">Email Log →</a>
   </div>
   <div style="display:flex;gap:8px">
+    {% if n.status!='Draft' %}<a href="/safety-promotion/read/newsletter/{{ n.id }}" class="btn btn-outline btn-sm">Reading page &amp; readership</a>{% endif %}
     <a href="/safety-promotion/newsletter/{{ n.id }}/edit" class="btn btn-outline btn-sm">✏ Edit</a>
     <a href="/safety-promotion/newsletter/{{ n.id }}/print" target="_blank" class="btn btn-nav btn-sm">Print PDF</a>
     {% if n.status=="Draft" %}

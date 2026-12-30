@@ -19,6 +19,7 @@
     <a href="/safety-promotion/distribution" style="font-size:12px;color:var(--muted)">Distribution List →</a>
     <a href="/safety-promotion/email-log" style="font-size:12px;color:var(--muted)">Email Log →</a>
   </div>
+  {% if b.status!='Draft' %}<a href="/safety-promotion/read/bulletin/{{ b.id }}" class="btn btn-outline btn-sm">Reading page &amp; readership</a>{% endif %}
   <a href="/safety-promotion/bulletin/{{ b.id }}/print" target="_blank" class="btn btn-nav btn-sm">PDF Report</a>
 </div>
 {% set lc = {"Critical":"var(--red)","High":"var(--amb)","Information":"var(--cy)"}.get(b.severity,"var(--sub)") %}

@@ -3,6 +3,7 @@
 {% block content %}
 <div style="margin-bottom:14px"><a href="/safety-promotion/surveys" style="color:var(--muted);font-size:13px">← Surveys</a>
   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    {% if s.status!='Draft' %}<a href="/safety-promotion/read/survey/{{ s.id }}" class="btn btn-outline btn-sm">Reading page &amp; readership</a>{% endif %}
     <a href="/safety-promotion/survey/{{ s.id }}/analytics" class="btn btn-nav btn-sm">Analytics</a>
     <a href="/safety-promotion/survey/{{ s.id }}/responses" class="btn btn-outline btn-sm">All Responses</a>
     {% if s.status != 'Active' %}<a href="/safety-promotion/survey/{{ s.id }}/edit" class="btn btn-outline btn-sm">✏️ Edit</a>{% endif %}

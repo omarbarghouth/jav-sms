@@ -5,11 +5,16 @@
 <div class="page-title">Safety Newsletters</div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
   <div class="page-sub" style="margin:0">Professional safety communications</div>
-  <a href="/safety-promotion/newsletter/new" class="btn btn-nav btn-sm">+ New Newsletter</a>
+  {% if may('promotion.manage') %}<a href="/safety-promotion/newsletter/new" class="btn btn-nav btn-sm">+ New Newsletter</a>{% endif %}
 </div>
 {% if newsletters %}
+{% set readership = sp_readership('newsletter') %}
+{% for heading, status in [('Published','Published'),('Drafts','Draft'),('Archived','Archived')] %}
+{% set group = newsletters|selectattr('status','equalto',status)|list %}
+{% if group and (status != 'Draft' or may('promotion.manage')) %}
+<h3 style="font-size:14px;margin:18px 0 10px">{{ heading }} ({{ group|length }})</h3>
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">
-{% for n in newsletters %}
+{% for n in group %}
 <div class="card" style="border-top:3px solid var(--ct)">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
     <span class="mono" style="font-size:12px;color:var(--muted)">{{ n.ref_number }}</span>
@@ -19,17 +24,18 @@
   {% if n.issue_number %}<div style="font-size:12px;color:var(--muted)">Issue {{ n.issue_number }}</div>{% endif %}
   <p style="font-size:12px;color:var(--ink);line-height:1.5;margin:8px 0">{{ (n.summary or "")[:100] }}</p>
   <div style="font-size:12px;color:var(--muted);margin-bottom:10px">{{ n.author }} · {{ n.issue_date or n.created_at.strftime("%d %b %Y") }}</div>
+  {% with r = readership.get(n.id|string) %}{% include "safety_promo/_item_stats.html" %}{% endwith %}
   <div style="display:flex;gap:6px">
     <a href="/safety-promotion/newsletter/{{ n.id }}" class="btn btn-nav btn-sm">View</a>
-    <form method="POST" action="/delete/newsletter/{{ n.id }}" style="display:inline"
+    {% if may('promotion.manage') %}<form method="POST" action="/delete/newsletter/{{ n.id }}" style="display:inline"
           onsubmit="return confirm('Delete Newsletter {{ n.id }}?')">
       <button class="btn btn-sm" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-    </form>
-    {% if n.status=="Draft" %}
+    </form>{% endif %}
+    {% if may('promotion.manage') %}{% if n.status=="Draft" %}
     <form method="POST" action="/safety-promotion/newsletter/{{ n.id }}/publish" style="display:inline">
       <button class="btn btn-outline btn-sm">Publish</button>
     </form>
-    {% endif %}
+    {% endif %}{% endif %}
     {% if n.attachment %}
     <a href="/spi/evidence/{{ n.attachment }}" target="_blank" class="btn btn-outline btn-sm">📎</a>
     {% endif %}
@@ -37,6 +43,8 @@
 </div>
 {% endfor %}
 </div>
+{% endif %}
+{% endfor %}
 {% else %}
 <div class="card" style="text-align:center;padding:40px;border:2px dashed var(--border)">
   <div style="font-size:32px;margin-bottom:12px">📰</div>
