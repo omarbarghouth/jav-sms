@@ -724,6 +724,7 @@ class SafetySurvey(db.Model):
     target_count   = db.Column(db.Integer, default=0)
     response_count = db.Column(db.Integer, default=0)
     target_audience = db.Column(db.String(200))
+    attachment     = db.Column(db.String(200))   # uploaded file
     created_at     = db.Column(db.DateTime, default=datetime.utcnow)
     department     = db.relationship('Department', foreign_keys=[department_id], backref=db.backref("safety_survey_set", lazy=True))
 
@@ -3174,3 +3175,34 @@ class RAAssignment(db.Model):
     updated_at    = db.Column(db.DateTime, default=datetime.utcnow)
     assessment    = db.relationship('RiskAssessment', backref=db.backref(
         'assignment_rec', uselist=False, cascade='all, delete-orphan'))
+
+
+
+class SpPublication(db.Model):
+    """One row per published Safety Bulletin, Newsletter or Survey. Its existence means
+    the notification was already sent, so publishing again never notifies twice."""
+    __tablename__ = 'sp_publications'
+    id           = db.Column(db.Integer, primary_key=True)
+    content_type = db.Column(db.String(30), nullable=False)
+    content_id   = db.Column(db.String(50), nullable=False)
+    title        = db.Column(db.String(200))
+    published_at = db.Column(db.DateTime, default=datetime.utcnow)
+    published_by = db.Column(db.String(100))
+    due_at       = db.Column(db.DateTime)
+    notified_at  = db.Column(db.DateTime)              # empty for content published before tracking
+    backfilled   = db.Column(db.Boolean, default=False)
+    __table_args__ = (db.UniqueConstraint('content_type', 'content_id', name='uq_sp_publication'),)
+
+
+class SpAudience(db.Model):
+    """Who was targeted when the item was published (kept as it was on that day)."""
+    __tablename__ = 'sp_audience'
+    id              = db.Column(db.Integer, primary_key=True)
+    publication_id  = db.Column(db.Integer, db.ForeignKey('sp_publications.id'), nullable=False, index=True)
+    user_id         = db.Column(db.String(30), nullable=False)   # 'usr_3' or 'emp_5'
+    alt_user_id     = db.Column(db.String(30))                   # same person's employee profile
+    full_name       = db.Column(db.String(120))
+    department_id   = db.Column(db.Integer)
+    department_name = db.Column(db.String(120))
+    role            = db.Column(db.String(120))
+    __table_args__ = (db.UniqueConstraint('publication_id', 'user_id', name='uq_sp_audience'),)

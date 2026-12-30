@@ -3999,7 +3999,7 @@ def api_mobile_safety_acknowledge():
     ctype     = data.get('type', '').strip()
     cid       = str(data.get('id', '')).strip()
     uid       = str(identity.get('uid') or identity.get('user_id') or identity.get('id', ''))
-    full_name = data.get('full_name', identity.get('name', ''))
+    full_name = identity.get('name', '')      # never taken from the request
     device    = data.get('device_info', '')
 
     if not ctype or not cid:
@@ -4377,7 +4377,7 @@ def _content_exists(ctype, cid):
 
 
 # ── API: actionable alerts (Alerts tab) ───────────────────────────────────────
-_ALERT_TYPES = {'action_assigned', 'system'}
+_ALERT_TYPES = {'action_assigned', 'system', 'safety_promo'}
 
 @app.route('/api/mobile/alerts', methods=['GET'])
 @csrf.exempt
@@ -4437,7 +4437,7 @@ def api_mobile_alert_read(alert_id):
     if not data:
         return api_err('Unauthorized', 401)
     try:
-        uid_str = f"emp_{data['user_id']}"
+        uid_str = str(data['user_id'])          # already 'emp_5' or 'usr_3'
         n = EmployeeNotificationLog.query.filter_by(
             id=alert_id, employee_user_id=uid_str).first()
         if n and not n.is_read:
@@ -4460,7 +4460,7 @@ def api_mobile_notif_unread_count():
     uid, _, _, _ = _resolve_employee(data)
     if not uid:
         return api_err('Employee not found', 404)
-    user_id = f'emp_{uid}'
+    user_id = uid                              # already 'emp_5' or 'usr_3'
     # Count only actionable (Alerts tab) unread — not safety_promo informational
     count = EmployeeNotificationLog.query.filter(
         EmployeeNotificationLog.employee_user_id == user_id,
@@ -4778,6 +4778,8 @@ ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
 import ra_review
 ra_review.init_app(app, require_login)
+import safety_promo
+safety_promo.init_app(app, require_login, _fcm_send_multicast)
 import ra_import
 ra_import.init_app(app, require_login, get_tolerance)
 from printing import routes as printing_routes
@@ -9407,38 +9409,7 @@ def spi_unlink(link_id):
 @app.route('/safety-promotion')
 @require_login
 def safety_promotion():
-    def _safe(fn, default):
-        try: return fn()
-        except Exception as _ex:
-            db.session.rollback()
-            app.logger.warning('safety_promotion query failed: %s', _ex)
-            return default
-    bulletins   = _safe(lambda: SafetyBulletin.query.filter_by(status='Active').order_by(SafetyBulletin.created_at.desc()).limit(5).all(), [])
-    newsletters = _safe(lambda: SafetyNewsletter.query.filter_by(status='Published').order_by(SafetyNewsletter.created_at.desc()).limit(4).all(), [])
-    trainings   = _safe(lambda: Training.query.order_by(Training.created_at.desc()).limit(8).all(), [])
-    campaigns   = _safe(lambda: SafetyCampaign.query.filter_by(status='Active').order_by(SafetyCampaign.created_at.desc()).limit(4).all(), [])
-    lessons     = _safe(lambda: LessonLearned.query.order_by(LessonLearned.created_at.desc()).limit(4).all(), [])
-    surveys     = _safe(lambda: SafetySurvey.query.filter_by(status='Active').all(), [])
-    overdue_training = _safe(lambda: Training.query.filter_by(status='Expired').count(), 0)
-    due_soon    = _safe(lambda: Training.query.filter_by(status='Due Soon').count(), 0)
-    emails_sent = _safe(lambda: EmailLog.query.count(), 0)
-    dist_count  = _safe(lambda: DistributionList.query.filter_by(is_active=True).count(), 0)
-    avg_response_rate = 0
-    try:
-        surveyed = SafetySurvey.query.filter(SafetySurvey.target_count > 0).all()
-        if surveyed:
-            avg_response_rate = round(sum(
-                (s.response_count or 0) / s.target_count * 100 for s in surveyed
-            ) / len(surveyed), 1)
-    except Exception:
-        db.session.rollback()
-    return render_template('spi/safety_promotion.html',
-                           bulletins=bulletins, newsletters=newsletters,
-                           trainings=trainings, campaigns=campaigns,
-                           lessons=lessons, surveys=surveys,
-                           overdue_training=overdue_training, due_soon=due_soon,
-                           emails_sent=emails_sent, dist_count=dist_count,
-                           avg_response_rate=avg_response_rate)
+    return safety_promo.home()
 
 @app.route('/safety-promotion/bulletins')
 @require_login
@@ -9455,45 +9426,81 @@ def sp_bulletins():
 @require_login
 def new_bulletin():
     if request.method == 'POST':
-        f = request.form
         bid = new_id('SB')
-        ef = None
-        if 'attachment' in request.files:
-            att = request.files['attachment']
-            if att and att.filename and allowed_file(att.filename):
-                from werkzeug.utils import secure_filename
-                ef = f'{bid}_{secure_filename(att.filename)}'
-                storage.keep(att, ef, uploaded_by=session.get('admin_name', ''))
-        b = SafetyBulletin(id=bid, ref_number=f.get('ref_number',bid), title=f['title'],
-            bulletin_type=f.get('bulletin_type','Bulletin'), severity=f.get('severity','Information'),
-            department_id=int(f['department_id']) if f.get('department_id') else None,
-            issue_date=f.get('issue_date',datetime.now().strftime('%Y-%m-%d')),
-            content=f['content'], recommendations=f.get('recommendations',''),
-            issued_by=f.get('issued_by','Safety Department'), status='Active',
-            attachment=ef, linked_hazard_id=f.get('linked_hazard_id') or None)
+        b = SafetyBulletin(id=bid, status='Draft')
+        _bulletin_from_form(b)
         db.session.add(b); db.session.commit()
-        # Hook 8 — SPI Intelligence linkage for new safety bulletin
-        try:
-            _spi_link_event(
-                event_type    = 'safety_promo',
-                event_id      = bid,
-                event_title   = f['title'][:120],
-                department_id = int(f['department_id']) if f.get('department_id') else None,
-                category      = f.get('bulletin_type', 'Bulletin'),
-                severity      = f.get('severity', 'Information'),
-                extra_text    = f.get('content', '') + ' ' + f.get('recommendations', ''),
-                event_date    = f.get('issue_date', ''),
-            )
-        except Exception:
-            pass
-        push_notify_all(
-            f'🛡 Safety Bulletin: {f["title"]}',
-            f.get("recommendations") or f.get("content", "")[:100] or 'New safety bulletin published.',
-            'safety_promo', 'bulletin', bid)
-        flash(f'✓ Bulletin {bid} published.', 'success')
+        return _bulletin_saved(b)
+    return render_template('spi/sp_bulletin_form.html', now=datetime.utcnow(), b=None)
+
+
+@app.route('/safety-promotion/bulletin/<bid>/edit', methods=['GET','POST'])
+@require_login
+def sp_bulletin_edit(bid):
+    b = SafetyBulletin.query.get_or_404(bid)
+    if request.method == 'POST':
+        _bulletin_from_form(b)
+        db.session.commit()
+        return _bulletin_saved(b)
+    return render_template('spi/sp_bulletin_form.html', now=datetime.utcnow(), b=b)
+
+
+def _bulletin_from_form(b):
+    f = request.form
+    att = request.files.get('attachment')
+    if att and att.filename and allowed_file(att.filename):
+        from werkzeug.utils import secure_filename
+        b.attachment = f'{b.id}_{secure_filename(att.filename)}'
+        storage.keep(att, b.attachment, uploaded_by=session.get('admin_name', ''))
+    b.ref_number      = f.get('ref_number') or b.ref_number or b.id
+    b.title           = f['title']
+    b.bulletin_type   = f.get('bulletin_type', 'Bulletin')
+    b.severity        = f.get('severity', 'Information')
+    b.department_id   = int(f['department_id']) if f.get('department_id') else None
+    b.issue_date      = f.get('issue_date') or datetime.now().strftime('%Y-%m-%d')
+    b.content         = f['content']
+    b.recommendations = f.get('recommendations', '')
+    b.issued_by       = f.get('issued_by') or 'Safety Department'
+    b.linked_hazard_id = f.get('linked_hazard_id') or None
+
+
+def _bulletin_saved(b):
+    if request.form.get('action') == 'publish' and b.status == 'Draft':
+        return _bulletin_publish(b)
+    flash('✓ Bulletin saved.' if b.status != 'Draft' else '✓ Draft saved. Nobody was notified.', 'success')
+    return redirect(url_for('sp_bulletins'))
+
+
+def _bulletin_publish(b):
+    b.status = 'Active'
+    db.session.commit()
+    # Hook 8 — SPI Intelligence linkage for new safety bulletin
+    try:
+        _spi_link_event(
+            event_type    = 'safety_promo',
+            event_id      = b.id,
+            event_title   = b.title[:120],
+            department_id = b.department_id,
+            category      = b.bulletin_type,
+            severity      = b.severity,
+            extra_text    = (b.content or '') + ' ' + (b.recommendations or ''),
+            event_date    = b.issue_date,
+        )
+    except Exception:
+        pass
+    sent = safety_promo.publish('bulletin', b)
+    flash(f'✓ Bulletin {b.id} published. {sent} users notified.', 'success')
+    return redirect(url_for('sp_bulletins'))
+
+
+@app.route('/safety-promotion/bulletin/<bid>/publish', methods=['POST'])
+@require_login
+def sp_bulletin_publish(bid):
+    b = SafetyBulletin.query.get_or_404(bid)
+    if b.status != 'Draft':
+        flash('This bulletin is already published.', 'warning')
         return redirect(url_for('sp_bulletins'))
-    return render_template('spi/sp_bulletin_form.html',
-                           now=datetime.utcnow())
+    return _bulletin_publish(b)
 
 @app.route('/safety-promotion/bulletin/<bid>')
 @require_login
@@ -9535,6 +9542,8 @@ def sp_newsletter_new():
             author=f.get('author','Safety Department'), summary=f.get('summary',''),
             content=f.get('content',''), status=f.get('status','Draft'), attachment=ef)
         db.session.add(n); db.session.commit()
+        if n.status == 'Published':
+            safety_promo.publish('newsletter', n)
         flash(f'✓ Newsletter saved.', 'success')
         return redirect(url_for('sp_newsletters'))
     return render_template('spi/sp_newsletter_form.html',
@@ -9551,10 +9560,7 @@ def sp_newsletter_detail(nid):
 def sp_newsletter_publish(nid):
     n = SafetyNewsletter.query.get_or_404(nid)
     n.status = 'Published'; db.session.commit()
-    push_notify_all(
-        f'📰 New Newsletter: {n.title}',
-        n.summary or 'A new safety newsletter has been published.',
-        'safety_promo', 'newsletter', nid)
+    safety_promo.publish('newsletter', n)
     flash('✓ Newsletter published.', 'success')
     return redirect(url_for('sp_newsletters'))
 
@@ -9630,8 +9636,11 @@ def new_training():
         )
         db.session.add(t)
         db.session.commit()
-        # Notify the assigned employee
-        if t.employee_name:
+        # Notify the assigned employee, or the User Management account of that name
+        if t.employee_name and not Employee.query.filter(
+                db.func.lower(Employee.full_name) == t.employee_name.strip().lower()).first():
+            safety_promo.notify_training(t)
+        elif t.employee_name:
             push_notify_by_name(
                 t.employee_name,
                 f'📚 Training Assigned: {t.training_program}',
@@ -9873,6 +9882,7 @@ def sp_survey_new():
             pass
         db.session.add(s)
         db.session.commit()
+        _survey_file(s)
         flash('✓ Survey created successfully.', 'success')
         return redirect(f'/safety-promotion/survey/{s.id}')
     return render_template('spi/sp_survey_form.html',
@@ -9911,6 +9921,7 @@ def sp_survey_edit(sid):
         except Exception:
             pass
         db.session.commit()
+        _survey_file(s)
         flash('✓ Survey updated.', 'success')
         return redirect(f'/safety-promotion/survey/{sid}')
     try:
@@ -9921,15 +9932,20 @@ def sp_survey_edit(sid):
                            survey=s, questions_json=_j.dumps(questions_data),
                            departments=depts, now=datetime.utcnow())
 
+def _survey_file(survey):
+    att = request.files.get('attachment')
+    if att and att.filename and allowed_file(att.filename):
+        from werkzeug.utils import secure_filename
+        survey.attachment = f'SV{survey.id}_{secure_filename(att.filename)}'
+        storage.keep(att, survey.attachment, uploaded_by=session.get('admin_name', ''))
+        db.session.commit()
+
 @app.route('/safety-promotion/survey/<int:sid>/activate', methods=['POST'])
 @require_login
 def sp_survey_activate(sid):
     s = SafetySurvey.query.get_or_404(sid)
     s.status = 'Active'; db.session.commit()
-    push_notify_all(
-        f'📋 Safety Survey: {s.title}',
-        s.description or 'A new safety survey has been assigned to you. Please complete it.',
-        'safety_promo', 'survey', sid)
+    safety_promo.publish('survey', s)
     flash('✓ Survey activated.', 'success')
     return redirect('/safety-promotion/surveys')
 
@@ -10195,6 +10211,8 @@ def sp_newsletter_edit(nid):
                 storage.keep(att, fn, uploaded_by=session.get('admin_name', ''))
                 n.attachment = fn
         db.session.commit()
+        if n.status == 'Published':
+            safety_promo.publish('newsletter', n)
         flash('✓ Newsletter updated.', 'success')
         return redirect(url_for('sp_newsletter_detail', nid=nid))
     return render_template('spi/sp_newsletter_form.html', n=n, editing=True,
@@ -17836,6 +17854,7 @@ with app.app_context():
 
 def seed():
     db.create_all()
+    safety_promo.migrate()         # must precede any Safety Survey query
     _hazard_acceptance_migrate()   # must precede any Hazard query
     _user_profile_migrate()        # must precede any User query
     _audit_plan_migrate()          # audit plan columns
@@ -17867,6 +17886,11 @@ def seed():
     audit_module.number_existing_audits()
     rbac.migrate(app)
     task_module.backfill(app)
+    try:
+        safety_promo.record_existing()   # history for older content; sends nothing
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('could not record existing safety promotion content')
     with app.app_context():
         try:
             ra_assignment.fill_all_names()

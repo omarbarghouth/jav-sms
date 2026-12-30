@@ -15,7 +15,7 @@ import re
 from flask import abort, flash, g, has_request_context, jsonify, redirect, request, session, url_for
 
 from models import (db, User, Department, RbacRole, RbacUserRole, RbacOverride,
-                    RbacProfile, RbacDepartment, Action, SafetyNewsletter, SafetyCampaign,
+                    RbacProfile, RbacDepartment, Action, SafetyNewsletter, SafetySurvey, SafetyCampaign,
                     LessonLearned, SafetyBulletin)
 
 # ── Permission catalogue: (category, [(key, label, description)]) ────────────
@@ -478,6 +478,11 @@ POLICY = [
     *_module(r'/(documents|dms)', 'documents.view', 'documents.manage'),
     *_module('/docs-lib', 'library.view', 'library.manage'),
     # promotion and training
+    # every account is targeted by publications, so every account may read and confirm;
+    # the monitoring pages check the manager's department themselves
+    _r(r'/safety-promotion', '*', READ),
+    _r(r'/safety-promotion/(my|read/[^/]+/[^/]+|records(/export)?)', '*', READ),
+    _r(r'/safety-promotion/confirm/[^/]+/[^/]+', '*', WRITE),
     _r(r'/safety-promotion/survey/\d+/respond', 'promotion.view'),
     _r(r'/safety-promotion/training(/.*)?', 'training.manage'),
     _r(r'/safety-promotion/(distribution|email-log)(/.*)?', 'promotion.manage'),
@@ -552,7 +557,13 @@ def refresh_session():
 
 def file_allowed(name):
     """Uploaded files follow the record they belong to."""
-    for model in (SafetyNewsletter, SafetyCampaign, LessonLearned, SafetyBulletin):
+    for model, published in ((SafetyBulletin, ('Active', 'Archived')),
+                             (SafetyNewsletter, ('Published', 'Archived')),
+                             (SafetySurvey, ('Active', 'Closed'))):
+        rec = model.query.filter_by(attachment=name).first()
+        if rec is not None:                     # published to everyone; drafts to editors only
+            return rec.status in published or has('promotion.manage')
+    for model in (SafetyCampaign, LessonLearned):
         if model.query.filter_by(attachment=name).first():
             return has('promotion.view')
     action = Action.query.filter_by(evidence_filename=name).first()
