@@ -35,10 +35,11 @@
 </div>
 
 <!-- Stats row -->
-{% set active_count = employees|selectattr('is_active')|list|length %}
+{% set total_count = employees|length + accounts|length %}
+{% set active_count = employees|selectattr('is_active')|list|length + accounts|selectattr('u.is_active')|list|length %}
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
   <div class="em-stat">
-    <div class="num" style="color:var(--cy)">{{ employees|length }}</div>
+    <div class="num" style="color:var(--cy)">{{ total_count }}</div>
     <div class="lbl">Total Employees</div>
   </div>
   <div class="em-stat">
@@ -46,7 +47,7 @@
     <div class="lbl">Active</div>
   </div>
   <div class="em-stat">
-    <div class="num" style="color:var(--red)">{{ employees|length - active_count }}</div>
+    <div class="num" style="color:var(--red)">{{ total_count - active_count }}</div>
     <div class="lbl">Inactive</div>
   </div>
   <div class="em-stat">
@@ -60,6 +61,7 @@
   📱 <strong>Admin-managed profiles</strong> — All fields on this page are <strong>read-only in the Flutter app</strong>.
   Employees may only change their password, language, and notification preferences from their phones. Profile photos are managed exclusively by administrators on this page.
   Every change you make here syncs to the mobile app instantly on the employee's next screen load.
+  People marked <strong>User account</strong> come from User Management and are edited there.
 </div>
 
 <!-- Search + filter bar -->
@@ -86,7 +88,7 @@
 </div>
 
 <!-- Employee table -->
-{% if employees %}
+{% if employees or accounts %}
 <div class="card" style="padding:0;overflow:hidden">
   <table class="em-table" id="em-table">
     <thead>
@@ -154,6 +156,37 @@
               font-family:inherit;background:rgba(127,29,29,.15);color:var(--red);
               border:1px solid rgba(239,68,68,.3)" title="Delete employee">✕</button>
         </div>
+      </td>
+    </tr>
+    {% endfor %}
+    {% for a in accounts %}
+    {% set u = a.u %}
+    <tr class="em-row"
+        data-name="{{ (u.full_name or u.username)|lower }}"
+        data-id="{{ u.username|lower }}"
+        data-email="{{ (u.email or '')|lower }}"
+        data-dept="{{ u.department_id or '' }}"
+        data-status="{{ 'active' if u.is_active else 'inactive' }}">
+      <td style="font-size:12px;color:var(--muted)">User account</td>
+      <td>
+        <div style="font-weight:700;color:var(--text)">{{ u.full_name or u.username }}</div>
+        <div style="font-size:12px;color:var(--muted)">{{ u.username }}</div>
+        {% if u.email %}<div style="font-size:12px;color:var(--muted)">{{ u.email }}</div>{% endif %}
+      </td>
+      <td><div style="font-size:12px">{{ u.department.name if u.department else '—' }}</div></td>
+      <td style="font-size:12px;color:var(--muted)">—</td>
+      <td style="font-size:12px">{{ a.roles }}</td>
+      <td>
+        <span class="status-pill" style="
+          {% if u.is_active %}background:var(--bgrn);color:var(--grn){% else %}background:#fee2e2;color:var(--red){% endif %}">
+          {{ 'Active' if u.is_active else 'Inactive' }}
+        </span>
+      </td>
+      <td style="font-size:12px;color:var(--muted)">
+        {{ u.last_login.strftime('%d %b %Y') if u.last_login else 'Never' }}
+      </td>
+      <td>
+        {% if can_manage_users %}<a href="/admin/users/{{ u.id }}/edit" class="btn btn-sm btn-outline">Edit</a>{% endif %}
       </td>
     </tr>
     {% endfor %}
