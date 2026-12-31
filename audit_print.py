@@ -14,12 +14,12 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import CondPageBreak, Image, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import CondPageBreak, Image, KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from sqlalchemy import or_
 
 import audit_module as am
-from models import AuditChecklist, AuditFile, AuditQuestion, Department, User
+from models import Action, AuditAction, AuditChecklist, AuditFile, AuditQuestion, Department, User
 from printing.components import NOT_RECORDED, clean, d
 
 PAGE_W, PAGE_H = landscape(A4)
@@ -46,10 +46,10 @@ def P(value, style=CELL):
     return Paragraph(clean(text), style)
 
 
-def _table(rows, widths, style, repeat=0):
+def _table(rows, widths, style, repeat=0, kind=LongTable):
     # a row is only broken across pages when its text is too long to be moved whole
     long_text = any(len(getattr(cell, 'text', '')) > 900 for row in rows for cell in row)
-    t = LongTable(rows, colWidths=[w * mm for w in widths], repeatRows=repeat, splitByRow=1,
+    t = kind(rows, colWidths=[w * mm for w in widths], repeatRows=repeat, splitByRow=1,
                   splitInRow=int(long_text))
     t.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'), ('GRID', (0, 0), (-1, -1), 0.5, LINE),
                            ('LEFTPADDING', (0, 0), (-1, -1), 4), ('RIGHTPADDING', (0, 0), (-1, -1), 4),
@@ -65,21 +65,48 @@ def bar(text, dark=False):
 
 
 def section(title, *parts):
-    return [Spacer(1, 4 * mm), CondPageBreak(34 * mm), bar(title), *parts]
+    """A titled table; the title repeats on every page it continues onto.
+
+    A text too long for one page gets a table of its own, so it can run on across pages without gaps.
+    """
+    out, rows, style = [Spacer(1, 4 * mm), CondPageBreak(34 * mm)], [], []
+
+    def flush():
+        if rows:                                # Table, not LongTable: it measures the merged cells correctly
+            out.append(_table(rows[:], [38, 98.5, 38, 98.5], style[:], repeat=int(len(out) == 2), kind=Table))
+            rows.clear()
+            style.clear()
+
+    rows.append([Paragraph(clean(title), SECTION), '', '', ''])
+    style += [('SPAN', (0, 0), (-1, 0)), ('BACKGROUND', (0, 0), (-1, 0), BAND),
+              ('TOPPADDING', (0, 0), (-1, 0), 6), ('BOTTOMPADDING', (0, 0), (-1, 0), 8)]
+    for row in (row for part in parts for row in part):
+        if len(row) == 2 and len(row[1].text) > 900:
+            flush()
+            out.append(_table([row], [38, 235], [('BACKGROUND', (0, 0), (0, 0), HEAD)]))
+            continue
+        n = len(rows)
+        style.append(('BACKGROUND', (0, n), (0, n), HEAD))
+        if len(row) == 2:                       # label and full-width value
+            style.append(('SPAN', (1, n), (3, n)))
+            row = row + ['', '']
+        elif row[2]:
+            style.append(('BACKGROUND', (2, n), (2, n), HEAD))
+        rows.append(row)
+    flush()
+    return out
 
 
 def pairs(items):
     """Label / value fields, two to a row."""
-    items = list(items) + ([('', ' ')] if len(items) % 2 else [])
-    rows = [[P(a[0], LABEL) if a[0] else '', P(a[1]) if a[0] else '',
-             P(b[0], LABEL) if b[0] else '', P(b[1]) if b[0] else ''] for a, b in zip(items[::2], items[1::2])]
-    return _table(rows, [38, 98.5, 38, 98.5], [('BACKGROUND', (0, 0), (0, -1), HEAD),
-                                               ('BACKGROUND', (2, 0), (2, -1), HEAD)])
+    items = list(items) + ([('', '')] if len(items) % 2 else [])
+    return [[P(a[0], LABEL), P(a[1])] + ([P(b[0], LABEL), P(b[1])] if b[0] else ['', ''])
+            for a, b in zip(items[::2], items[1::2])]
 
 
 def fields(items):
     """Label / full-width value, for long text. Text is printed complete."""
-    return _table([[P(k, LABEL), P(v)] for k, v in items], [38, 235], [('BACKGROUND', (0, 0), (0, -1), HEAD)])
+    return [[P(k, LABEL), P(v)] for k, v in items]
 
 
 def grid(title, heads, rows, widths):
@@ -130,6 +157,42 @@ def _checklist_item(s, f):
         or q.filter_by(linked_finding_id=f.id).first()
 
 
+def _old_files(f):
+    """File names kept on the finding itself by the earlier audit screens."""
+    return '\n'.join(n.strip() for n in (f.evidence_files or '').split(',') if n.strip())
+
+
+def linked_actions(f):
+    """Action records that point to this finding. Findings from the current screens have none, so nothing prints."""
+    ref, out = f.finding_ref or f.id, []
+
+    def add(kind, a, top, texts):
+        texts = [(k, v) for k, v in texts if v]
+        out.extend(section(f'{ref} - {kind} {a.id}', pairs(top), *([fields(texts)] if texts else [])))
+
+    for a in Action.query.filter(or_(Action.id == f.linked_action_id, Action.linked_ref_id == f.id)) \
+            .order_by(Action.created_at, Action.id):
+        add('Linked action', a, [
+            ('Responsible person', a.owner), ('Due date', d(a.due_date)), ('Current status', a.status),
+            ('Priority', a.priority), ('Implementation date', d(a.implementation_date)),
+            ('Closed on', d(a.closed_date)), ('Closed by', a.closure_by), ('Verified by', a.verified_by),
+            ('Verification date', d(a.verified_date)), ('Effectiveness result', a.effectiveness)], [
+            ('Action description', a.description), ('Corrective action', a.corrective_description),
+            ('Implementation details', a.mitigation_description),
+            ('Supporting evidence', _join(a.evidence, a.evidence_filename)),
+            ('Verification comments', a.safety_review_notes), ('Effectiveness review', a.effectiveness_review),
+            ('Follow-up notes', a.follow_up_notes)])
+    for a in AuditAction.query.filter_by(finding_id=f.id).order_by(AuditAction.created_at, AuditAction.id):
+        add('Audit action', a, [
+            ('Action type', a.action_type), ('Responsible person', a.owner), ('Due date', d(a.due_date)),
+            ('Priority', a.priority), ('Current status', a.status), ('Closed on', d(a.closed_date)),
+            ('Verified by', a.verified_by), ('Verification date', d(a.verification_date)),
+            ('Effectiveness result', a.effectiveness)], [
+            ('Action description', a.description), ('Implementation details', a.implementation_notes),
+            ('Effectiveness review', a.effectiveness_notes), ('Reason reopened', a.reopen_reason)])
+    return out
+
+
 def finding_block(s, f):
     """Everything stored about one finding: detail, action, evidence, verification, closure and history."""
     item = _checklist_item(s, f)
@@ -166,10 +229,11 @@ def finding_block(s, f):
             ('Immediate correction', f.immediate_action),
             ('Corrective action', _join(f.corrective_action, f.longterm_action)),
             ('Preventive action', f.preventive_action)]))
+    out += linked_actions(f)
     out += section(f'{ref} - Documentation and implementation status', pairs([
         ('Auditor assessment', f.doc_impl or 'Not assessed'), ('Implementation status', f.impl_status)]), fields([
             ('Implementation description', f.action_description),
-            ('Supporting documentation', _names(_files(s.id, 'finding', f.id))),
+            ('Supporting documentation', _join(_names(_files(s.id, 'finding', f.id)), _old_files(f))),
             ('Verification comments', f.review_notes)]))
 
     files = _files(s.id, 'finding', f.id)
@@ -182,8 +246,8 @@ def finding_block(s, f):
                 data = x.data
                 iw, ih = ImageReader(io.BytesIO(data)).getSize()
                 k = min(150 * mm / iw, 95 * mm / ih, 1)
-                out += [Spacer(1, 3 * mm), P(f'Attachment: {x.filename}', LABEL),
-                        Image(io.BytesIO(data), width=iw * k, height=ih * k, hAlign='LEFT')]
+                out.append(KeepTogether([Spacer(1, 3 * mm), P(f'Attachment: {x.filename}', LABEL), Spacer(1, 1 * mm),
+                                         Image(io.BytesIO(data), width=iw * k, height=ih * k, hAlign='LEFT')]))
             except Exception:                                    # a damaged picture stays listed by name
                 out += [P(f'{x.filename}: the picture could not be shown.')]
 
@@ -192,7 +256,7 @@ def finding_block(s, f):
         ('Effectiveness result', f.effectiveness_result), ('Verified by', f.effectiveness_by),
         ('Verification date', d(f.effectiveness_date)), ('Closed by', f.closure_verified_by),
         ('Closure date', d(f.closure_date)), ('Final status', am.status_label(f))]), fields([
-            ('Submitted evidence', _names(files)),
+            ('Submitted evidence', _join(_names(files), _old_files(f))),
             ('Verification comments', f.review_notes),
             ('Returned with comments', f.revision_reason),
             ('Effectiveness review', f.effectiveness_notes),
@@ -201,10 +265,21 @@ def finding_block(s, f):
     return out
 
 
+def _standards(s, items):
+    """Every standard recorded for the audit: plan, audit and checklist lines, each named once."""
+    plan = s.plan
+    names = [plan.audit_criteria if plan else '', plan.standard if plan else '', s.standard]
+    names += [i.standard for i in items]
+    return ', '.join(dict.fromkeys(x for x in names if x))
+
+
 def audit_info(s):
+    plan = s.plan
+    form = ' / '.join(x for x in (am.setting('checklist_doc_ref'), am.setting('checklist_revision')) if x)
     month = f'{am.MONTHS[s.plan.month - 1]} {s.plan.year}' if s.plan and s.plan.month else ''
     title = s.title or f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
     return section('Audit information', pairs([
+        ('Company', am.setting('company_name')), ('Checklist document / revision', form),
         ('Audit reference', s.number or s.id), ('Audit title', title),
         ('Audit type', s.audit_type), ('Audited department', am.area_name(s)),
         ('Audited area', s.audited_area or am.area_name(s)), ('Location', s.location),
@@ -212,10 +287,14 @@ def audit_info(s):
         ('Actual audit date', d(s.actual_date)), ('Completion date', d(s.closure_date)),
         ('Lead auditor', s.lead_auditor), ('Participating auditors', s.audit_team),
         ('Auditee', am.user_name(s.responsible_id) if s.responsible_id else ''),
-        ('Audit status', am.display_status(s)),
-        ('Closing meeting', d(s.closing_meeting)), ('Audit result', s.audit_result),
+        ('Auditee contact', plan.auditee_contact if plan else ''),
+        ('Audit status', am.display_status(s)), ('Audit closed by', s.closed_by),
+        ('Opening meeting', d(s.opening_meeting)), ('Closing meeting', d(s.closing_meeting)),
+        ('Audit result', s.audit_result), ('Follow-up required', s.followup_required),
         ('Report issued', d(s.report_issued_date)), ('Issued by', s.report_issued_by)]), fields([
-            ('Applicable standards', s.standard), ('Scope', s.scope), ('Objectives', s.objectives),
+            ('Applicable standards and references', _standards(s, am.checklist_items(s))),
+            ('Audit scope', s.scope or (plan.scope if plan else '')),
+            ('Audit objectives', s.objectives or (plan.objectives if plan else '')),
             ('Audit summary', s.summary), ('Final remarks', s.final_remarks)]))
 
 
@@ -246,7 +325,7 @@ def opening_meeting(s):
 
 def signatures(rows):
     return grid('Signatures', ['Role', 'Name', 'Signature', 'Date'],
-                [[P(r), P(n), '', ''] for r, n in rows], [60, 90, 83, 40])
+                [[P(r), P(n), Spacer(1, 9 * mm), ''] for r, n in rows], [60, 90, 83, 40])
 
 
 def _blank(value):
@@ -287,9 +366,7 @@ def checklist_report(s, who):
                      P(answer), _blank(findings.get(i.linked_finding_id) or by_item.get(i.id))])
 
     month = f'{am.MONTHS[plan.month - 1]} {plan.year}' if plan and plan.month else ''
-    standards = [plan.audit_criteria if plan else '', plan.standard if plan else '', s.standard]
-    standards += [i.standard for i in items]
-    standards = ', '.join(dict.fromkeys(x for x in standards if x))
+    standards = _standards(s, items)
     title = s.title or f'{s.audit_type or ""} audit - {am.area_name(s)}'.strip()
     company = am.setting('company_name')
     doc_ref, revision = am.setting('checklist_doc_ref'), am.setting('checklist_revision')
@@ -352,7 +429,7 @@ def _canvas(title, subtitle, right, foot):
             self.drawString(MARGIN, top - 10 * mm, title)
             self.drawString(MARGIN, top - 14 * mm, subtitle)
             for n, line in enumerate(right):
-                self.drawRightString(PAGE_W - MARGIN, top - (8 + 4 * n) * mm, line)
+                self.drawRightString(PAGE_W - MARGIN, top - (8 + 4 * n - 2 * (len(right) > 3)) * mm, line)
             box_x, box_y, box_w, box_h = MARGIN + W / 3 + 2 * mm, top - 20 * mm, W / 3 - 4 * mm, 19.5 * mm
             self.saveState()
             clip = self.beginPath()
@@ -397,14 +474,16 @@ def finding_report(s, f, who):
         story += checklist_block(s, [item], 'Original checklist item')
     else:                                       # a finding raised without a checklist line keeps its copy
         story += section('Original checklist item', fields([
-            ('Reference', f.question_ref), ('Question', f.question_text), ('Requirement text', f.official_text)]))
+            ('Section / category', f.category), ('Reference', f.question_ref or f.standard_ref),
+            ('Checklist question', f.question_text), ('Requirement text', f.official_text or f.requirement),
+            ('Objective evidence', f.evidence), ('Auditor comment', f.auditor_comment)]))
     story += finding_block(s, f)
     story += signatures([('Lead auditor', f.sig_auditor or s.lead_auditor),
                          ('Responsible manager', f.sig_dept_manager
                           or (am.user_name(f.responsible_id) if f.responsible_id else '')),
                          ('Safety / Quality manager', f.sig_safety_manager or '')])
-    return _build(story, 'Audit Finding Report', f'{s.number or s.id} - {am.area_name(s)}',
-                  [f'Report {ref}', _issue(s), f'Printed: {d(datetime.utcnow())}'],
+    return _build(story, 'Audit Finding Report', am.setting('company_name') or f'{s.number or s.id} - {am.area_name(s)}',
+                  [f'Report {ref}', f'Audit {s.number or s.id}', _issue(s), f'Printed: {d(datetime.utcnow())}'],
                   f'{ref} | {s.number or s.id} | printed by {who} | AviaS')
 
 
@@ -430,6 +509,6 @@ def audit_report(s, who):
                          ('Responsible manager', am.user_name(s.responsible_id) if s.responsible_id else ''),
                          ('Quality manager', qm_user.full_name if qm_user else ''),
                          ('Accountable manager', am_user.full_name if am_user else '')])
-    return _build(story, 'Audit Report', f'{s.number or s.id} - {am.area_name(s)}',
+    return _build(story, 'Audit Report', am.setting('company_name') or f'{s.number or s.id} - {am.area_name(s)}',
                   [f'Report {s.number or s.id}', _issue(s), f'Printed: {d(datetime.utcnow())}'],
                   f'{s.number or s.id} | printed by {who} | AviaS')
