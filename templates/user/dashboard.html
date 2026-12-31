@@ -127,7 +127,7 @@
           {% elif r.status == 'Under Review' %}
             <span style="color:var(--amber);font-weight:700">Review</span>
           {% else %}
-            <span style="color:var(--blue);font-weight:700">{{ r.status or 'Filed' }}</span>
+            <span style="color:var(--blue);font-weight:700">{{ report_label(r.status, True) }}</span>
           {% endif %}
         </span>
       </div>

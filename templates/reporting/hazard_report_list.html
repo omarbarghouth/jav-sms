@@ -35,10 +35,10 @@
 <!-- Status pipeline -->
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px">
   {% for label, count, color, st in [
-    ('Submitted', submitted, 'var(--amber)', 'Submitted'),
-    ('Under Assessment', under_assessment, 'var(--blue)', 'Under Assessment'),
-    ('Actioned', actioned, '#7c3aed', 'Actioned'),
-    ('Closed', closed, 'var(--green)', 'Closed'),
+    ('Awaiting review', counts['new'], 'var(--amber)', 'new'),
+    ('In progress', counts['progress'], 'var(--blue)', 'progress'),
+    ('Ready to close', counts['ready'], '#7c3aed', 'ready'),
+    ('Closed or rejected', counts['closed'], 'var(--green)', 'closed'),
   ] %}
   <a href="/hazard-reports?status={{ st }}{% if type_f %}&type={{ type_f }}{% endif %}"
      style="background:var(--card);border:1px solid var(--border);border-left:4px solid {{ color }};
@@ -76,8 +76,8 @@
 
   <select name="status" onchange="this.form.submit()">
     <option value="">All Statuses</option>
-    {% for s in ['Submitted','Under Assessment','Actioned','Closed'] %}
-    <option {% if stat_f==s %}selected{% endif %}>{{ s }}</option>
+    {% for v, t in [('new','Awaiting review'),('progress','In progress'),('ready','Ready to close'),('closed','Closed or rejected')] %}
+    <option value="{{ v }}" {% if stat_f==v %}selected{% endif %}>{{ t }}</option>
     {% endfor %}
   </select>
 
@@ -141,71 +141,11 @@
           </td>
           <td style="font-size:12px;font-family:'B612 Mono',monospace">{{ r.date or '—' }}</td>
           <td>
-            {% if r.status == 'Submitted' %}<span class="badge b-yellow b-dot">Submitted</span>
-            {% elif r.status == 'Under Assessment' %}<span class="badge b-blue b-dot">Under Assessment</span>
-            {% elif r.status == 'Actioned' %}<span class="badge b-purple b-dot">Actioned</span>
-            {% elif r.status == 'Closed' %}<span class="badge b-green b-dot">Closed</span>
-            {% else %}<span class="badge b-gray">{{ r.status }}</span>{% endif %}
+            <span class="badge {{ report_badge(states[r.id].status) }} b-dot">{{ report_label(states[r.id].status) }}</span>
           </td>
           <td style="white-space:nowrap">
             <a href="/hazard-reports/{{ r.id }}" class="btn btn-nav btn-sm">View →</a>
             <a href="/pdf/hazard-report/{{ r.id }}" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy);margin-left:4px" title="Export ICAO PDF">PDF</a>
-            {% if r.status in ('Awaiting Closure', 'Awaiting Safety Approval') %}
-            <button type="button"
-              onclick="document.getElementById('closure-modal-{{ r.id }}').style.display='flex'"
-              style="background:var(--fill-amb);color:#fff;border:none;cursor:pointer;
-                font-family:inherit;font-weight:700;padding:6px 14px;border-radius:2px;
-                font-size:12px">
-              ✓ Approve Closure
-            </button>
-            <!-- Safety Closure Modal -->
-            <div id="closure-modal-{{ r.id }}"
-              style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
-                z-index:9999;align-items:center;justify-content:center;padding:20px">
-              <div style="background:var(--solid);border:1px solid var(--ct);border-radius:2px;
-                padding:24px;max-width:480px;width:100%">
-                <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:4px">
-                  Safety Closure Approval
-                </div>
-                <div style="font-size:12px;color:rgba(240,244,255,.6);margin-bottom:16px">
-                  Occurrence: <strong style="color:var(--cy)">{{ r.id }}</strong> —
-                  {{ r.generic_hazard or r.description|truncate(40) }}
-                </div>
-                <div style="background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);
-                  border-radius:2px;padding:10px 14px;font-size:12px;color:#fed7aa;margin-bottom:14px">
-                  ⚠ You are about to officially close this occurrence.
-                  This confirms that all corrective actions have been verified effective
-                  and the safety risk has been adequately mitigated.
-                </div>
-                <form method="POST" action="/hazard-report/{{ r.id }}/safety-closure">
-                  <div style="margin-bottom:14px">
-                    <label style="font-size:12px;font-weight:700;color:rgba(240,244,255,.6);
-                      text-transform:none;letter-spacing:0;display:block;margin-bottom:5px">
-                      Closure Notes (optional)
-                    </label>
-                    <textarea name="closure_notes" rows="3"
-                      style="width:100%;background:rgba(255,255,255,.06);border:1.5px solid var(--ct);
-                        border-radius:2px;padding:10px 12px;color:#fff;font-family:inherit;
-                        font-size:13px;resize:vertical"
-                      placeholder="Mitigation verified effective. Corrective action implemented..."></textarea>
-                  </div>
-                  <div style="display:flex;gap:10px;justify-content:flex-end">
-                    <button type="button"
-                      onclick="document.getElementById('closure-modal-{{ r.id }}').style.display='none'"
-                      style="padding:9px 18px;border-radius:2px;border:1.5px solid var(--ct);
-                        background:transparent;color:rgba(240,244,255,.6);font-family:inherit;
-                        font-weight:700;cursor:pointer">Cancel</button>
-                    <button type="submit"
-                      style="padding:9px 18px;border-radius:2px;border:none;
-                        background:linear-gradient(135deg,var(--fill-grn),var(--fill-grn));color:#fff;
-                        font-family:inherit;font-weight:800;cursor:pointer">
-                      Confirm Safety Closure
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-            {% endif %}
             <form method="POST" action="/delete/hazard-report/{{ r.id }}" style="display:inline"
                   onsubmit="return confirm('Delete {{ r.id }}?')">
               <input type="hidden" name="return_url" value="/hazard-reports"/>

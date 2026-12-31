@@ -89,13 +89,13 @@
       </td>
       <td style="padding:10px 14px">
         <div style="display:flex;gap:6px;align-items:center">
-          {% if r.status == 'Submitted' %}
+          {% if r.status not in ('Closed','Rejected') %}
           <form method="POST" action="/admin/reports/voluntary/{{ r.id }}/review" style="display:inline">
             <button type="submit" onclick="event.stopPropagation()"
               style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
               cursor:pointer;font-family:inherit;background:var(--blue-bg);
               color:var(--blue);border:1.5px solid var(--blue-border)">
-              Mark Reviewing
+              Review
             </button>
           </form>
           {% endif %}
@@ -174,13 +174,13 @@
       </td>
       <td style="padding:10px 14px">
         <div style="display:flex;gap:6px">
-          {% if r.status == 'Submitted' %}
+          {% if r.status not in ('Closed','Rejected') %}
           <form method="POST" action="/admin/reports/confidential/{{ r.id }}/review" style="display:inline">
             <button type="submit"
               style="padding:4px 10px;border-radius:2px;font-size:12px;font-weight:700;
               cursor:pointer;font-family:inherit;background:var(--blue-bg);
               color:var(--blue);border:1.5px solid var(--blue-border)">
-              Mark Reviewing
+              Review
             </button>
           </form>
           {% endif %}

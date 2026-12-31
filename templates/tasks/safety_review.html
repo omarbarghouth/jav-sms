@@ -2,9 +2,27 @@
 {% block title %}Safety Review{% endblock %}
 {% block content %}{% include "auditm/_style.html" %}
 <div class="au-head">
-  <div><h2 style="margin:0">Safety Review</h2><div class="au-muted">Mitigations submitted by Responsible Managers and waiting for your decision</div></div>
+  <div><h2 style="margin:0">Safety Review</h2><div class="au-muted">Everything waiting for your decision</div></div>
   <div>{% if wanted %}<a class="btn btn-sm" href="/safety-review">Show all ({{ total }})</a>{% endif %}</div>
 </div>
+
+{% set waiting, ready, missing = report_queue() %}
+{% if not wanted %}
+<div class="au-card" style="border-left:4px solid var(--amb)"><h3>Reports awaiting Safety review ({{ waiting|length + missing|length }})</h3><div class="au-body">
+  {% for r in waiting %}<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)">
+    <span><a href="/hazard-reports/{{ r.id }}">{{ r.id }}</a> · {{ r.report_type or 'Hazard Report' }} · {{ (r.generic_hazard or r.description or '')[:70] }}
+      <span class="au-muted">{{ r.date }}</span></span>
+    <a class="btn btn-primary btn-sm" href="/hazard-reports/{{ r.id }}">Review</a></div>{% endfor %}
+  {% for kind, ref, o in missing %}<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)">
+    <span>{{ ref }} · {{ 'ASR' if kind == 'asr' else kind|title }} <span class="au-muted">{{ o.date }} · saved earlier without a review record</span></span>
+    <form method="POST" action="/safety-review/register/{{ kind }}/{{ ref }}"><button class="btn btn-sm" type="submit">Start review</button></form></div>{% endfor %}
+  {% if not waiting and not missing %}<div class="au-muted">No report is waiting.</div>{% endif %}
+</div></div>
+{% if ready %}<div class="au-card" style="border-left:4px solid var(--vio)"><h3>Reports ready to close ({{ ready|length }})</h3><div class="au-body">
+  {% for r in ready %}<div style="font-size:13px;margin-bottom:4px"><a href="/hazard-reports/{{ r.id }}">{{ r.id }}</a> · {{ r.report_type or 'Hazard Report' }} · {{ (r.generic_hazard or '')[:70] }}</div>{% endfor %}
+</div></div>{% endif %}
+<h3 style="margin:16px 0 8px">Mitigations</h3>
+{% endif %}
 
 {% for i in items %}{% set a = i.action %}
 <div class="au-card" id="{{ a.id }}" style="border-left:4px solid var({{ '--cy' if i.kind=='submitted' else '--red' }})">

@@ -38,11 +38,11 @@
       </td>
       <td>
         {% if r.status in ('Closed','Safety Closure') %}
-          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>
+          <span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ report_label(r.status, True) }}</span>
         {% elif r.status == 'Under Review' %}
-          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ r.status }}</span>
+          <span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>{{ report_label(r.status, True) }}</span>
         {% else %}
-          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Filed' }}</span>
+          <span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ report_label(r.status, True) }}</span>
         {% endif %}
       </td>
       <td><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a></td>

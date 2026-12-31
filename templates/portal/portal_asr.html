@@ -52,9 +52,10 @@
 
     <div class="sec">Reporter Information</div>
     <div class="g2">
-      <div class="fg"><label>Filed By *</label><input type="text" name="filed_by" required placeholder="Name / ID"/></div>
-      <div class="fg"><label>Position *</label>
-        <select name="position" required>
+      <div class="fg"><label>Filed By (optional)</label><input type="text" name="filed_by" placeholder="Leave blank to stay anonymous"/></div>
+      <div class="fg"><label>Position (optional)</label>
+        <select name="position">
+          <option value="">Prefer not to say</option>
           <option>Captain</option><option>First Officer</option><option>Flight Engineer</option><option>Cabin Crew</option><option>Air Traffic Controller</option><option>Ground Engineer</option><option>Dispatcher</option><option>Other</option>
         </select></div>
     </div>

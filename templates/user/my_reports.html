@@ -52,7 +52,7 @@
       <span class="rep-date">{{ r.date_filed or '—' }}</span>
       <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% elif r.status == 'Safety Closure' %}ops-blue{% else %}ops-blue{% endif %}">
         <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
-        {{ r.status or 'Filed' }}
+        {{ report_label(r.status, True) }}
       </span>
       <a href="/hazard-reports/{{ r.id }}" class="rep-view">View →</a>
     </div>
@@ -76,7 +76,7 @@
       <span class="rep-date">{{ r.date or '—' }}</span>
       <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% else %}ops-blue{% endif %}">
         <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
-        {{ r.status or 'Submitted' }}
+        {{ report_label(r.status, True) }}
       </span>
       <a href="/asr/{{ r.id }}/print" class="rep-view">View →</a>
     </div>
@@ -100,7 +100,7 @@
       <span class="rep-date">{{ r.date or '—' }}</span>
       <span class="ops-chip {% if r.status == 'Closed' %}ops-green{% elif r.status == 'Under Review' %}ops-amber{% else %}ops-blue{% endif %}">
         <span class="ops-dot {% if r.status == 'Closed' %}ops-dot-green{% elif r.status == 'Under Review' %}ops-dot-amber{% else %}ops-dot-blue{% endif %}"></span>
-        {{ r.status or 'Submitted' }}
+        {{ report_label(r.status, True) }}
       </span>
     </div>
     {% endfor %}

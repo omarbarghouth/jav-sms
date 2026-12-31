@@ -1,253 +1,145 @@
 {% extends "base.html" %}
-{% block title %}{{ rep.id }} — Hazard Report{% endblock %}
+{% block title %}{{ rep.id }} — Safety Report{% endblock %}
 {% block content %}
+{% set st = flow.state %}{% set d = flow.review %}
+{% set open = st.status not in ('Closed','Rejected') %}
 
-<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
-  <a href="/hazard-reports" style="color:var(--muted);font-size:13px">← All Hazard Reports</a>
-  <div style="display:flex;gap:8px">
-    <a href="/hazard-reports/{{ rep.id }}/print" target="_blank"
-       class="btn btn-nav" style="background:var(--fill-grn)">Print Report</a>
-    <a href="/pdf/hazard-report/{{ rep.id }}?view=1" target="_blank"
-       class="btn btn-sm" style="background:var(--solid);color:#c9a84c;border:1.5px solid var(--cy)" title="This report as a PDF">PDF report</a>
-    <a href="/pdf/integrated/hazard-report/{{ rep.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#fff" title="Report, assessment, actions, evidence, reviews and closure in one PDF">Full record PDF</a>
-    {% if rep.hazard_id %}
-    <a href="/hazard-log/{{ rep.hazard_id }}"
-       class="btn btn-outline">⚠ View Hazard →</a>
-    {% endif %}
+<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <a href="/hazard-reports" style="color:var(--muted);font-size:13px">← All reports</a>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a href="/hazard-reports/{{ rep.id }}/print" target="_blank" class="btn btn-nav">Print</a>
+    <a href="/pdf/hazard-report/{{ rep.id }}?view=1" target="_blank" class="btn btn-sm btn-outline">PDF report</a>
+    <a href="/pdf/integrated/hazard-report/{{ rep.id }}?view=1" target="_blank" class="btn btn-sm btn-outline" title="Report, assessment, actions, evidence, reviews and closure in one PDF">Full record PDF</a>
   </div>
 </div>
 
-<!-- Header card -->
-<div class="card" style="padding:18px 22px;margin-bottom:18px;
-            border-left:4px solid
-            {% if rep.reporter_severity=='Critical' %}var(--red)
-            {% elif rep.reporter_severity=='High' %}var(--amb)
-            {% else %}var(--ct){% endif %}">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+<!-- Header: one status, one next step -->
+<div class="card" style="padding:18px 22px">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
     <div>
-      <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--muted);margin-bottom:4px">
-        Hazard Report
-      </div>
-      <div style="font-size:22px;font-weight:800;color:var(--ink);margin-bottom:4px">
-        {{ rep.generic_hazard or 'Untitled Report' }}
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <span class="ctrl-num">{{ rep.id }}</span>
-        <span class="badge
-          {% if rep.classification=='Operational' %}b-blue
-          {% elif rep.classification=='Technical' %}b-purple
-          {% elif rep.classification=='Human Factors' %}b-orange
-          {% elif rep.classification=='Environmental' %}b-green
-          {% else %}b-gray{% endif %}">
-          {{ rep.classification or '—' }}
-        </span>
-        {% if rep.status=='Closed' %}<span class="badge b-green">Closed</span>
-        {% elif rep.status=='Actioned' %}<span class="badge b-purple">Actioned</span>
-        {% elif rep.status=='Under Assessment' %}<span class="badge b-blue">Under Assessment</span>
-        {% else %}<span class="badge b-yellow">Submitted</span>{% endif %}
-      </div>
+      <div class="au-muted" style="font-size:12px;color:var(--muted)">{{ rep.report_type or 'Hazard Report' }} · <span class="mono">{{ rep.id }}</span></div>
+      <div style="font-size:21px;font-weight:800;color:var(--ink)">{{ rep.generic_hazard or 'Untitled report' }}</div>
     </div>
-    <div style="text-align:right;font-size:12px;color:var(--muted)">
-      <div>📅 {{ rep.date or '—' }}</div>
-      <div>📍 {{ rep.location or '—' }}</div>
-      <div>👤 {{ rep.reporter or 'Anonymous' }}</div>
-      <div style="font-size:12px;margin-top:4px">Submitted: {{ rep.created_at.strftime('%d %b %Y %H:%M') }}</div>
-    </div>
+    <div><span class="badge {{ report_badge(st.status) }}" style="font-size:13px;padding:5px 12px">{{ report_label(st.status, not flow.safety) }}</span></div>
   </div>
+  <div style="margin-top:10px;font-size:13.5px"><strong>Next step:</strong> {{ st.next }}</div>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start">
 
-  <!-- LEFT: Full report details -->
   <div>
     <div class="card">
-      <div class="card-title">Report Details</div>
+      <div class="card-title">Report</div>
       <table style="font-size:13px;width:100%">
-        <tr>
-          <td style="color:var(--muted);padding:6px 0;width:130px;vertical-align:top">Department</td>
-          <td>{{ rep.department.name if rep.department else '—' }}</td>
-        </tr>
-        <tr>
-          <td style="color:var(--muted);padding:6px 0">Date</td>
-          <td>{{ rep.date or '—' }}</td>
-        </tr>
-        <tr>
-          <td style="color:var(--muted);padding:6px 0">Location</td>
-          <td>{{ rep.location or '—' }}</td>
-        </tr>
-        <tr>
-          <td style="color:var(--muted);padding:6px 0">Category</td>
-          <td>{{ rep.classification or '—' }}</td>
-        </tr>
-        <tr>
-          <td style="color:var(--muted);padding:6px 0;vertical-align:top">Full Description</td>
-          <td style="line-height:1.7">{{ rep.description or '—' }}</td>
-        </tr>
+        {% for k, v in [('Submitted', rep.created_at.strftime('%d %b %Y %H:%M') if rep.created_at else ''),
+                        ('Occurrence date', rep.date), ('Location', rep.location),
+                        ('Department', rep.department.name if rep.department else ''),
+                        ('Reporter', 'Protected' if rep.report_type == 'Confidential' else (rep.reporter or 'Anonymous')),
+                        ('Category', rep.classification), ('Description', rep.description),
+                        ('Possible consequences', rep.consequences), ('Immediate action', rep.immediate_action),
+                        ("Reporter's suggestion", rep.suggested_mitigation),
+                        ("Reporter's severity view", rep.reporter_severity)] if v %}
+        <tr><td style="color:var(--muted);padding:5px 10px 5px 0;width:150px;vertical-align:top">{{ k }}</td>
+            <td style="line-height:1.6;white-space:pre-wrap">{{ v }}</td></tr>
+        {% endfor %}
       </table>
     </div>
 
-    {% if rep.consequences or rep.immediate_action or rep.suggested_mitigation %}
+    {% set o = flow.original %}
+    {% if o %}
     <div class="card">
-      <div class="card-title">Additional Information</div>
-      {% if rep.consequences %}
-      <div style="margin-bottom:14px">
-        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Potential Consequences</div>
-        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.consequences }}</p>
-      </div>
-      {% endif %}
-      {% if rep.immediate_action %}
-      <div style="margin-bottom:14px">
-        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Immediate Action Taken</div>
-        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.immediate_action }}</p>
-      </div>
-      {% endif %}
-      {% if rep.suggested_mitigation %}
-      <div>
-        <div style="font-size:12px;font-weight:700;text-transform:none;color:var(--muted);margin-bottom:4px">Reporter's Suggestion</div>
-        <p style="font-size:13px;color:var(--ink);line-height:1.6">{{ rep.suggested_mitigation }}</p>
-      </div>
-      {% endif %}
-    </div>
-    {% endif %}
-
-    <!-- Reporter severity perception -->
-    {% if rep.reporter_severity %}
-    <div class="card">
-      <div class="card-title">Reporter's Severity Perception</div>
-      <div style="display:flex;align-items:center;gap:12px">
-        <span style="font-size:32px;font-weight:800;
-          color:{% if rep.reporter_severity=='Critical' %}var(--red){% elif rep.reporter_severity=='High' %}var(--red){% elif rep.reporter_severity=='Medium' %}var(--amb){% else %}var(--grn){% endif %}">
-          {{ rep.reporter_severity }}
-        </span>
-        <span style="font-size:12px;color:var(--muted)">
-          This is the reporter's personal perception.<br>
-          Actual risk level is determined by the Safety Department.
-        </span>
-      </div>
+      <div class="card-title">Original {{ rep.report_type }} report</div>
+      <table style="font-size:13px;width:100%">
+        {% if rep.report_type == 'ASR' %}
+          {% set rows = [('Reference', o.id), ('Flight', o.flight_no), ('Route', (o.route_from or '') ~ ' - ' ~ (o.route_to or '')),
+                         ('Aircraft', (o.aircraft_type or '') ~ ' ' ~ (o.registration or '')), ('Flight phase', o.flight_phase),
+                         ('Description', o.event_description), ('Action taken', o.action_taken)] %}
+        {% else %}
+          {% set rows = [('Reference', o.ref_number), ('Kind', o.report_type), ('Position', o.position), ('Description', o.description),
+                         ('Consequences', o.consequences), ('Suggestion', o.suggestion)] %}
+        {% endif %}
+        {% for k, v in rows if v and v|trim not in ('', '-') %}
+        <tr><td style="color:var(--muted);padding:5px 10px 5px 0;width:120px;vertical-align:top">{{ k }}</td>
+            <td style="line-height:1.6;white-space:pre-wrap">{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+      {% if rep.report_type == 'ASR' %}<a href="/asr/{{ o.id }}" class="btn btn-outline btn-sm" style="margin-top:8px">Full ASR form</a>{% endif %}
     </div>
     {% endif %}
   </div>
 
-  <!-- RIGHT: Linked SMS records -->
   <div>
-    <!-- Linked Hazard -->
-    <div class="card">
-      <div class="card-title">SMS Integration</div>
-      {% if hazard %}
-      <div style="border:1.5px solid var(--amb);border-radius:2px;padding:14px;margin-bottom:12px">
-        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--amb);margin-bottom:6px">
-          ⚠ Linked Hazard Record
-        </div>
-        <a href="/hazard-log/{{ hazard.id }}" class="mono"
-           style="color:var(--cy);font-size:13px;font-weight:700">{{ hazard.id }}</a>
-        <div style="font-size:12px;color:var(--ink);margin-top:5px">
-          {{ hazard.generic_hazard or '—' }}
-        </div>
-        <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
-          {% if hazard.risks %}
-          {% set r = hazard.risks[0] %}
-          <span style="font-size:15px;font-weight:800;font-family:'B612 Mono',monospace;
-            color:{% if r.initial_tolerance=='INTOLERABLE' %}var(--red){% elif r.initial_tolerance=='TOLERABLE' %}var(--amb){% else %}var(--grn){% endif %}">
-            {{ r.initial_risk_index }}
-          </span>
-          <span class="badge {% if r.initial_tolerance=='INTOLERABLE' %}b-red{% elif r.initial_tolerance=='TOLERABLE' %}b-yellow{% else %}b-green{% endif %}">
-            {{ r.initial_tolerance }}
-          </span>
-          {% elif hazard.status != 'Closed' %}
-          <span class="badge b-yellow">Awaiting Risk Assessment</span>
-          {% endif %}
-        </div>
-        <div style="margin-top:10px;font-size:12px">
-          Status:
-          <strong style="color:{% if hazard.status=='Open' %}var(--amb){% elif hazard.status in ('Actioned','Awaiting Safety Approval') %}var(--cy){% elif hazard.status in ('Controlled','Closed') %}var(--grn){% else %}var(--sub){% endif %}">
-            {% if hazard.status=='Awaiting Safety Approval' %}Actioned{% else %}{{ hazard.status }}{% endif %}
-          </strong>
-        </div>
-        <a href="/hazard-log/{{ hazard.id }}" class="btn btn-outline btn-sm" style="margin-top:10px">
-          Open Hazard →
-        </a>
-      </div>
-      {% else %}
-      <div style="background:var(--p2);border-radius:2px;padding:12px;font-size:13px;color:var(--muted);text-align:center">
-        No hazard record linked yet.
-      </div>
-      {% endif %}
-
-      <!-- Risk Assessment -->
-      {% if ra %}
-      <div style="border:1.5px solid var(--vio);border-radius:2px;padding:12px;margin-bottom:12px">
-        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--vio);margin-bottom:5px">
-          Risk Assessment
-        </div>
-        <a href="/risk-assessments/{{ ra.id }}" class="mono"
-           style="color:var(--cy);font-size:12px">{{ ra.control_number or ra.id }}</a>
-        <div style="font-size:12px;color:var(--muted);margin-top:3px">
-          {{ ra.status }} · REV{{ ra.revision or 0 }}
-        </div>
-        <a href="/risk-assessments/{{ ra.id }}" class="btn btn-outline btn-sm" style="margin-top:8px">
-          Open RA →
-        </a>
-      </div>
-      {% endif %}
-
-      <!-- Actions -->
-      {% if actions %}
-      <div style="border:1.5px solid var(--cy);border-radius:2px;padding:12px">
-        <div style="font-size:12px;font-weight:800;text-transform:none;color:var(--cy);margin-bottom:8px">
-          Linked Actions ({{ actions|length }})
-        </div>
-        {% for a in actions %}
-        <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;
-                    display:flex;justify-content:space-between;align-items:center">
-          <div>
-            <span class="mono" style="font-size:12px;color:var(--muted)">{{ a.id }}</span>
-            <div style="color:var(--ink);margin-top:1px">{{ (a.description or '—')[:50] }}</div>
-          </div>
-          {% if a.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
-          {% elif a.status=='Overdue' %}<span class="badge b-red" style="font-size:12px">Overdue</span>
-          {% elif a.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
-          {% else %}<span class="badge b-yellow" style="font-size:12px">Open</span>{% endif %}
-        </div>
-        {% endfor %}
-        <a href="/actions?source=Hazard+Report" class="btn btn-outline btn-sm" style="margin-top:8px">
-          View All Actions →
-        </a>
-      </div>
-      {% endif %}
-
-      <!-- No SMS links yet -->
-      {% if not hazard and not ra and not actions %}
-      <div style="text-align:center;padding:14px 0">
-        <div style="color:var(--muted);font-size:13px;margin-bottom:12px">
-          This report has not yet been assessed by the Safety Department.
-        </div>
-        <a href="/hazard-log" class="btn btn-outline btn-sm">Go to Hazard Log →</a>
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- Update status -->
-    <div class="card">
-      <div class="card-title">Update Report Status</div>
-      <form method="POST" action="/hazard-reports/{{ rep.id }}/update-status"
-            style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
-        <div class="fg" style="margin:0;flex:1">
-          <label>Status</label>
-          <select name="status">
-            {% for s in ['Submitted','Under Assessment','Actioned','Closed'] %}
-            <option {% if rep.status==s %}selected{% endif %}>{{ s }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="fg">
-          <label>Notes</label>
-          <textarea name="notes" rows="3" placeholder="Assessment notes…">{{ rep.notes or '' }}</textarea>
-        </div>
-        <div style="display:flex;gap:8px;justify-content:flex-end">
-          <button type="submit" class="btn btn-nav">Save Changes</button>
-        </div>
+    <!-- Safety decision -->
+    {% if flow.safety and open %}
+    <div class="card" style="border-left:4px solid var(--amb)">
+      <div class="card-title">{{ 'Change the decision' if d else 'Safety decision' }}</div>
+      {% if d %}<details><summary style="cursor:pointer;font-size:13px">{{ 'Risk assessment required' if d.ra_required else 'No risk assessment required' }} · {{ d.decided_by }}</summary>{% endif %}
+      <form method="POST" action="/hazard-reports/{{ rep.id }}/decision">
+        <label style="display:block;margin:8px 0"><input type="radio" name="choice" value="required" required/> Accept: a risk assessment is required</label>
+        <label style="display:block;margin:8px 0"><input type="radio" name="choice" value="not_required"/> Accept: a risk assessment is <strong>not</strong> required</label>
+        {% if not d %}<label style="display:block;margin:8px 0"><input type="radio" name="choice" value="reject"/> Reject the report</label>{% endif %}
+        <div class="fg"><label>Reason (required for "not required" and "reject")</label><textarea name="reason" rows="3"></textarea></div>
+        <button type="submit" class="btn btn-nav btn-sm">Record decision</button>
       </form>
+      {% if d %}</details>{% endif %}
     </div>
+    {% endif %}
+
+    <!-- Linked records -->
+    <div class="card">
+      <div class="card-title">Linked records</div>
+      <div style="font-size:13px;margin-bottom:10px">Hazard:
+        {% if hazard %}<a href="/hazard-log/{{ hazard.id }}" class="mono">{{ hazard.id }}</a>{% else %}none{% endif %}</div>
+      <div style="font-size:13px;margin-bottom:10px">Risk assessment:
+        {% if ra %}<a href="/risk-assessments/{{ ra.id }}" class="mono">{{ ra.control_number or ra.id }}</a> · {{ ra.status }}
+        {% elif flow.required %}required, not created
+          {% if open and hazard and may('risk.create') %}<a href="/hazard-log/{{ hazard.id }}/start-ra" class="btn btn-sm btn-nav" style="margin-left:8px">Create risk assessment</a>{% endif %}
+        {% elif flow.required is sameas false %}not required
+        {% else %}not decided{% endif %}</div>
+      <div style="font-size:13px">Actions ({{ actions|length }}):</div>
+      {% for a in actions %}
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px">
+        <span><a href="/actions/{{ a.id }}" class="mono">{{ a.id }}</a> {{ (a.description or '')[:60] }}
+          <span style="color:var(--muted)">{{ a.sag_member or a.owner or '' }}</span></span>
+        <span class="badge {{ 'b-green' if a.status=='Closed' else 'b-yellow' }}">{{ a.status }}</span>
+      </div>
+      {% else %}<div style="font-size:12.5px;color:var(--muted)">No actions.</div>{% endfor %}
+      {% if open and d and hazard and may('hazard.assign') %}
+      <a href="/hazard-log/{{ hazard.id }}" class="btn btn-outline btn-sm" style="margin-top:10px">Assign an action (on the hazard)</a>
+      {% endif %}
+    </div>
+
+    <!-- Closure -->
+    {% if flow.safety and open and d %}
+    <div class="card" style="border-left:4px solid var({{ '--red' if flow.blockers else '--green' }})">
+      <div class="card-title">Close the report</div>
+      {% if flow.blockers %}
+      <div style="font-size:13px">It cannot be closed yet:</div>
+      <ul style="font-size:13px;margin:8px 0 0 18px;line-height:1.7">{% for b in flow.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% else %}
+      <form method="POST" action="/hazard-report/{{ rep.id }}/safety-closure">
+        <div class="fg"><label>Closure notes</label><textarea name="closure_notes" rows="3"></textarea></div>
+        {% if flow.required and hazard and not hazard.risk_accepted_by %}
+        <label style="display:block;margin-bottom:10px;font-size:13px"><input type="checkbox" name="accept_risk" value="1" required/> I accept the residual risk</label>
+        {% endif %}
+        <button type="submit" class="btn btn-nav btn-sm">Close report</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if flow.history %}
+    <div class="card">
+      <div class="card-title">Decision history</div>
+      {% for h in flow.history %}
+      <div style="font-size:12.5px;padding:6px 0;border-bottom:1px solid var(--border)">
+        {{ h.decided_at.strftime('%d %b %Y %H:%M') }} UTC · <strong>{{ h.decided_by }}</strong> ·
+        {% if h.decision == 'accepted' %}accepted, risk assessment {{ 'required' if h.ra_required else 'not required' }}{% else %}{{ h.decision }}{% endif %}
+        {% if h.reason and (flow.safety or h.decision != 'closed') %}<div style="color:var(--muted)">{{ h.reason }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
   </div>
 </div>
 
