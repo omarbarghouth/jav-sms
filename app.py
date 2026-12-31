@@ -6565,7 +6565,7 @@ def new_action():
     pre = {
         'source':           request.args.get('source', ''),
         'hazard_id':        request.args.get('hazard_id', ''),
-        'linked_ref_id':    request.args.get('linked_ref_id', ''),
+        'linked_ref_id':    request.args.get('linked_ref_id') or request.args.get('ref', ''),
         'return_url':       request.args.get('return_url', url_for('actions')),
         'spi_id':           request.args.get('spi_id', ''),
         'spi_alert_level':  request.args.get('spi_alert_level', ''),
@@ -7126,6 +7126,7 @@ def investigation_detail(iid):
         db.session.rollback()
     return render_template('investigation/investigation_detail.html',
         inv=inv, actions=actions, timeline=timeline,
+        assignable_users=User.query.filter(User.is_active.is_(True)).order_by(User.full_name).all(),
         lifecycle_stages=LIFECYCLE_STAGES,
         occurrence_categories=OCCURRENCE_CATEGORIES,
         departments=Department.query.order_by(Department.name).all(),
@@ -7219,6 +7220,35 @@ def advance_investigation(iid):
     db.session.commit()
     flash(f'✓ Investigation advanced to "{nxt}".', 'success')
     return redirect(url_for('investigation_detail', iid=iid))
+
+@app.route('/investigations/<iid>/assign-action', methods=['POST'])
+@require_login
+def investigation_assign_action(iid):
+    """Give one corrective action of this investigation to a person. They get it in My Tasks."""
+    inv  = Investigation.query.get_or_404(iid)
+    back = redirect(url_for('investigation_detail', iid=iid))
+    text = request.form.get('description', '').strip()
+    due  = request.form.get('due_date', '').strip()
+    user = db.session.get(User, request.form.get('assign_user_id', type=int) or 0)
+    if inv.status == 'Closed':
+        flash('This investigation is closed.', 'error')
+        return back
+    if not (text and due and user and user.is_active):
+        flash('Write the action, choose the person and set a due date.', 'error')
+        return back
+    name = user.full_name or user.username
+    priority = request.form.get('priority')
+    a = Action(id=new_id('ACT'), source='Investigation', linked_ref_id=inv.id, hazard_id=inv.hazard_id or None,
+               description=text, owner=name, sag_member=name, department_id=user.department_id or inv.department_id,
+               due_date=due, priority=priority if priority in ('High', 'Medium', 'Low') else 'Medium',
+               status='Open', assigned_by=session.get('admin_name', ''), mitigation_status='Pending')
+    db.session.add(a)
+    db.session.commit()
+    sync_report_status(a.hazard_id)
+    db.session.commit()
+    flash(f'✓ Action {a.id} assigned to {name}.', 'success')
+    return back
+
 
 @app.route('/investigations/<iid>/close', methods=['POST'])
 @require_login
@@ -16083,7 +16113,7 @@ def confidential_report_print(rid):
 @require_login
 def investigation_print(iid):
     inv = Investigation.query.get_or_404(iid)
-    return render_template('investigation/investigation_print.html', inv=inv)
+    return redirect(url_for('pdf_route_investigation', inv_id=inv.id, view=1))
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -16342,13 +16372,7 @@ def pdf_route_asr(asr_id):
 @app.route('/pdf/investigation/<inv_id>')
 @require_login
 def pdf_route_investigation(inv_id):
-    if not _PDF_ENGINE:
-        return _pdf_unavailable()
-    inv       = Investigation.query.get_or_404(inv_id)
-    hazard    = Hazard.query.get(inv.hazard_id) if inv.hazard_id else None
-    actions   = Action.query.filter_by(hazard_id=inv.hazard_id).all() if inv.hazard_id else []
-    pdf_bytes = pdf_investigation(inv, hazard, actions, generated_by=_gen_by())
-    return _pdf_response(pdf_bytes, f'INV-{inv_id}.pdf')
+    return printing_routes.single('investigation', inv_id)
 
 
 # ── 4. RISK ASSESSMENT PDF ──────────────────────────────────────────

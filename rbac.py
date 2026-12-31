@@ -460,6 +460,7 @@ POLICY = [
     _r(r'/actions(/.*)?', 'actions.view_own|actions.view_department'),
     # investigations
     _r(r'/investigations/new', 'investigation.create'),
+    _r(r'/investigations/' + ID + '/assign-action', 'actions.create'),
     _r(r'/investigations/' + ID + '/close', 'investigation.close'),
     *_module('/investigations', 'investigation.view', 'investigation.edit'),
     # change
