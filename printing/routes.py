@@ -3,11 +3,11 @@ import io
 
 from flask import abort, flash, redirect, request, send_file, session, url_for
 
-from models import db, Action, ASRReport, Hazard, HazardReport, RiskAssessment
+from models import db, Action, ASRReport, Hazard, HazardReport, Investigation, RiskAssessment
 from . import layouts, records
 
 KINDS = {'hazard-report': HazardReport, 'asr': ASRReport, 'hazard': Hazard, 'risk-assessment': RiskAssessment,
-         'action': Action}
+         'action': Action, 'investigation': Investigation}
 
 
 def _user():
@@ -34,7 +34,8 @@ def _start(kind, rid):
 
 def single(kind, rid):
     rec = _start(kind, rid)
-    make = {'hazard-report': layouts.hazard_report, 'asr': layouts.air_safety_report, 'risk-assessment': layouts.assessment,
+    make = {'hazard-report': layouts.hazard_report, 'asr': layouts.air_safety_report,
+            'investigation': layouts.investigation, 'risk-assessment': layouts.assessment,
             'action': layouts.corrective_action}[kind]
     ref = getattr(rec, 'control_number', None) or rec.id
     return _send(make(rec, _user()), str(ref))

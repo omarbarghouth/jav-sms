@@ -9,7 +9,7 @@ import ra_assignment
 import ra_responsibilities
 import report_workflow
 import risk_register
-from models import db, ActionHistory, ASRReport, Department, HazardReport, TaskEvent
+from models import db, Action, ActionHistory, ASRReport, Department, HazardReport, InvestigationEvent, TaskEvent
 from . import evidence as ev
 from . import records
 from .components import (CYAN, CTL, INK, MARGIN, NOT_RECORDED, S, SUB, LINE, NIGHT, GOLD, MARK, W, WL,
@@ -369,6 +369,51 @@ def air_safety_report(asr, user):
     story += [subsection('', 'Sign-off'), signoff([('Captain', asr.captain or '', ''), ('Safety review', '', 'Safety Manager'),
                                                    ('Accountable Executive', '', 'Accountable Executive')])]
     return build(Meta(asr.id, 'Air safety report', dep, RESTRICTED, stamp(), user), story)
+
+
+def investigation(inv, user):
+    found = Action.query.filter_by(linked_ref_id=inv.id).order_by(Action.created_at).all()
+    actions = [a for a in found if records.may_open(a)]
+    items = ev.collect(actions=actions)
+    status = inv.status or 'Open'
+    story = [title_block('Safety investigation report', inv.title or 'Safety investigation', status),
+             fields([('Reference', mono(inv.id)), ('Classification', inv.classification),
+                     ('Stage', inv.lifecycle_stage), ('Department', department(inv)),
+                     ('Investigator', inv.investigator), ('Date of occurrence', d(inv.date_of_occurrence)),
+                     ('Location', inv.location), ('Occurrence category', inv.occurrence_category),
+                     ('Aircraft type', inv.aircraft_type), ('Registration', inv.aircraft_reg),
+                     ('Flight phase', inv.phase_of_flight), ('Target close date', d(inv.target_close_date)),
+                     ('Linked report', mono(inv.linked_report_id) if inv.linked_report_id else 'None'),
+                     ('Hazard', mono(inv.hazard_id) if inv.hazard_id else 'None'),
+                     ('Authority notified', 'Yes' if inv.authority_notified else 'No'),
+                     ('Notification reference', inv.notification_ref)]),
+             section(1, 'What happened'), narrative('Description', inv.description),
+             section(2, 'Analysis')]
+    story += [narrative(f'Why {n}', getattr(inv, f'why{n}')) for n in range(1, 6) if getattr(inv, f'why{n}')]
+    story += [narrative('Root cause', inv.root_cause)]
+    story += [narrative(label, value) for label, value in (
+        ('Human factors', inv.human_factors), ('Technical factors', inv.technical_factors),
+        ('Organisational factors', inv.organizational_factors), ('Environmental factors', inv.environmental_factors),
+        ('Contributing factors', inv.contributing_factors)) if value]
+    story += [section(3, 'Findings and recommendations'),
+              narrative('Findings', inv.final_findings or inv.findings),
+              narrative('Recommendations', inv.recommendations), section(4, 'Corrective actions')]
+    story += table(['Reference', 'Action', 'Responsible', 'Due', 'Status'],
+                   [[mono(a.id), a.description, manager_of(a) or NOT_RECORDED, d(a.due_date) or NOT_RECORDED,
+                     Status(action_status(a))] for a in actions], [20, 36, 18, 12, 14],
+                   empty='No action has been assigned.' if len(found) == len(actions) else 'Actions are not included: no access.')
+    story += evidence_table(items, 'Files', with_record=True)
+    events = InvestigationEvent.query.filter_by(investigation_id=inv.id).order_by(InvestigationEvent.created_at).all()
+    story += table(['Date and time', 'Event', 'By', 'Note'],
+                   [[d(e.created_at, True), f'Stage: {e.to_stage}' if e.event_type == 'stage_advance'
+                     else (e.event_type or '').replace('_', ' ').capitalize(), e.performed_by or NOT_RECORDED, e.note or '—']
+                    for e in events], [20, 28, 18, 34], caption='Timeline', empty='No history is recorded.')
+    if status == 'Closed':
+        story += [fields([('Closed on', d(inv.closed_date)), ('Closed by', inv.closed_by)])]
+    story += [subsection('', 'Sign-off'),
+              signoff([('Investigator', inv.investigator or '', ''), ('Safety review', '', 'Safety Manager'),
+                       ('Accountable Executive', '', 'Accountable Executive')])]
+    return build(Meta(inv.id, 'Safety investigation report', department(inv), RESTRICTED, stamp(), user), story)
 
 
 # ── Risk assessment ──────────────────────────────────────────────────────────
