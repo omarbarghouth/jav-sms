@@ -453,6 +453,7 @@ POLICY = [
     _r(r'/quick-link', 'documents.manage|hazard.edit|audit.manage'),
     # actions
     _r(r'/safety-review(/.*)?', 'tasks.view_all'),
+    _r(r'/manager-portal', 'tasks.submit', READ),     # the page itself requires a managed department
     _r(r'/actions/new', 'actions.create'),
     _r(r'/actions/' + ID + '/update', 'actions.view_own|actions.view_department|actions.edit'),
     _r(r'/actions(/.*)?', 'actions.view_own|actions.view_department'),

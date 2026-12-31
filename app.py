@@ -4825,6 +4825,8 @@ ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
 import ra_review
 ra_review.init_app(app, require_login)
+import manager_portal
+manager_portal.init_app(app, require_login)
 import safety_promo
 safety_promo.init_app(app, require_login, _fcm_send_multicast, _get_identity, api_ok, api_err)
 import ra_import
