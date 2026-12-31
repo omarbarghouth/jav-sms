@@ -175,7 +175,11 @@ _db_opts = {'pool_pre_ping': True, 'pool_recycle': 280, 'pool_timeout': 20}
 if 'postgresql' in _db_url or 'postgres' in _db_url:
     _db_opts['connect_args'] = {'connect_timeout': 10}
 app.config['SQLALCHEMY_ENGINE_OPTIONS'] = _db_opts
-app.secret_key = os.environ.get('SECRET_KEY', 'sms-dev-only-change-in-prod')
+# Never a key written in the code. Without SECRET_KEY a random one is used, so web
+# sessions end whenever the server restarts.
+app.secret_key = os.environ.get('SECRET_KEY') or os.urandom(32)
+if not os.environ.get('SECRET_KEY'):
+    app.logger.warning('SECRET_KEY is not set: using a temporary key.')
 # IMPORTANT: Set a strong SECRET_KEY env var in production (Render dashboard)
 
 # ── Session / cookie security ──────────────────────────────────────────────────
@@ -476,18 +480,19 @@ def admin_required(f):
     return decorated
 
 def seed_admin():
-    """Create default admin account if no users exist."""
-    if User.query.count() == 0:
-        admin = User(
-            username     = 'admin',
-            password_hash= hash_pw('Jordan@SMS2026'),
-            full_name    = 'Safety Manager',
-            role         = 'admin',
-            is_active    = True,
-        )
-        db.session.add(admin)
-        db.session.commit()
-        app.logger.info("✅ Default admin account created.")
+    """First start only: create 'admin' with the password from ADMIN_INITIAL_PASSWORD.
+    No password is written in the code or in the logs."""
+    if User.query.count():
+        return
+    password = os.environ.get('ADMIN_INITIAL_PASSWORD', '')
+    if len(password) < 12:
+        app.logger.warning('No accounts yet. Set ADMIN_INITIAL_PASSWORD (12 characters or more) '
+                           'and restart to create the first administrator.')
+        return
+    db.session.add(User(username='admin', password_hash=hash_pw(password),
+                        full_name='System Administrator', role='admin', is_active=True))
+    db.session.commit()
+    app.logger.info('First administrator account created.')
 
 # ─── SEED DATABASE ────────────────────────────────────────────────────────────
 def seed():
@@ -2268,9 +2273,45 @@ def _verify_token(token):
             db.session.delete(row)
             db.session.commit()
             return None
+        if not _account_active(row.user_id):
+            return None
         return {'user_id': row.user_id, 'username': row.username}
     except Exception:
         return None
+
+
+def _account_active(uid):
+    kind, _, num = str(uid).partition('_')
+    model = {'emp': Employee, 'usr': User}.get(kind)
+    account = db.session.get(model, int(num)) if model and num.isdigit() else None
+    return bool(account and account.is_active)
+
+
+def _revoke_access(uid, keep=None):
+    """End an account's mobile sign-ins and stop its push notifications.
+    keep = the token of the device making the change, which stays signed in."""
+    tokens = ApiToken.query.filter(ApiToken.user_id == uid)
+    if keep:
+        tokens = tokens.filter(ApiToken.token != keep)
+    tokens.delete(synchronize_session=False)
+    if not keep:
+        DeviceToken.query.filter(DeviceToken.user_id == uid).delete(synchronize_session=False)
+
+
+def _revoke_on_change(mapper, connection, account):
+    """Any path that deactivates or deletes an account ends its sign-ins."""
+    state = db.inspect(account)
+    if account not in state.session.deleted and account.is_active:
+        return
+    uid = ('emp_' if isinstance(account, Employee) else 'usr_') + str(account.id)
+    for model in (ApiToken, DeviceToken):
+        if db.inspect(connection).has_table(model.__tablename__):
+            connection.execute(model.__table__.delete().where(model.__table__.c.user_id == uid))
+
+
+for _model in (Employee, User):
+    for _event in ('after_update', 'after_delete'):
+        db.event.listen(_model, _event, _revoke_on_change)
 
 # NOTE: _token_store removed — tokens now persisted in api_tokens table
 
@@ -2892,6 +2933,7 @@ def api_mobile_profile_change_password():
             return api_err('Current password is incorrect', 403)
         emp.password_hash = generate_password_hash(new_pw)
         emp.password_changed_at = datetime.utcnow()
+        _revoke_access(f'emp_{emp.id}', keep=token)
         db.session.commit()
         return api_ok({}, 'Password changed successfully')
     except Exception as e:
@@ -3323,6 +3365,7 @@ def api_admin_employees_reset_password(emp_id):
     try:
         emp.password_hash       = generate_password_hash(new_pw)
         emp.password_changed_at = datetime.utcnow()
+        _revoke_access(f'emp_{emp.id}')
         db.session.commit()
         return api_ok({}, 'Password reset successfully')
     except Exception as e:
@@ -4678,6 +4721,7 @@ def admin_employee_reset_pw(eid):
         flash('Password must be at least 6 characters.', 'error')
         return redirect(url_for('admin_employees'))
     emp.password_hash = hash_pw(new_pw)
+    _revoke_access(f'emp_{emp.id}')
     db.session.commit()
     flash(f'✓ Password reset for {emp.full_name}.', 'success')
     return redirect(url_for('admin_employees'))
@@ -11460,6 +11504,7 @@ def require_sag(f):
 
 
 @app.route('/sag-login', methods=['GET', 'POST'])
+@limiter.limit('10 per minute', methods=['POST'])
 @csrf.exempt
 def sag_login():
     if is_sag_logged_in():
