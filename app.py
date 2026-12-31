@@ -5898,11 +5898,30 @@ def hazard_report_list():
         type_f=type_f,
         dept_f=dept_f, cat_f=cat_f, stat_f=stat_f, q_f=q_f)
 
+def _open_by_original_number(number):
+    """Some links carry the number of the original report (for example ASR-SMS-04)."""
+    original = (db.session.get(ASRReport, number)
+                or VoluntaryReport.query.filter_by(ref_number=number).first()
+                or ConfidentialReport.query.filter_by(ref_number=number).first())
+    if original is None:
+        from flask import abort
+        abort(404)
+    copy = report_workflow.copy_of(original)
+    if copy is not None:
+        return redirect(url_for('hazard_report_detail', rid=copy.id))
+    if isinstance(original, ASRReport):
+        return redirect(url_for('asr_view', asr_id=original.id))
+    flash('This report has not been reviewed yet. Open it from the Reports Inbox.', 'info')
+    return redirect('/admin/reports')
+
+
 @app.route('/hazard-reports/<rid>')
 @require_login
 def hazard_report_detail(rid):
     """Full detail view for a single hazard report."""
-    rep    = HazardReport.query.get_or_404(rid)
+    rep    = db.session.get(HazardReport, rid)
+    if rep is None:
+        return _open_by_original_number(rid)
     hazard = Hazard.query.get(rep.hazard_id) if rep.hazard_id else None
     ra     = report_workflow.assessment(rep)
     actions = report_workflow.actions(rep)
@@ -7183,10 +7202,10 @@ def advance_investigation(iid):
     elif nxt == 'Closed':
         inv.status = 'Closed'
     # Notify investigation lead if set
-    if inv.lead_investigator:
+    if inv.investigator:
         push_notify_by_name(
-            inv.lead_investigator,
-            f'🔍 Investigation Update: {inv.ref_number or inv.id}',
+            inv.investigator,
+            f'🔍 Investigation Update: {inv.id}',
             f'Stage advanced to "{nxt}". Please review the investigation.',
             'system', 'investigation', iid)
     evt = InvestigationEvent(
@@ -7195,7 +7214,7 @@ def advance_investigation(iid):
         from_stage=prev,
         to_stage=nxt,
         note=note,
-        performed_by=session.get('username','system'))
+        performed_by=session.get('admin_user','system'))
     db.session.add(evt)
     db.session.commit()
     flash(f'✓ Investigation advanced to "{nxt}".', 'success')
@@ -7209,20 +7228,21 @@ def close_investigation(iid):
     if inv.status == 'Closed':
         flash('Investigation is already closed.', 'info')
         return redirect(url_for('investigation_detail', iid=iid))
+    prev = inv.lifecycle_stage
     final_findings = request.form.get('final_findings', '')
     from datetime import date
     inv.status          = 'Closed'
     inv.lifecycle_stage = 'Closed'
     inv.final_findings  = final_findings
     inv.closed_date     = date.today().isoformat()
-    inv.closed_by       = session.get('username', 'unknown')
+    inv.closed_by       = session.get('admin_user', 'unknown')
     evt = InvestigationEvent(
         investigation_id=iid,
         event_type='closure',
-        from_stage=inv.lifecycle_stage,
+        from_stage=prev,
         to_stage='Closed',
         note=final_findings or 'Investigation closed.',
-        performed_by=session.get('username','system'))
+        performed_by=session.get('admin_user','system'))
     db.session.add(evt)
     db.session.commit()
     # ── AVI Hook: Investigation closure → verify recommendation effectiveness ──
@@ -7258,7 +7278,7 @@ def notify_investigation(iid):
         from_stage=inv.lifecycle_stage,
         to_stage=inv.lifecycle_stage,
         note=f'Authority notified. Ref: {inv.notification_ref}',
-        performed_by=session.get('username','system'))
+        performed_by=session.get('admin_user','system'))
     db.session.add(evt)
     db.session.commit()
     flash('✓ Regulatory notification recorded.', 'success')
@@ -16023,11 +16043,11 @@ def hazard_log_excel():
 @app.route('/hazard-reports/<rep_id>/print')
 @require_login
 def hazard_report_print(rep_id):
-    rep    = HazardReport.query.get_or_404(rep_id)
-    hazard = Hazard.query.get(rep.hazard_id) if rep.hazard_id else None
-    ra     = RiskAssessment.query.filter_by(hazard_id=rep.hazard_id).first() if rep.hazard_id else None
-    return render_template('reporting/hazard_report_print.html', rep=rep, hazard=hazard, ra=ra,
-                           get_tolerance=get_tolerance)
+    rep = HazardReport.query.get_or_404(rep_id)
+    asr = report_workflow.original(rep) if rep.report_type == 'ASR' else None
+    if asr is not None:
+        return redirect(url_for('pdf_route_asr', asr_id=asr.id, view=1))
+    return redirect(url_for('pdf_route_hazard_report', rid=rep.id, view=1))
 
 # ─── 4. ASR PRINT ─────────────────────────────────────────────────────────────
 @app.route('/asr/<asr_id>')
@@ -16042,7 +16062,7 @@ def asr_view(asr_id):
 @require_login
 def asr_print(asr_id):
     asr = ASRReport.query.get_or_404(asr_id)
-    return render_template('reporting/asr_print.html', asr=asr)
+    return redirect(url_for('pdf_route_asr', asr_id=asr.id, view=1))
 
 # ─── 5. VOLUNTARY REPORT PRINT ────────────────────────────────────────────────
 @app.route('/admin/reports/voluntary/<int:rid>/print')
@@ -16315,15 +16335,7 @@ def pdf_route_hazard_report(rid):
 @app.route('/pdf/asr/<asr_id>')
 @require_login
 def pdf_route_asr(asr_id):
-    if not _PDF_ENGINE:
-        return _pdf_unavailable()
-    asr       = ASRReport.query.get_or_404(asr_id)
-    # ASRReport.hazard_id links directly to Hazard (no separate report_id field)
-    hazard    = Hazard.query.get(asr.hazard_id) if asr.hazard_id else None
-    hr        = HazardReport.query.filter_by(hazard_id=asr.hazard_id).first() if asr.hazard_id else None
-    actions   = Action.query.filter_by(hazard_id=asr.hazard_id).all() if asr.hazard_id else []
-    pdf_bytes = pdf_asr_report(asr, hazard, hr, actions, generated_by=_gen_by())
-    return _pdf_response(pdf_bytes, f'ASR-{asr_id}.pdf')
+    return printing_routes.single('asr', asr_id)
 
 
 # ── 3. INVESTIGATION PDF ────────────────────────────────────────────────────

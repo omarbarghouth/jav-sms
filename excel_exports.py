@@ -146,21 +146,21 @@ def export_investigation_register(investigations):
     wb, ws = _make_workbook("Investigation Register")
     cols = [
         ("Reference", 18), ("Title", 40), ("Type", 18), ("Status", 16),
-        ("Severity", 12), ("Department", 20), ("Lead Investigator", 22),
+        ("Severity", 12), ("Department", 20), ("Investigator", 22),
         ("Occurrence Date", 16), ("Opened Date", 14), ("Closed Date", 14),
         ("Root Cause", 30),
     ]
     row = _write_header(ws, "Investigation Register", "Safety Investigation Register", cols)
     for i, inv in enumerate(investigations):
         _write_row(ws, row, [
-            inv.ref_number or inv.id,
+            inv.id,
             inv.title or "—",
-            inv.investigation_type or "—",
+            inv.classification or "—",
             inv.status or "—",
-            inv.severity or "—",
+            inv.severity_index or "—",
             inv.department.name if hasattr(inv, "department") and inv.department else "—",
-            inv.lead_investigator or "—",
-            inv.occurrence_date or "—",
+            inv.investigator or "—",
+            inv.date_of_occurrence or "—",
             inv.created_at.strftime("%Y-%m-%d") if inv.created_at else "—",
             inv.closed_date or "—",
             (inv.root_cause or "—")[:100],
@@ -176,20 +176,20 @@ def export_hazard_register(hazards):
     wb, ws = _make_workbook("Hazard Register")
     cols = [
         ("Hazard ID", 16), ("Description", 40), ("Status", 16),
-        ("Source", 18), ("Department", 20), ("Reporter", 20),
-        ("Reported Date", 14), ("Risk Level", 14),
+        ("Source", 18), ("Department", 20), ("Owner", 20),
+        ("Reported Date", 14), ("Risk Index", 14),
     ]
     row = _write_header(ws, "Hazard Register", "Identified Hazards", cols)
     for i, h in enumerate(hazards):
         _write_row(ws, row, [
             h.id,
-            h.description or "—",
+            h.generic_hazard or h.specific_components or "—",
             h.status or "—",
             h.source or "—",
             h.department.name if hasattr(h, "department") and h.department else "—",
-            h.reporter_name or "—",
+            h.owner or "—",
             h.created_at.strftime("%Y-%m-%d") if hasattr(h, "created_at") and h.created_at else "—",
-            h.risk_level or "—",
+            ", ".join(x for x in (r.residual_risk_index or r.initial_risk_index for r in h.risks) if x) or "—",
         ], shade=i % 2 == 1)
         row += 1
     return _send(wb, f"Hazard_Register_{datetime.utcnow().strftime('%Y%m%d')}.xlsx")
@@ -201,25 +201,26 @@ def export_hazard_register(hazards):
 def export_risk_register(risks):
     wb, ws = _make_workbook("Risk Register")
     cols = [
-        ("Risk ID", 16), ("Title", 40), ("Status", 16), ("Category", 18),
-        ("Likelihood", 14), ("Severity", 12), ("Risk Level", 14),
-        ("Owner", 20), ("Department", 20), ("Raised Date", 14),
-        ("Review Date", 14),
+        ("Risk ID", 16), ("Description", 40), ("Hazard ID", 16), ("Category", 18),
+        ("Initial Likelihood", 14), ("Initial Severity", 12), ("Initial Index", 14),
+        ("Residual Index", 14), ("Residual Tolerance", 18), ("Owner", 20), ("Department", 20), ("Raised Date", 14),
     ]
     row = _write_header(ws, "Risk Register", "Operational Risk Register", cols)
     for i, r in enumerate(risks):
+        h = r.hazard
         _write_row(ws, row, [
             r.id,
-            r.title or r.description or "—",
-            r.status or "—",
-            r.category or "—",
-            r.likelihood or "—",
-            r.severity or "—",
-            r.risk_level or "—",
-            r.owner or "—",
-            r.department.name if hasattr(r, "department") and r.department else "—",
-            r.created_at.strftime("%Y-%m-%d") if hasattr(r, "created_at") and r.created_at else "—",
-            r.review_date or "—",
+            r.description or "—",
+            r.hazard_id or "—",
+            (h.classification if h else None) or "—",
+            r.initial_likelihood or "—",
+            r.initial_severity or "—",
+            r.initial_risk_index or "—",
+            r.residual_risk_index or "—",
+            r.residual_tolerance or "—",
+            (h.owner if h else None) or "—",
+            h.department.name if h and h.department else "—",
+            r.created_at.strftime("%Y-%m-%d") if r.created_at else "—",
         ], shade=i % 2 == 1)
         row += 1
     return _send(wb, f"Risk_Register_{datetime.utcnow().strftime('%Y%m%d')}.xlsx")

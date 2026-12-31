@@ -99,7 +99,7 @@ def _mitigation_rows(number, item, today):
         files = AuditFile.query.filter(db.or_(
             db.and_(AuditFile.entity.in_(('measure', 'action')), AuditFile.entity_id == act.id),
             db.and_(AuditFile.entity == 'task', AuditFile.entity_id.in_([str(t.id) for t in tasks] or ['']))))\
-            .count() + (1 if act.evidence_filename and not AuditFile.query.filter_by(
+            .count() + (1 if getattr(act, 'evidence_filename', None) and not AuditFile.query.filter_by(
                 entity='action', entity_id=act.id).count() else 0)
         waiting = act.status in ra_review.SUBMITTED
         approved = act.status in ra_review.APPROVED
@@ -109,10 +109,10 @@ def _mitigation_rows(number, item, today):
         mit = item['mit']
         text = (mit.mitigation if mit and mit.action_id == act.id else '') or item['mitigation'] or act.description
         out.append(dict(
-            base, mitigation=text, action=act.id, manager=(act.sag_member or act.owner or '').strip() or UNASSIGNED,
+            base, mitigation=text, action=act.id, manager=(getattr(act, 'sag_member', None) or act.owner or '').strip() or UNASSIGNED,
             assigned=_day(task.assigned_date) if task else None, due=due, status=ra_review.label(act.status),
             submitted=submitted_at, evidence=f'{files} file{"s" if files != 1 else ""}' if files else 'None attached',
-            review=review, approved=_day(act.safety_review_date) if approved else None,
+            review=review, approved=_day(getattr(act, 'safety_review_date', None)) if approved else None,
             closure='Closed' if act.status == 'Closed' else 'Not closed',
             overdue='Yes' if due and due < today and not (waiting or approved) else 'No',
             pending='Yes' if waiting else 'No'))

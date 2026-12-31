@@ -676,7 +676,7 @@ def gov_widgets():
                     .filter(SRBMeeting.status == 'Scheduled')
                     .order_by(SRBMeeting.scheduled_date.asc())
                     .first())
-    violations   = GovernanceAuditLog.query.filter_by(sod_check='VIOLATION').count()
+    violations   = 0   # the audit log has no sod_check column
 
     return jsonify({
         'ae_name':        ae.full_name if ae else None,

@@ -1587,13 +1587,13 @@ def pdf_erp(report, generated_by='Safety Department'):
 # ── 9. VOLUNTARY REPORT ──────────────────────────────────────────────────────
 def pdf_voluntary(report, generated_by='Safety Department'):
     S      = _styles()
-    ref    = report.id if report else '—'
+    ref    = (getattr(report, 'ref_number', None) or str(report.id)) if report else '—'
     status = getattr(report, 'status', 'Received') or 'Received'
     title  = getattr(report, 'subject', 'Voluntary Safety Report') or 'Voluntary Safety Report'
     E = []
 
     E.append(_cover_banner(title, ref, 'Voluntary Safety Report', status,
-                           getattr(report, 'department', '—') if report else '—',
+                           getattr(getattr(report, 'department', None), 'name', '—'),
                            getattr(report, 'date', '—') if report else '—',
                            'CONFIDENTIAL — VOLUNTARY REPORT', S))
     E.append(Spacer(1, 10))
@@ -1604,9 +1604,9 @@ def pdf_voluntary(report, generated_by='Safety Department'):
     E.append(_info_grid([
         ('Report Reference', ref),
         ('Date Submitted',   getattr(report, 'date', '—') or '—'),
-        ('Category',         getattr(report, 'category', '—') or '—'),
+        ('Category',         getattr(report, 'report_type', '—') or '—'),
         ('Reporter',         'Anonymous' if anon else (getattr(report, 'reporter_name', '—') or '—')),
-        ('Department',       getattr(report, 'department', '—') or '—'),
+        ('Department',       getattr(getattr(report, 'department', None), 'name', '—')),
         ('Status',           status),
     ], S, cols=2))
     E.append(Spacer(1, 8))
@@ -1632,7 +1632,7 @@ def pdf_voluntary(report, generated_by='Safety Department'):
 # ── 10. CONFIDENTIAL REPORT ──────────────────────────────────────────────────
 def pdf_confidential(report, generated_by='Safety Department'):
     S      = _styles()
-    ref    = report.id if report else '—'
+    ref    = (getattr(report, 'ref_number', None) or str(report.id)) if report else '—'
     status = getattr(report, 'status', 'Received') or 'Received'
     title  = getattr(report, 'subject', 'Confidential Safety Report') or 'Confidential Safety Report'
     E = []
@@ -1647,7 +1647,7 @@ def pdf_confidential(report, generated_by='Safety Department'):
     E.append(_info_grid([
         ('Report Reference', ref),
         ('Date',             getattr(report, 'date', '—') or '—'),
-        ('Category',         getattr(report, 'category', '—') or '—'),
+        ('Category',         getattr(report, 'report_type', '—') or '—'),
         ('Status',           status),
     ], S, cols=2))
     E.append(Spacer(1, 8))

@@ -250,7 +250,8 @@ def build(risk, row, e, users, depts):
         return getattr(row, theirs) if row else getattr(risk, mine)
 
     # the Action is the record of who is responsible; the register entry is used only when there is none
-    named = sorted({(a.sag_member or a.owner).strip() for a in actions if (a.sag_member or a.owner or '').strip()})
+    who = [(getattr(a, 'sag_member', None) or a.owner or '').strip() for a in actions]     # risk actions have no SAG member
+    named = sorted({n for n in who if n})
 
     def account(name):
         key = name.lower()
