@@ -75,6 +75,10 @@
     <a href="/risk-assessments/{{ h.risk_assessment.id }}" class="btn btn-nav btn-sm">View Full RA →</a>
   </div>
 </div>
+{% elif pending_reports %}
+<div class="card" style="border-left:4px solid var(--amb)">Safety has not decided yet. <a href="/hazard-reports/{{ pending_reports[0].id }}">Review report {{ pending_reports[0].id }} →</a></div>
+{% elif ra_not_needed %}
+<div class="card" style="border-left:4px solid var(--green)">Safety decided that no risk assessment is required.</div>
 {% else %}
 <div style="background:var(--red-bg);border:1px solid var(--red-border);border-left:4px solid var(--red);border-radius:var(--r);
             padding:11px 16px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -262,7 +266,7 @@
 </div>
 <div data-panel="actions">
   <!-- Assign to Responsible Manager — ADMIN / SAFETY MANAGER ONLY, only when hazard is still open -->
-  {% if may('hazard.assign') and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
+  {% if may('hazard.assign') and not pending_reports and h.status not in ('Actioned','Awaiting Safety Approval','Controlled','Closed') %}
   <div class="card" style="padding:0;overflow:hidden">
     <div style="background:var(--navy);border-bottom:2px solid var(--cy);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
       <div>

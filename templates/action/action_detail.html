@@ -376,12 +376,14 @@
 {% if a.status != 'Closed' %}
 <div style="margin-top:16px">
 
-  <!-- Submit corrective action — visible to the assigned owner and admins -->
-  {% if a.status in ('Open','In Progress','Overdue') and
-        (may('actions.verify') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
-  <div class="card" style="border:2px solid var(--blue)">
-    <div class="card-title" style="color:var(--blue)">Submit Corrective Action &amp; Evidence</div>
-    <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Complete implementation details and upload supporting evidence before submitting for Safety review.</p>
+  <!-- Corrective action: the person doing the work; Safety may record it for them -->
+  {% set reviewer = may('actions.verify') %}
+  {% set mine = a.sag_member in (session.get('admin_user'), session.get('admin_name')) or
+                a.owner in (session.get('admin_user'), session.get('admin_name')) %}
+  {% if a.status in ('Open','Assigned','In Progress','Returned','Overdue') and (reviewer or mine) %}
+  <details class="card" style="border:2px solid var(--blue)" {% if mine %}open{% endif %}>
+    <summary class="card-title" style="color:var(--blue);cursor:pointer">{% if mine %}Corrective action &amp; evidence{% else %}Waiting for {{ a.sag_member or a.owner or 'the action owner' }}. Record the implementation for them{% endif %}</summary>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:14px">Enter what was done and attach evidence.{% if reviewer and mine %} Another Safety user must verify your own work.{% endif %}</p>
     <form method="POST" action="/actions/{{ a.id }}/update" enctype="multipart/form-data">
       <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
       <div class="sec">A. Corrective &amp; Mitigation Details</div>
@@ -423,28 +425,14 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="submit" name="status" value="In Progress" class="btn btn-nav btn-sm">Save Progress</button>
         <button type="submit" name="status" value="Mitigation Implemented" class="btn btn-nav btn-sm" style="background:var(--blue)"
-                onclick="return confirm('Submit for Safety review?')">✓ Submit for Safety Review →</button>
+                onclick="return confirm('{{ 'Mark as implemented?' if reviewer else 'Submit for Safety review?' }}')">{{ '✓ Mark implemented' if reviewer else '✓ Submit for Safety review →' }}</button>
       </div>
     </form>
-  </div>
-  {% endif %}
-
-  <!-- Trigger safety review — owner can submit, admins can also trigger -->
-  {% if a.status == 'Mitigation Implemented' and
-        (may('actions.verify') or session.get('admin_user') == a.sag_member or session.get('admin_user') == a.owner) %}
-  <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg)">
-    <div class="card-title" style="color:var(--amber)">Ready for Safety Department Review</div>
-    <p style="font-size:12.5px;color:var(--text);margin-bottom:12px">Mitigation has been marked implemented. Safety Department must review evidence before closure is approved.</p>
-    <form method="POST" action="/actions/{{ a.id }}/update">
-      <input type="hidden" name="status" value="Under Safety Review"/>
-      <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
-      <button type="submit" class="btn btn-sm" style="background:var(--amber);color:#fff">Send to Safety Department →</button>
-    </form>
-  </div>
+  </details>
   {% endif %}
 
   <!-- Waiting notice for non-admin users -->
-  {% if a.status == 'Under Safety Review' and not may('actions.verify') %}
+  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and not may('actions.verify') %}
   <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg);text-align:center;padding:20px">
     <div style="font-size:22px;margin-bottom:8px">⏳</div>
     <div style="font-size:13px;font-weight:700;color:var(--amber)">Under Safety Department Review</div>
@@ -453,9 +441,9 @@
   {% endif %}
 
   <!-- Safety review form — ADMIN / SAFETY MANAGER ONLY -->
-  {% if a.status == 'Under Safety Review' and may('actions.verify') %}
+  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and may('actions.verify') %}
   <div class="card" style="border:2px solid var(--amb)">
-    <div class="card-title" style="color:var(--amb)">Safety Department Review</div>
+    <div class="card-title" style="color:var(--amb)">Verify this action</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
       <!-- Approve and close -->
       <form method="POST" action="/actions/{{ a.id }}/update" enctype="multipart/form-data">

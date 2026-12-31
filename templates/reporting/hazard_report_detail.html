@@ -70,7 +70,7 @@
 
   <div>
     <!-- Safety decision -->
-    {% if flow.safety and open and allowed_to('/hazard-reports/' ~ rep.id ~ '/decision') %}
+    {% if flow.safety and open %}
     <div class="card" style="border-left:4px solid var(--amb)">
       <div class="card-title">{{ 'Change the decision' if d else 'Safety decision' }}</div>
       {% if d %}<details><summary style="cursor:pointer;font-size:13px">{{ 'Risk assessment required' if d.ra_required else 'No risk assessment required' }} · {{ d.decided_by }}</summary>{% endif %}
@@ -109,12 +109,8 @@
       {% endif %}
     </div>
 
-    {% if flow.safety and open and not allowed_to('/hazard-reports/' ~ rep.id ~ '/decision') %}
-    <div class="card" style="font-size:13px;color:var(--muted)">The decision and closure of this report belong to the Safety Manager.</div>
-    {% endif %}
-
     <!-- Closure -->
-    {% if flow.safety and open and d and allowed_to('/hazard-report/' ~ rep.id ~ '/safety-closure') %}
+    {% if flow.safety and open and d %}
     <div class="card" style="border-left:4px solid var({{ '--red' if flow.blockers else '--green' }})">
       <div class="card-title">Close the report</div>
       {% if flow.blockers %}
