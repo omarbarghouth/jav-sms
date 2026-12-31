@@ -5696,6 +5696,9 @@ def safety_closure_approve(rid):
 def admin_safety_reports():
     """Combined admin Safety Reports: Hazard / ASR / Voluntary / Confidential with filters."""
     tab       = request.args.get('tab', 'dashboard')
+    if tab != 'dashboard':
+        import report_register
+        return report_register.page(tab)
     f_dept    = request.args.get('dept', '').strip()
     f_status  = request.args.get('status', '').strip()
     f_sev     = request.args.get('severity', '').strip()
@@ -5817,14 +5820,6 @@ def admin_safety_reports():
         if r.department: dept_counts[r.department.name] += 1
     top_depts = dept_counts.most_common(8)
 
-    # Recent 10 reports across all types (sorted by created_at desc)
-    _recent_all = []
-    for r in haz_reports[:20]:  _recent_all.append({'type':'Hazard','id':r.id,'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'/hazard-reports/{r.id}','sev':r.reporter_severity or ''})
-    for r in asr_reports[:10]:  _recent_all.append({'type':'ASR','id':r.id,'desc':(r.occurrence_type or '')[:60],'dept':'Flight Ops','date':r.date or '—','status':'Submitted','url':f'/asr/{r.id}','sev':''})
-    for r in vol_reports[:10]:  _recent_all.append({'type':'Voluntary','id':str(r.id),'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'#','sev':''})
-    for r in con_reports[:10]:  _recent_all.append({'type':'Confidential','id':str(r.id),'desc':(r.description or '')[:60],'dept':r.department.name if r.department else '—','date':r.date or '—','status':r.status or 'Submitted','url':f'/confidential/{r.id}','sev':''})
-    recent_reports = sorted(_recent_all, key=lambda x: x['date'], reverse=True)[:10]
-
     return render_template('admin/safety_reports_combined.html',
         haz_reports=haz_reports, asr_reports=asr_reports,
         vol_reports=vol_reports, con_reports=con_reports,
@@ -5833,7 +5828,7 @@ def admin_safety_reports():
         f_from=f_from, f_to=f_to, f_q=f_q,
         monthly_data=monthly_data, this_month_total=this_month_total,
         closure_rate=closure_rate, sev_counts=sev_counts,
-        top_depts=top_depts, recent_reports=recent_reports)
+        top_depts=top_depts)
 
 
 @app.route('/hazard-reports')
