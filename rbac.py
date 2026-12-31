@@ -432,6 +432,7 @@ POLICY = [
     _r(r'/hazard-report', '*'),
     _r(r'/hazard-report/' + ID + '/safety-closure', 'reports.manage'),
     _r(r'/hazard-reports/' + ID + '/update-status', 'reports.manage'),
+    _r(r'/hazard-reports/' + ID + '/decision', 'reports.manage'),
     _r(r'/hazard-reports(/.*)?', 'reports.hazard.view|reports.inbox'),
     _r(r'/asr', '*', WRITE),
     _r(r'/asr(/.*)?', 'reports.asr.view|reports.inbox'),

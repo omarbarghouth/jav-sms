@@ -5,6 +5,7 @@ from sqlalchemy import text as _sa_text
 import storage
 import demo_email
 from types import SimpleNamespace
+import report_workflow
 from models import db, Department, ActionHistory, HazardReport, ASRReport, Hazard, Risk, Control, Action, Audit, Finding, Investigation, InvestigationEvent, MOC, MOCHazard, MOCMilestone, MOCUpdate, MOCStakeholder, SPIIndicator, SPIData, SPIEscalation, ChecklistTemplate, ChecklistTemplateItem, DistributionList, EmailLog, SurveyResponse, User, VoluntaryReport, ConfidentialReport, SafetyNewsletter, SafetyCampaign, SafetySurvey, LessonLearned, SafetyBulletin, Training, AuditPlan, AuditCriterion, AuditSchedule, AuditChecklist, AuditFinding, AuditAction, SafetyPolicy, SafetyRole, SafetyPersonnel, ERPlan, ERPDrill, ERPActivation, SMSDocument, DocumentLink, RiskOccurrence, RiskAction, RAChecklistItem, RiskAssessment, RARow, RAMitigation, RAReview, RAControl, Employee, ApiToken, DeviceToken, SafetyPromoRead, SafetyPromoAck, AccountableExecutive, SRBMeeting, SRBAgendaItem, SRBAttendee, SRBDecision, RiskAcceptance, GovernanceAuditLog, ComplianceObligation, DocCategory, ControlledDoc, DocVersion, DocDistribution, DocReadRecord, DocAcknowledgement, DemoLead, DEMO_LEAD_STATUSES
 try:
     from models import SPIEventLink
@@ -1239,6 +1240,11 @@ def resolve_report_status(hazard_id=None, hr_status=None):
         except Exception:
             pass
 
+    rep = HazardReport.query.filter_by(hazard_id=hazard_id).first() if hazard_id else None
+    if rep:
+        current = report_workflow.state(rep)
+        status, next_step, responsible = current['status'], current['next'], current['who']
+
     color, stage = STATUS_MAP.get(status, ('#6b7280', 1))
     guidance = GUIDANCE_MAP.get(status,
         'Your report is being processed by the Safety Management System.')
@@ -1295,6 +1301,10 @@ def get_report_timeline(hazard_id, created_at, report_type='Hazard Report'):
 def hazard_closure_blockers(h, include_acceptance=True):
     """What still stands between this hazard and Closed (ICAO Doc 9859 sequence)."""
     todo = []
+    if report_workflow.ra_not_needed(h.id):
+        if any(a.status != 'Closed' for a in Action.query.filter_by(hazard_id=h.id).all()):
+            todo.append('close all linked actions')
+        return todo
     risks = Risk.query.filter_by(hazard_id=h.id).all()
     if not any(r.initial_risk_index for r in risks):
         todo.append('complete a risk assessment')
@@ -1312,20 +1322,16 @@ def hazard_closure_blockers(h, include_acceptance=True):
 
 def sync_report_status(hazard_id):
     """
-    Call this after ANY workflow event to persist the calculated status
-    back to all linked HazardReport records. This ensures DB status
-    matches real workflow state for web lists and dashboards.
+    Call this after an explicit workflow action (never when a page is only viewed)
+    to store the current state on the linked reports.
     """
     if not hazard_id:
         return
     try:
-        st, col, stage, tl, guid, resp, nxt = resolve_report_status(
-            hazard_id=hazard_id, hr_status='Submitted')
-        HazardReport.query.filter_by(hazard_id=hazard_id).update(
-            {'status': st}, synchronize_session=False)
+        report_workflow.refresh(hazard_id)
         db.session.flush()
     except Exception:
-        pass
+        app.logger.exception('report status refresh failed for %s', hazard_id)
 
 
 # ── OCCURRENCE REGISTRY HELPER ────────────────────────────────────────────────
@@ -1333,6 +1339,7 @@ def _register_occurrence(report_id, report_type, description, location='',
                           date_str='', department_id=None,
                           consequences='', reporter='Anonymous',
                           is_confidential=False, classification='Operational'):
+    # Callers commit the original report first: a failure here cannot lose it.
     """
     Creates linked HazardReport + Hazard records so any report type
     appears in the central Safety Occurrence Registry (/hazard-reports).
@@ -1343,6 +1350,8 @@ def _register_occurrence(report_id, report_type, description, location='',
         hid = new_id('HAZ')
         hr_id = new_id('HR')
         disp_desc = '*** CONFIDENTIAL — Description restricted ***' if is_confidential else description
+        if is_confidential:
+            consequences = ''
 
         # Hazard record (occurrence registry entry)
         haz = Hazard(
@@ -1378,10 +1387,47 @@ def _register_occurrence(report_id, report_type, description, location='',
             status            = 'Submitted',
         )
         db.session.add(hr)
-        db.session.flush()
+        db.session.commit()
         return hid, hr_id
     except Exception:
+        db.session.rollback()
+        app.logger.exception('report %s saved but not registered in the workflow', report_id)
         return None, None
+
+
+def _next_ref(model, prefix, width):
+    """A reference number that no other report of this kind has."""
+    n = model.query.count() + 1
+    while model.query.filter_by(ref_number=f'{prefix}{n:0{width}d}').first():
+        n += 1
+    return f'{prefix}{n:0{width}d}'
+
+
+def _register_asr_copy(asr, reporter='', suggestion='', location='', reporter_uid=None,
+                       department_id=None):
+    """Hazard record + workflow record for an ASR. The caller has added the ASR."""
+    hz = db.session.get(Hazard, asr.hazard_id) if asr.hazard_id else None
+    dept = department_id or (hz.department_id if hz else None) or 1     # Flight Operations, as elsewhere
+    if not hz:
+        hz = Hazard(id=new_id('HAZ'), source='ASR', linked_report_id=asr.id, department_id=dept,
+                    classification='Operational', type_of_activity='Flight Operations',
+                    generic_hazard=asr.occurrence_type or 'Flight Occurrence',
+                    specific_components=asr.event_description or '',
+                    consequences='To Be Assessed', status='Open')
+        db.session.add(hz)
+        db.session.flush()
+        asr.hazard_id = hz.id
+    rep = HazardReport(
+        id=new_id('HR'), hazard_id=hz.id, department_id=dept, date=asr.date or '',
+        location=location or f'{asr.route_from or ""}-{asr.route_to or ""}',
+        description=asr.event_description or '', classification='Operational',
+        generic_hazard=asr.occurrence_type or 'Flight Occurrence', consequences='To Be Assessed',
+        immediate_action=asr.action_taken or '', suggested_mitigation=suggestion,
+        reporter=reporter or asr.captain or 'Anonymous', reporter_severity=asr.severity or 'C',
+        report_type='ASR', status='Submitted', reporter_user_id=reporter_uid)
+    db.session.add(rep)
+    db.session.commit()
+    return rep.id
 
 
 @app.route('/portal/voluntary', methods=['GET', 'POST'])
@@ -1390,7 +1436,7 @@ def portal_voluntary():
     if request.method == 'POST':
         f = request.form
         from datetime import date as _date
-        rnum = f'VR-{_date.today().strftime("%Y%m%d")}-{VoluntaryReport.query.count()+1:03d}'
+        rnum = _next_ref(VoluntaryReport, f'VR-{_date.today().strftime("%Y%m%d")}-', 3)
         rpt = VoluntaryReport(
             ref_number    = rnum,
             reporter_name = f.get('reporter_name', '').strip() or 'Anonymous',
@@ -1406,7 +1452,7 @@ def portal_voluntary():
             is_confidential = False,
         )
         db.session.add(rpt)
-        db.session.flush()
+        db.session.commit()
         # Register in Safety Occurrence Registry
         _register_occurrence(
             report_id     = rnum,
@@ -1431,7 +1477,7 @@ def portal_confidential():
     if request.method == 'POST':
         f = request.form
         from datetime import date as _date
-        rnum = f'CR-{_date.today().strftime("%Y%m%d")}-{ConfidentialReport.query.count()+1:03d}'
+        rnum = _next_ref(ConfidentialReport, f'CR-{_date.today().strftime("%Y%m%d")}-', 3)
         rpt = ConfidentialReport(
             ref_number    = rnum,
             position      = f.get('position', ''),
@@ -1445,7 +1491,7 @@ def portal_confidential():
             status        = 'Submitted',
         )
         db.session.add(rpt)
-        db.session.flush()
+        db.session.commit()
         # Register in Safety Occurrence Registry (masked for confidentiality)
         _register_occurrence(
             report_id       = rnum,
@@ -1476,11 +1522,23 @@ def portal_hazard():
 
 @app.route('/portal/asr', methods=['GET', 'POST'])
 def portal_asr():
-    """Public ASR form — reuses existing ASR logic."""
+    """Public ASR form. A name is optional: a blank one means the reporter stays anonymous."""
     if request.method == 'POST':
-        return asr_report()
+        f = request.form
+        name = f.get('filed_by', '').strip()[:100]
+        dept = f.get('department_id', '')
+        asr = ASRReport(
+            id=new_id('ASR'), report_type='Voluntary', occurrence_type=f.get('occurrence_type', '')[:50],
+            captain=name or 'Anonymous', date=(f.get('date') or date.today().isoformat())[:20],
+            flight_no=f.get('flight_number', '')[:20], registration=f.get('aircraft_registration', '')[:20],
+            event_description=f.get('description', ''), action_taken=f.get('immediate_action', ''),
+            severity='C')
+        db.session.add(asr)
+        _register_asr_copy(asr, suggestion=f.get('suggested_mitigation', ''),
+                           location=f.get('location', '')[:200],
+                           department_id=int(dept) if dept.isdigit() else None)
+        return render_template('portal/portal_submitted.html', ref=asr.id, report_type='Air Safety Report')
     return render_template('portal/portal_asr.html')
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  MOBILE REPORTING PORTAL  (PWA-style aviation reporting)
@@ -1525,7 +1583,7 @@ def mobile_hazard():
                 consequences   = f.get('consequences', ''),
                 immediate_action = f.get('immediate_action', ''),
                 suggested_mitigation = f.get('suggested_mitigation', ''),
-                reporter       = f.get('reporter_name', '') or identity_name or 'Anonymous',
+                reporter       = f.get('reporter_name', '').strip() or 'Anonymous',
                 reporter_severity = 'Medium',
                 status         = 'Submitted',
             )
@@ -1574,8 +1632,8 @@ def mobile_asr():
                 id               = asr_id,
                 report_type      = f.get('report_type', 'Voluntary'),
                 occurrence_type  = f.get('event_category', ''),
-                captain          = f.get('reporter_name', '') or identity_name,
-                captain_staff_no = f.get('staff_number', ''),
+                captain          = f.get('reporter_name', '').strip() or 'Anonymous',
+                captain_staff_no = f.get('staff_number', '') if f.get('reporter_name', '').strip() else '',
                 date             = f.get('occurrence_date', _d.today().isoformat()),
                 time_local       = f.get('time_local', ''),
                 time_utc         = f.get('time_utc', ''),
@@ -1602,7 +1660,7 @@ def mobile_asr():
                 severity         = f.get('severity_level', 'C'),
             )
             db.session.add(rep)
-            db.session.commit()
+            _register_asr_copy(rep, department_id=int(f['dept_id']) if f.get('dept_id','').isdigit() else None)
             return redirect(url_for('mobile_submitted', rtype='asr', rid=asr_id))
         except Exception as e:
             db.session.rollback()
@@ -1620,8 +1678,7 @@ def mobile_confidential():
         err = None
         try:
             from datetime import datetime as _dt
-            seq  = ConfidentialReport.query.count() + 1
-            ref  = 'CR-SMS-{:02d}'.format(seq)
+            ref  = _next_ref(ConfidentialReport, 'CR-SMS-', 2)
             rep  = ConfidentialReport(
                 ref_number    = ref,
                 date          = f.get('occurrence_date', _d.today().isoformat()),
@@ -1636,6 +1693,11 @@ def mobile_confidential():
             )
             db.session.add(rep)
             db.session.commit()
+            _register_occurrence(
+                report_id=ref, report_type='Confidential', description=f.get('description', ''),
+                location=f.get('location', ''), date_str=f.get('occurrence_date', ''),
+                department_id=int(f['dept_id']) if f.get('dept_id','').isdigit() else None,
+                reporter='Anonymous', is_confidential=True, classification='Confidential Report')
             return redirect(url_for('mobile_submitted', rtype='confidential', rid=ref))
         except Exception as e:
             db.session.rollback()
@@ -1653,8 +1715,7 @@ def mobile_voluntary():
         from datetime import date as _d
         err = None
         try:
-            seq  = VoluntaryReport.query.count() + 1
-            ref  = 'VR-SMS-{:02d}'.format(seq)
+            ref  = _next_ref(VoluntaryReport, 'VR-SMS-', 2)
             rep  = VoluntaryReport(
                 ref_number    = ref,
                 date          = f.get('occurrence_date', _d.today().isoformat()),
@@ -1670,6 +1731,12 @@ def mobile_voluntary():
             )
             db.session.add(rep)
             db.session.commit()
+            _register_occurrence(
+                report_id=ref, report_type='Voluntary', description=f.get('description', ''),
+                location=f.get('location', ''), date_str=f.get('occurrence_date', ''),
+                department_id=int(f['dept_id']) if f.get('dept_id','').isdigit() else None,
+                consequences=f.get('consequences', ''),
+                reporter=f.get('reporter_name', '').strip() or 'Anonymous', classification='Voluntary Report')
             return redirect(url_for('mobile_submitted', rtype='voluntary', rid=ref))
         except Exception as e:
             db.session.rollback()
@@ -1934,8 +2001,7 @@ def api_mobile_confidential():
         resolved_dept_id = int(dept_id_raw) if dept_id_raw.isdigit() else None
         # report_type stores the Flutter sub-category (Safety Concern, Systemic Issue, etc.)
         report_subtype = f.get('report_type', 'Confidential')
-        seq = ConfidentialReport.query.count() + 1
-        ref = 'CR-SMS-{:03d}'.format(seq)
+        ref = _next_ref(ConfidentialReport, 'CR-SMS-', 3)
         rep = ConfidentialReport(
             ref_number    = ref,
             date          = f.get('date', _d.today().isoformat()),
@@ -1949,7 +2015,7 @@ def api_mobile_confidential():
             status        = 'Submitted',
         )
         db.session.add(rep)
-        db.session.flush()
+        db.session.commit()
         # Register in Safety Occurrence Registry (masked)
         _register_occurrence(
             report_id       = ref,
@@ -1957,6 +2023,7 @@ def api_mobile_confidential():
             description     = f.get('description', ''),
             location        = f.get('location', ''),
             date_str        = f.get('date', ''),
+            department_id   = resolved_dept_id,
             consequences    = f.get('consequences', ''),
             reporter        = 'Anonymous',
             is_confidential = True,
@@ -2009,8 +2076,7 @@ def api_mobile_voluntary():
         resolved_dept_id = int(dept_id_raw) if dept_id_raw.isdigit() else None
         # report_type stores the Flutter sub-category (Near Miss, Safety Concern, etc.)
         report_subtype = f.get('report_type', 'Voluntary Safety Report')
-        seq = VoluntaryReport.query.count() + 1
-        ref = 'VR-SMS-{:03d}'.format(seq)
+        ref = _next_ref(VoluntaryReport, 'VR-SMS-', 3)
         rep = VoluntaryReport(
             ref_number    = ref,
             date          = f.get('date', _d.today().isoformat()),
@@ -2025,7 +2091,7 @@ def api_mobile_voluntary():
             status        = 'Submitted',
         )
         db.session.add(rep)
-        db.session.flush()
+        db.session.commit()
         # Register in Safety Occurrence Registry
         _register_occurrence(
             report_id     = ref,
@@ -2033,6 +2099,7 @@ def api_mobile_voluntary():
             description   = f.get('description', ''),
             location      = f.get('location', ''),
             date_str      = f.get('date', ''),
+            department_id = resolved_dept_id,
             consequences  = f.get('consequences', ''),
             reporter      = f.get('reporter_name', '') or 'Anonymous',
             classification= 'Voluntary Report',
@@ -3648,6 +3715,8 @@ def api_mobile_history():
             vq = vq.filter(VoluntaryReport.reporter_name.ilike(f'%{reporter_name}%'))
         for v in vq.order_by(VoluntaryReport.created_at.desc()).limit(limit).all():
             try:
+                if report_workflow.copy_of(v) is not None:
+                    continue
                 records.append({
                     'id':          v.ref_number or str(v.id),
                     'type':        'Voluntary',
@@ -4825,6 +4894,43 @@ ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
 import ra_review
 ra_review.init_app(app, require_login)
+
+
+def _register_original(rec):
+    """Safety adds a report that was saved without a workflow record (explicit action)."""
+    if isinstance(rec, ASRReport):
+        return _register_asr_copy(rec)
+    confidential = isinstance(rec, ConfidentialReport)
+    name = '' if confidential else (rec.reporter_name or '')
+    _hid, rid = _register_occurrence(
+        report_id=rec.ref_number, report_type='Confidential' if confidential else 'Voluntary',
+        description=rec.description or '', location=rec.location or '', date_str=rec.date or '',
+        department_id=rec.department_id, consequences=rec.consequences or '',
+        reporter=name or 'Anonymous', is_confidential=confidential,
+        classification='Confidential Report' if confidential else 'Voluntary Report')
+    if not rid:
+        abort(500)
+    return rid
+
+
+def _after_report_change(rep, status):
+    """Tell the reporter, after Safety rejected, accepted or closed a report."""
+    try:
+        advance_report_feedback(rep.id, 'Closed' if status == 'Rejected' else status, report_workflow.actor())
+    except Exception:
+        db.session.rollback()
+    if rep.reporter_user_id:
+        messages = {'Under Review': 'Your report has been accepted by Safety.',
+                    'Rejected': 'Your report has been reviewed. No further action is required.',
+                    'Closed': 'Your safety report has been reviewed and closed. Thank you.'}
+        try:
+            push_notify_user(rep.reporter_user_id, f'Report update: {rep.id}',
+                             messages.get(status, 'Your report has been updated.'), 'system', 'hazard', rep.id)
+        except Exception:
+            db.session.rollback()
+
+
+report_workflow.init_app(app, require_login, _register_original, _after_report_change)
 import manager_portal
 manager_portal.init_app(app, require_login)
 import safety_promo
@@ -5111,21 +5217,21 @@ def admin_reports_inbox():
 @app.route('/admin/reports/voluntary/<int:rid>/review', methods=['POST'])
 @require_login
 def vol_report_review(rid):
-    r = VoluntaryReport.query.get_or_404(rid)
-    r.status = 'Under Review'
-    db.session.commit()
-    flash('✓ Marked as Under Review.', 'success')
-    return redirect(url_for('admin_reports_inbox'))
+    return _open_workflow(VoluntaryReport.query.get_or_404(rid))
 
 
 @app.route('/admin/reports/confidential/<int:rid>/review', methods=['POST'])
 @require_login
 def conf_report_review(rid):
-    r = ConfidentialReport.query.get_or_404(rid)
-    r.status = 'Under Review'
-    db.session.commit()
-    flash('✓ Marked as Under Review.', 'success')
-    return redirect(url_for('admin_reports_inbox'))
+    return _open_workflow(ConfidentialReport.query.get_or_404(rid))
+
+
+def _open_workflow(rec):
+    if not report_workflow.is_safety():
+        flash('Only Safety may review reports.', 'error')
+        return redirect(url_for('admin_reports_inbox'))
+    rep = report_workflow.copy_of(rec)
+    return redirect(url_for('hazard_report_detail', rid=rep.id if rep else _register_original(rec)))
 
 
 def _report_delete_denied():
@@ -5533,41 +5639,20 @@ def hazard_report():
 @app.route('/hazard-report/<rid>/safety-closure', methods=['POST'])
 @require_login
 def safety_closure_approve(rid):
-    """
-    Safety Manager Final Closure — ONLY authorized roles may close.
-    This is the ONLY legitimate path to Closed status.
-    """
-    # Role check — only safety roles may close
-    allowed_roles = ('admin', 'safety_manager', 'safety_officer', 'safety_admin')
-    user_role = session.get('admin_role', '')
-    if user_role not in allowed_roles:
+    """Safety closes a report. Actions are checked, never changed: they close in Action Management."""
+    if not report_workflow.is_safety():
         flash('⚠ Only Safety Management personnel may approve final closure.', 'error')
-        return redirect(request.referrer or url_for('hazard_report_list'))
+        return redirect(url_for('hazard_report_detail', rid=rid))
 
     hr = HazardReport.query.get_or_404(rid)
-    notes = request.form.get('closure_notes', '')
+    notes = request.form.get('closure_notes', '').strip()[:4000]
 
     try:
-        # Close the HazardReport
-        hr.status = 'Closed'
-
-        # Close the linked Hazard
-        if hr.hazard_id:
-            haz = Hazard.query.filter_by(id=hr.hazard_id).first()
-            if haz:
-                haz.status = 'Closed'
-                # Also close any remaining open actions on this hazard
-                for act in Action.query.filter_by(hazard_id=hr.hazard_id).all():
-                    if act.status not in ('Closed',):
-                        old_st = act.status
-                        act.status = 'Closed'
-                        log_action_history(act.id,
-                            session.get('admin_username', 'Safety Manager'),
-                            old_st, 'Closed',
-                            f'Safety closure approved: {notes[:100]}', 'closure')
-
-        db.session.commit()
-        sync_report_status(hr.hazard_id)
+        left = report_workflow.close(hr, notes, bool(request.form.get('accept_risk')))
+        if left:
+            db.session.rollback()
+            flash('The report was not closed. ' + ' '.join(left), 'error')
+            return redirect(url_for('hazard_report_detail', rid=rid))
         db.session.commit()
         # ── AVI Hook: Hazard report closure → verify hazard controls ─────────
         try:
@@ -5594,12 +5679,15 @@ def safety_closure_approve(rid):
             )
         except Exception:
             pass
-        flash(f'✓ Occurrence {rid} officially closed by Safety Management. Closure approved.', 'success')
+        if hr.reporter_user_id:
+            push_notify_user(hr.reporter_user_id, f'Report update: {rid}',
+                             'Your safety report has been reviewed and closed. Thank you.', 'system', 'hazard', rid)
+        flash(f'✓ Report {rid} closed by Safety.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'⚠ Error: {str(e)[:80]}', 'error')
 
-    return redirect(request.referrer or url_for('hazard_report_list'))
+    return redirect(url_for('hazard_report_detail', rid=rid))
 
 
 
@@ -5633,6 +5721,9 @@ def admin_safety_reports():
         haz_reports = q.order_by(HazardReport.created_at.desc()).all()
         if f_from: haz_reports = [r for r in haz_reports if (r.date or '') >= f_from]
         if f_to:   haz_reports = [r for r in haz_reports if (r.date or '') <= f_to]
+        # ASR / Voluntary / Confidential appear once, in their own section
+        haz_reports = [r for r in haz_reports if r.report_type not in ('ASR', 'Voluntary', 'Confidential')
+                       or report_workflow.original(r) is None]
     except Exception: db.session.rollback()
 
     try:
@@ -5766,7 +5857,6 @@ def hazard_report_list():
     q = HazardReport.query
     if dept_f:  q = q.filter_by(department_id=int(dept_f))
     if cat_f:   q = q.filter_by(classification=cat_f)
-    if stat_f:  q = q.filter_by(status=stat_f)
     if type_f and has_type_col:
         q = q.filter_by(report_type=type_f)
     if q_f:
@@ -5779,24 +5869,20 @@ def hazard_report_list():
 
     reports = q.order_by(HazardReport.created_at.desc()).all()
 
-    # Sync status for all visible reports from live workflow data
-    synced = False
-    for rpt in reports:
-        if rpt.hazard_id:
-            try:
-                sync_report_status(rpt.hazard_id)
-                synced = True
-            except Exception:
-                pass
-    if synced:
-        try: db.session.commit()
-        except Exception: db.session.rollback()
+    # Current state is worked out for display; opening this list changes nothing
+    everything = HazardReport.query.all()
+    states = {r.id: report_workflow.state(r) for r in everything}
 
-    total            = HazardReport.query.count()
-    submitted        = HazardReport.query.filter_by(status='Submitted').count()
-    under_assessment = HazardReport.query.filter_by(status='Under Assessment').count()
-    actioned         = HazardReport.query.filter_by(status='Actioned').count()
-    closed           = HazardReport.query.filter_by(status='Closed').count()
+    def group(status):
+        return {'Submitted': 'new', 'Closed': 'closed', 'Rejected': 'closed',
+                'Awaiting Closure': 'ready'}.get(status, 'progress')
+
+    if stat_f:
+        reports = [r for r in reports if group(states[r.id]['status']) == stat_f]
+    counts = {'new': 0, 'progress': 0, 'ready': 0, 'closed': 0}
+    for v in states.values():
+        counts[group(v['status'])] += 1
+    total = len(everything)
 
     # By report type — safe fallback if column missing
     cnt_hazard = cnt_asr = cnt_vol = cnt_conf = cnt_tech = 0
@@ -5811,9 +5897,7 @@ def hazard_report_list():
             db.session.rollback()
 
     return render_template('reporting/hazard_report_list.html',
-        reports=reports, total=total,
-        submitted=submitted, under_assessment=under_assessment,
-        actioned=actioned, closed=closed,
+        reports=reports, total=total, states=states, counts=counts,
         cnt_hazard=cnt_hazard, cnt_asr=cnt_asr, cnt_vol=cnt_vol,
         cnt_conf=cnt_conf, cnt_tech=cnt_tech,
         type_f=type_f,
@@ -5825,11 +5909,16 @@ def hazard_report_detail(rid):
     """Full detail view for a single hazard report."""
     rep    = HazardReport.query.get_or_404(rid)
     hazard = Hazard.query.get(rep.hazard_id) if rep.hazard_id else None
-    ra     = RiskAssessment.query.filter_by(hazard_id=rep.hazard_id).first() if rep.hazard_id else None
-    actions = Action.query.filter_by(hazard_id=rep.hazard_id).all() if rep.hazard_id else []
-    if hazard and hazard.status in ('Actioned', 'Awaiting Safety Approval'):
-        hazard.status = 'Controlled'
-        db.session.commit()
+    ra     = report_workflow.assessment(rep)
+    actions = report_workflow.actions(rep)
+    orig   = report_workflow.original(rep)
+    # confidential content is shown only to people who may read the confidential inbox
+    if rep.report_type == 'Confidential' and not rbac.has('reports.inbox'):
+        orig = None
+    flow = dict(state=report_workflow.state(rep), review=report_workflow.review(rep),
+                history=report_workflow.history(rep), safety=report_workflow.is_safety(),
+                blockers=report_workflow.blockers(rep), required=report_workflow.ra_required(rep),
+                original=orig if orig is not rep else None)
     # SPI link context
     spi_indicators, spi_links = [], []
     try:
@@ -5841,7 +5930,7 @@ def hazard_report_detail(rid):
     except Exception:
         db.session.rollback()
     return render_template('reporting/hazard_report_detail.html',
-        rep=rep, hazard=hazard, ra=ra, actions=actions,
+        rep=rep, hazard=hazard, ra=ra, actions=actions, flow=flow,
         spi_active_indicators=spi_indicators,
         spi_existing_links=spi_links,
         spi_link_event_type='hazard_report',
@@ -5857,29 +5946,9 @@ def hazard_report_detail(rid):
 @app.route('/hazard-reports/<rid>/update-status', methods=['POST'])
 @require_login
 def hazard_report_update_status(rid):
-    rep = HazardReport.query.get_or_404(rid)
-    new_st = request.form.get('status', rep.status)
-    rep.status = new_st
-    db.session.commit()
-    # Phase 2: advance reporter feedback lifecycle (ICAO Annex 19 §3.1.2)
-    try:
-        actor = session.get('admin_name', session.get('admin_user', 'System'))
-        advance_report_feedback(rid, new_st, actor)
-    except Exception:
-        pass
-    # Push notification to reporter
-    if rep.reporter_user_id:
-        status_msgs = {
-            'Under Review': 'Your report is now under safety review.',
-            'Action Assigned': 'A corrective action has been assigned based on your report.',
-            'Closed': 'Your safety report has been reviewed and closed. Thank you.',
-        }
-        push_notify_user(
-            rep.reporter_user_id,
-            f'📄 Report Update: {rid}',
-            status_msgs.get(new_st, f'Your report status has been updated to: {new_st}'),
-            'system', 'hazard', rid)
-    flash(f'✓ Report {rid} status updated to {rep.status}.', 'success')
+    """Kept for old bookmarks: the status now follows the workflow actions only."""
+    HazardReport.query.get_or_404(rid)
+    flash('The status changes through the buttons on this page: decision, actions and closure.', 'error')
     return redirect(url_for('hazard_report_detail', rid=rid))
 
 # ─── ASR ─────────────────────────────────────────────────────────────────────
@@ -6050,8 +6119,11 @@ def asr():
             db.session.commit()
         except Exception:
             pass
-        flash(f'✓ ASR {aid} submitted successfully. Hazard {hid} created. Proceeding to Risk Assessment.', 'success')
-        return redirect(url_for('ra_wizard_start', hid=hid))
+        flash(f'✓ ASR {aid} submitted. Safety will review it.', 'success')
+        copy = HazardReport.query.filter_by(hazard_id=hid).first()
+        if copy and report_workflow.is_safety():
+            return redirect(url_for('hazard_report_detail', rid=copy.id))
+        return redirect(url_for('asr'))
     # GET - show list if ?list=1, otherwise show form
     all_asrs = ASRReport.query.order_by(ASRReport.created_at.desc()).all()
     return render_template('reporting/asr_report.html', all_asrs=all_asrs)
@@ -6145,6 +6217,8 @@ def hazard_detail(hid):
         assignable_users=assignable_users,
         closure_blockers=hazard_closure_blockers(h),
         closure_blockers_pre_acceptance=hazard_closure_blockers(h, include_acceptance=False),
+        pending_reports=report_workflow.undecided(h.id),
+        ra_not_needed=report_workflow.ra_not_needed(h.id),
     )
 
 @app.route('/hazard-log/<hid>/accept-risk', methods=['POST'])
@@ -6159,13 +6233,20 @@ def hazard_accept_risk(hid):
     if blockers:
         flash('Cannot accept risk yet: ' + '; '.join(blockers), 'error')
         return redirect(f'/hazard-log/{hid}')
+    linked = [r for r in HazardReport.query.filter_by(hazard_id=h.id).all()
+              if r.status not in report_workflow.FINISHED]
+    for r in linked:
+        left = report_workflow.blockers(r)
+        if left:
+            flash(f'Cannot close yet, report {r.id}: ' + ' '.join(left), 'error')
+            return redirect(f'/hazard-log/{hid}')
     h.risk_accepted_by   = session.get('admin_name', session.get('admin_user', 'Safety Manager'))
     h.risk_accepted_date = date.today().isoformat()
     h.acceptance_notes   = request.form.get('acceptance_notes', '').strip()
     h.monitoring_plan    = request.form.get('monitoring_plan', '').strip()
     h.status = 'Closed'
-    HazardReport.query.filter_by(hazard_id=h.id).update(
-        {'status': 'Closed'}, synchronize_session=False)
+    for r in linked:
+        report_workflow.close(r, h.acceptance_notes or '', True)
     db.session.commit()
     flash('Residual risk accepted. Hazard is now Closed.', 'success')
     return redirect(f'/hazard-log/{hid}')
@@ -6187,6 +6268,17 @@ def hazard_assign(hid):
     if not assigned_user:
         flash('User not found.', 'error')
         return redirect(f'/hazard-log/{hid}')
+
+    pending = report_workflow.undecided(h.id)
+    if pending:
+        flash('Record the Safety decision on the report before assigning actions.', 'error')
+        return redirect(url_for('hazard_report_detail', rid=pending[0].id))
+    name = assigned_user.full_name or assigned_user.username
+    existing = Action.query.filter(Action.hazard_id == h.id, Action.sag_member == name,
+                                   Action.status != 'Closed').first()
+    if existing:
+        flash(f'{name} already has an open action on this hazard: {existing.id}.', 'error')
+        return redirect(f'/actions/{existing.id}')
 
     # Create a linked action assigned to this user
     import uuid as _uuid
@@ -6210,6 +6302,7 @@ def hazard_assign(hid):
     if not h.owner:
         h.owner = assigned_user.full_name or assigned_user.username
     try:
+        sync_report_status(h.id)
         db.session.commit()
         flash(f'Hazard assigned to {assigned_user.full_name or assigned_user.username} successfully.', 'success')
     except Exception as e:
@@ -6225,6 +6318,11 @@ def hazard_update(hid):
     f = request.form
     new_status = f.get('status', h.status)
     if new_status == 'Closed' and h.status != 'Closed':
+        open_report = next((r for r in HazardReport.query.filter_by(hazard_id=h.id).all()
+                            if r.status not in report_workflow.FINISHED), None)
+        if open_report:
+            flash('Close this hazard from its report.', 'error')
+            return redirect(url_for('hazard_report_detail', rid=open_report.id))
         blockers = hazard_closure_blockers(h)
         if blockers:
             flash('Cannot close hazard: ' + '; '.join(blockers), 'error')
@@ -16094,6 +16192,8 @@ def ra_close(ra_id):
     # Update hazard status
     if ra.hazard:
         ra.hazard.status = 'Controlled'
+    db.session.flush()
+    sync_report_status(ra.hazard_id)
     db.session.commit()
     flash(f'✓ Risk Assessment {ra.control_number} closed successfully.', 'success')
     return redirect(url_for('ra_detail', ra_id=ra_id))

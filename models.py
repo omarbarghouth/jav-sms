@@ -3206,3 +3206,20 @@ class SpAudience(db.Model):
     department_name = db.Column(db.String(120))
     role            = db.Column(db.String(120))
     __table_args__ = (db.UniqueConstraint('publication_id', 'user_id', name='uq_sp_audience'),)
+
+
+class ReportReview(db.Model):
+    """Safety's decisions on a safety report, one row per decision (audit history, never edited).
+
+    report_ref points at hazard_reports.id. It is deliberately not a foreign key: the history
+    must survive, and must not block, the existing report delete function.
+    """
+    __tablename__ = 'report_reviews'
+    id          = db.Column(db.Integer, primary_key=True)
+    report_ref  = db.Column(db.String(30), nullable=False, index=True)
+    hazard_id   = db.Column(db.String(30), index=True)
+    decision    = db.Column(db.String(20), nullable=False)   # accepted / rejected / closed
+    ra_required = db.Column(db.Boolean)
+    reason      = db.Column(db.Text)
+    decided_by  = db.Column(db.String(100))
+    decided_at  = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
