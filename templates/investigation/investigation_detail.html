@@ -70,9 +70,9 @@
   <div style="display:flex;gap:7px">
     <a href="/investigations/{{ inv.id }}/print" target="_blank"
        class="btn btn-sm" style="background:rgba(21,128,61,.15);color:var(--grn);border:1px solid rgba(21,128,61,.4)">Print</a>
-    <a href="/pdf/investigation/{{ inv.id }}" target="_blank"
+    <a href="/pdf/investigation/{{ inv.id }}?view=1" target="_blank"
        class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">PDF Report</a>
-    <a href="/investigations/{{ inv.id }}/edit" class="btn btn-outline btn-sm">Edit</a>
+    {% if inv.status != 'Cancelled' %}<a href="/investigations/{{ inv.id }}/edit" class="btn btn-outline btn-sm">Edit</a>{% endif %}
   </div>
 </div>
 
@@ -108,7 +108,7 @@
     </div>
     {% endfor %}
   </div>
-  {% if inv.status != 'Closed' %}
+  {% if inv.status not in ('Closed','Cancelled') and current_idx + 2 < stages|length %}
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
     <form method="POST" action="/investigations/{{ inv.id }}/advance"
           style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -342,15 +342,34 @@
       </a>
       {% endfor %}
     </div>
-    {% else %}
-    <div class="card" style="text-align:center;padding:20px;border:1px dashed var(--border)">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">No corrective actions linked</div>
-      <a href="/actions/new?source=Investigation&ref={{ inv.id }}" class="btn btn-outline btn-sm">+ Create Action</a>
-    </div>
+    {% endif %}
+
+    {% if inv.status not in ('Closed','Cancelled') and inv_safety() %}
+    <form method="POST" action="/investigations/{{ inv.id }}/assign-action" class="card">
+      <div class="card-title">Assign corrective action</div>
+      <div class="fg"><label for="ia-text">Action required *</label>
+        <textarea id="ia-text" name="description" rows="3" required></textarea></div>
+      <div class="fg"><label for="ia-user">Assign to *</label>
+        <select id="ia-user" name="assign_user_id" required>
+          <option value="">— Select a person —</option>
+          {% for u in assignable_users %}<option value="{{ u.id }}">{{ u.full_name or u.username }}{% if u.department %} · {{ u.department.name }}{% endif %}</option>{% endfor %}
+        </select></div>
+      <div class="fg"><label for="ia-due">Due date *</label><input id="ia-due" type="date" name="due_date" required></div>
+      <div class="fg"><label for="ia-priority">Priority</label>
+        <select id="ia-priority" name="priority"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+      <button type="submit" class="btn btn-nav" style="width:100%">Assign action</button>
+    </form>
     {% endif %}
 
     <!-- Close investigation / closure status -->
-    {% if inv.status != 'Closed' %}
+    {% if inv.status == 'Cancelled' %}
+    {% set c = inv_cancellation(inv) %}
+    <div class="card" style="border:1px solid var(--border2)">
+      <div style="font-size:12px;font-weight:700;color:var(--red)">Investigation Cancelled</div>
+      <div style="font-size:12px;color:var(--muted)">{% if c %}{{ c.cancelled_at.strftime('%Y-%m-%d') }} · {{ c.cancelled_by }}<br>{{ c.cancel_reason }}{% endif %}</div>
+    </div>
+    {% elif inv.status != 'Closed' %}
+    {% if inv_safety() %}
     <div class="card" style="border:1px solid var(--border2)">
       <div style="font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--muted);margin-bottom:10px">Investigation Closure</div>
       <form method="POST" action="/investigations/{{ inv.id }}/close">
@@ -363,6 +382,15 @@
                 onclick="return confirm('Close this investigation? This action is permanent.')">Close Investigation</button>
       </form>
     </div>
+    <div class="card">
+      <form method="POST" action="/investigations/{{ inv.id }}/cancel">
+        <div class="fg"><label for="ic-reason">Cancel investigation (reason required)</label>
+          <textarea id="ic-reason" name="reason" rows="2" required minlength="5"></textarea></div>
+        <button type="submit" class="btn btn-outline btn-sm" style="width:100%"
+                onclick="return confirm('Cancel this investigation? Its records are kept.')">Cancel investigation</button>
+      </form>
+    </div>
+    {% endif %}
     {% else %}
     <div class="card" style="background:var(--green-bg);border:1px solid var(--green-border)">
       <div style="display:flex;align-items:center;gap:8px">

@@ -13,7 +13,7 @@
   <div style="display:flex;gap:7px">
     <a href="/moc" class="btn btn-outline btn-sm">MOC Register</a>
     <a href="/investigations/export-excel" class="btn btn-sm" style="background:var(--fill-grn);color:#fff">⬇ Export Excel</a>
-    <a href="/investigations/new" class="btn btn-gold btn-sm">+ New Investigation</a>
+    {% if inv_safety() %}<a href="/investigations/new" class="btn btn-gold btn-sm">+ New Investigation</a>{% endif %}
   </div>
 </div>
 
@@ -55,7 +55,7 @@
   <input type="text" name="q" value="{{ q_f|default('') }}" placeholder="Search title, investigator, ID…" style="flex:1;min-width:140px"/>
   <select name="status" onchange="this.form.submit()">
     <option value="">All Statuses</option>
-    {% for s in ['Open','In Progress','Closed'] %}
+    {% for s in ['Open','In Progress','Closed','Cancelled'] %}
     <option {% if stat_f|default('')==s %}selected{% endif %}>{{ s }}</option>
     {% endfor %}
   </select>
@@ -142,6 +142,7 @@
         </td>
         <td>
           {% if inv.status=='Closed' %}<span class="badge b-green" style="font-size:12px">Closed</span>
+          {% elif inv.status=='Cancelled' %}<span class="badge b-red" style="font-size:12px">Cancelled</span>
           {% elif inv.status=='In Progress' %}<span class="badge b-blue" style="font-size:12px">In Progress</span>
           {% else %}<span class="badge b-yellow" style="font-size:12px">Open</span>{% endif %}
         </td>
@@ -149,10 +150,10 @@
           <a href="/investigations/{{ inv.id }}" class="btn btn-nav btn-sm">Open →</a>
           <a href="/pdf/investigation/{{ inv.id }}" target="_blank"
              class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)" title="ICAO PDF">PDF</a>
-          <form method="POST" action="/delete/investigation/{{ inv.id }}" style="display:inline"
+          {% if inv_safety() %}<form method="POST" action="/delete/investigation/{{ inv.id }}" style="display:inline"
                 onsubmit="return confirm('Delete Investigation {{ inv.id }}?')">
             <button type="submit" class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)">🗑</button>
-          </form>
+          </form>{% endif %}
         </td>
       </tr>
       {% endfor %}
@@ -169,7 +170,7 @@
   {% if q_f|default('') or stat_f|default('') or cls_f|default('') %}
   <a href="/investigations" class="btn btn-outline btn-sm">Clear filters</a>
   {% else %}
-  <a href="/investigations/new" class="btn btn-nav btn-sm">+ Start Investigation</a>
+  {% if inv_safety() %}<a href="/investigations/new" class="btn btn-nav btn-sm">+ Start Investigation</a>{% endif %}
   {% endif %}
 </div>
 {% endif %}

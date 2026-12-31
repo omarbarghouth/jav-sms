@@ -23,7 +23,7 @@
     <a href="/actions/{{ a.id }}/report" target="_blank" class="btn btn-sm" style="background:var(--fill-grn);color:#fff">Print</a>
     <a href="/pdf/action/{{ a.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--navy3);color:var(--cy);border:1px solid var(--cy)">PDF report</a>
     <a href="/pdf/integrated/action/{{ a.id }}?view=1" target="_blank" class="btn btn-sm" style="background:var(--solid);color:#fff" title="Report, assessment, actions, evidence, reviews and closure in one PDF">Full record PDF</a>
-    {% if a.status == 'Closed' %}
+    {% if a.status == 'Closed' and may_decide(a) %}
     <form method="POST" action="/actions/{{ a.id }}/update" onsubmit="return confirm('Reopen this action?')" style="display:inline">
       <input type="hidden" name="status" value="Open"/>
       <input type="hidden" name="return_url" value="/actions/{{ a.id }}"/>
@@ -377,7 +377,7 @@
 <div style="margin-top:16px">
 
   <!-- Corrective action: the person doing the work; Safety may record it for them -->
-  {% set reviewer = may('actions.verify') %}
+  {% set reviewer = may_decide(a) %}
   {% set mine = a.sag_member in (session.get('admin_user'), session.get('admin_name')) or
                 a.owner in (session.get('admin_user'), session.get('admin_name')) %}
   {% if a.status in ('Open','Assigned','In Progress','Returned','Overdue') and (reviewer or mine) %}
@@ -432,7 +432,7 @@
   {% endif %}
 
   <!-- Waiting notice for non-admin users -->
-  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and not may('actions.verify') %}
+  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and not may_decide(a) %}
   <div class="card" style="border:2px solid var(--amber);background:var(--amber-bg);text-align:center;padding:20px">
     <div style="font-size:22px;margin-bottom:8px">⏳</div>
     <div style="font-size:13px;font-weight:700;color:var(--amber)">Under Safety Department Review</div>
@@ -441,7 +441,7 @@
   {% endif %}
 
   <!-- Safety review form — ADMIN / SAFETY MANAGER ONLY -->
-  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and may('actions.verify') %}
+  {% if a.status in ('Mitigation Implemented','Under Safety Review','Effectiveness Verification') and may_decide(a) %}
   <div class="card" style="border:2px solid var(--amb)">
     <div class="card-title" style="color:var(--amb)">Verify this action</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
