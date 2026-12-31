@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Safety Reports{% endblock %}
+{% block content %}
+<style>
+.rr-tabs,.rr-views,.rr-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.rr-tab,.rr-view,.rr-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);background:var(--pn);color:var(--muted);
+  border-radius:2px;padding:6px 10px;font-size:12px;text-decoration:none;min-height:30px}
+.rr-tab.on,.rr-view.on{border-color:var(--cy);color:var(--ink);font-weight:700}
+.rr-view b{font-family:'B612 Mono',monospace;color:var(--ink)}
+.rr-filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end}
+.rr-filters label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.rr-filters input,.rr-filters select{width:100%}
+.rr-wide{grid-column:span 2}
+.rr-count{font-size:12px;color:var(--muted);margin:0 0 8px}
+.rr-table{width:100%;border-collapse:collapse;font-size:12px}
+.rr-table th,.rr-table td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--ln)}
+.rr-table th{font-weight:700;color:var(--muted);white-space:nowrap}
+.rr-table th a{color:inherit;text-decoration:none}
+.rr-id{font-family:'B612 Mono',monospace;font-weight:700;white-space:nowrap}
+.rr-sub{display:block;font-size:12px;color:var(--muted);font-family:inherit;font-weight:400}
+.rr-title{min-width:190px;font-weight:700;color:var(--ink)}
+.rr-nowrap{white-space:nowrap}
+.rr-late{color:var(--red);font-weight:700}
+.rr-actions{display:flex;gap:4px;white-space:nowrap}
+.rr-pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:12px}
+@media (max-width:860px){
+  .rr-wide{grid-column:1/-1}
+  .rr-table thead{display:none}
+  .rr-table,.rr-table tbody,.rr-table tr,.rr-table td{display:block;width:100%}
+  .rr-table tr{border-bottom:2px solid var(--ln);padding:8px 0}
+  .rr-table td{display:flex;gap:10px;border:0;padding:3px 12px}
+  .rr-table td::before{content:attr(data-label);flex:0 0 96px;color:var(--muted)}
+  .rr-title{min-width:0}
+}
+</style>
+
+<div class="page-header" style="margin-bottom:14px">
+  <div>
+    <div class="page-title">Safety Reports Register</div>
+    <div class="page-sub">Hazard, ASR, Voluntary and Confidential reports</div>
+  </div>
+  <div style="display:flex;gap:7px;flex-wrap:wrap">
+    <a href="/hazard-report" class="btn btn-nav">+ Hazard</a>
+    <a href="/asr" class="btn btn-outline">+ ASR</a>
+    <a href="/portal/voluntary" target="_blank" class="btn btn-outline">+ Voluntary</a>
+    <a href="/portal/confidential" target="_blank" class="btn btn-outline">+ Confidential</a>
+  </div>
+</div>
+
+<nav class="rr-tabs" aria-label="Report sections">
+  <a class="rr-tab" href="/admin/safety-reports?tab=dashboard">Dashboard</a>
+  {% for key, label in [('all','All Reports'),('hazard','Hazard'),('asr','ASR'),('voluntary','Voluntary'),('confidential','Confidential')] %}
+  <a class="rr-tab {{ 'on' if tab == key }}" href="/admin/safety-reports?tab={{ key }}">{{ label }} ({{ tab_counts[key] }})</a>
+  {% endfor %}
+</nav>
+
+<nav class="rr-views" aria-label="Quick views">
+  {% for key, label in views %}
+  <a class="rr-view {{ 'on' if view == key }}" href="{{ url(view=key, page='') }}">{{ label }} <b>{{ view_counts[key] }}</b></a>
+  {% endfor %}
+</nav>
+
+<form method="GET" action="/admin/safety-reports" class="card">
+  <input type="hidden" name="tab" value="all">
+  {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+  <div class="rr-filters">
+    <div class="rr-wide">
+      <label for="rr-q">Search ID, title, reporter or location</label>
+      <input id="rr-q" type="search" name="q" value="{{ f.q }}">
+    </div>
+    {% macro pick(name, label, options) %}
+    <div>
+      <label for="rr-{{ name }}">{{ label }}</label>
+      <select id="rr-{{ name }}" name="{{ name }}">
+        <option value="">All</option>
+        {% for value, text in options %}<option value="{{ value }}" {{ 'selected' if f[name] == value|string }}>{{ text }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endmacro %}
+    {% set type_options = [] %}{% for t in types %}{% set _ = type_options.append((t, t)) %}{% endfor %}
+    {% set dept_options = [] %}{% for d in departments %}{% set _ = dept_options.append((d.id|string, d.name)) %}{% endfor %}
+    {% set status_options = [] %}{% for s in statuses %}{% set _ = status_options.append((s, s)) %}{% endfor %}
+    {% set sev_options = [] %}{% for s in severities %}{% set _ = sev_options.append((s, s)) %}{% endfor %}
+    {% set who_options = [] %}{% for s in assignees %}{% set _ = who_options.append((s, s)) %}{% endfor %}
+    {% set ra_pairs = [] %}{% for s in ra_options %}{% set _ = ra_pairs.append((s, s)) %}{% endfor %}
+    {{ pick('type', 'Report type', type_options) }}
+    {{ pick('dept', 'Department', dept_options) }}
+    {{ pick('status', 'Status', status_options) }}
+    {{ pick('severity', 'Severity (reporter’s estimate)', sev_options) }}
+    {{ pick('assignee', 'Assigned to', who_options) }}
+    {{ pick('ra', 'Risk assessment', ra_pairs) }}
+    {{ pick('assigned', 'Assignment', [('yes','Assigned'),('no','Unassigned')]) }}
+    {{ pick('overdue', 'Overdue actions', [('yes','Overdue'),('no','Not overdue')]) }}
+    <div><label for="rr-from">Submitted from</label><input id="rr-from" type="date" name="date_from" value="{{ f.date_from }}"></div>
+    <div><label for="rr-to">Submitted to</label><input id="rr-to" type="date" name="date_to" value="{{ f.date_to }}"></div>
+    <div>
+      <label for="rr-sort">Sort by</label>
+      <select id="rr-sort" name="sort">{% for key, text in sorts.items() %}<option value="{{ key }}" {{ 'selected' if sort == key }}>{{ text }}</option>{% endfor %}</select>
+    </div>
+    <div>
+      <label for="rr-dir">Order</label>
+      <select id="rr-dir" name="dir">
+        <option value="desc" {{ 'selected' if direction == 'desc' }}>Descending (newest, Z to A)</option>
+        <option value="asc" {{ 'selected' if direction == 'asc' }}>Ascending (oldest, A to Z)</option>
+      </select>
+    </div>
+    <div><button type="submit" class="btn btn-nav" style="width:100%">Apply filters</button></div>
+  </div>
+</form>
+
+{% if chips or view %}
+<div class="rr-chips" aria-label="Active filters">
+  {% if view %}<a class="rr-chip" href="{{ url(view='', page='') }}" title="Remove">View: {{ dict(views)[view] }} ✕</a>{% endif %}
+  {% for label, value, remove in chips %}<a class="rr-chip" href="{{ remove }}" title="Remove">{{ label }}: {{ value }} ✕</a>{% endfor %}
+  <a class="btn btn-outline btn-sm" href="/admin/safety-reports?tab=all">Clear All Filters</a>
+</div>
+{% endif %}
+
+<p class="rr-count">{% if found %}Showing {{ first }}–{{ last }} of {{ found }} report{{ 's' if found != 1 }}{% else %}0 reports{% endif %}{% if found != total %} (out of {{ total }}){% endif %}</p>
+
+{% if rows %}
+<div class="card" style="padding:0">
+  <div class="tbl-wrap">
+    <table class="rr-table">
+      <thead><tr>
+        {% for key, label in [('id','Report ID'),('type','Report Type'),('title','Report Title'),('department','Department'),('reporter','Reporter'),('location','Location'),('submitted','Submitted Date'),('assigned','Assigned To'),('status','Status')] %}
+        <th aria-sort="{{ ('ascending' if direction == 'asc' else 'descending') if sort == key else 'none' }}">
+          <a href="{{ url(sort=key, dir='desc' if sort == key and direction == 'asc' else 'asc', page='') }}">{{ label }}{% if sort == key %} {{ '▲' if direction == 'asc' else '▼' }}{% endif %}</a>
+        </th>
+        {% endfor %}
+        <th>Action</th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="rr-id" data-label="Report ID"><span>{{ r.id }}{% if r.ref %}<span class="rr-sub">{{ r.ref }}</span>{% endif %}</span></td>
+        <td data-label="Type">{{ r.type }}</td>
+        <td class="rr-title" data-label="Title">{{ r.title }}</td>
+        <td data-label="Department">{{ r.department or '—' }}</td>
+        <td data-label="Reporter">{% if r.protected %}<span style="color:var(--muted);font-style:italic">Protected</span>{% else %}{{ r.reporter }}{% endif %}</td>
+        <td data-label="Location">{{ r.location or '—' }}</td>
+        <td class="rr-nowrap" data-label="Submitted">{{ r.submitted or '—' }}</td>
+        <td data-label="Assigned to"><span>{% if r.assignees %}{{ r.assignees[0] }}{% if r.assignees|length > 1 %} <span title="{{ r.assigned }}">+{{ r.assignees|length - 1 }}</span>{% endif %}{% else %}<span style="color:var(--muted)">Unassigned</span>{% endif %}{% if r.overdue %}<span class="rr-sub rr-late">Overdue</span>{% endif %}</span></td>
+        <td data-label="Status"><span class="badge {{ r.badge }}">{{ r.status_label }}</span></td>
+        <td data-label="Action">
+          <div class="rr-actions">
+            {% if r.url %}<a href="{{ r.url }}" class="btn btn-sm btn-outline">View</a>
+            {% elif may('reports.manage') %}<form method="POST" action="/admin/reports/{{ r.type|lower }}/{{ r.original.id }}/review"><button type="submit" class="btn btn-sm btn-outline">Review</button></form>{% endif %}
+            {% if may('reports.delete') %}
+            <form method="POST" action="{{ r.delete_url }}" data-id="{{ r.id }}" onsubmit="return confirm('Permanently delete ' + this.dataset.id + ' and its linked records? This cannot be undone.')">
+              <input type="hidden" name="return_url" value="/admin/safety-reports?tab=all">
+              <button type="submit" class="btn btn-sm" title="Delete report" aria-label="Delete {{ r.id }}" style="color:var(--red);border:1px solid var(--red)">🗑</button>
+            </form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if pages > 1 %}
+<div class="rr-pager">
+  {% if number > 1 %}<a class="btn btn-sm btn-outline" href="{{ url(page=number - 1) }}">‹ Previous</a>{% endif %}
+  <span>Page {{ number }} of {{ pages }}</span>
+  {% if number < pages %}<a class="btn btn-sm btn-outline" href="{{ url(page=number + 1) }}">Next ›</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="card" style="text-align:center;padding:40px">
+  <div style="font-weight:700;margin-bottom:6px">{{ 'No reports match your filters' if total else 'No reports yet' }}</div>
+  {% if total %}<a class="btn btn-outline" href="/admin/safety-reports?tab=all">Clear All Filters</a>
+  {% else %}<a class="btn btn-nav" href="/hazard-report">Submit the first report</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

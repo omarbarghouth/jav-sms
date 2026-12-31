@@ -15,9 +15,6 @@
 .sev-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
 .sev-row:last-child{border-bottom:none}
 .dept-row{display:flex;align-items:center;gap:8px;padding:5px 0}
-.recent-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
-.recent-row:last-child{border-bottom:none}
-.type-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 </style>
 
 {% set all_total = haz_reports|length + asr_reports|length + vol_reports|length + con_reports|length %}
@@ -229,8 +226,8 @@
 
 </div>
 
-{# ── BOTTOM ROW: Departments + Recent Reports ── #}
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+{# ── BOTTOM ROW: Departments ── #}
+<div style="display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px">
 
   {# Department Breakdown #}
   <div class="sr-chart-card">
@@ -251,35 +248,6 @@
     {% endfor %}
     {% else %}
     <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">No department data available yet.</div>
-    {% endif %}
-  </div>
-
-  {# Recent Reports #}
-  <div class="sr-chart-card" style="padding:14px 16px">
-    <div class="sr-chart-title">
-      <span>Recent Reports</span>
-      <a href="?tab=all" style="font-size:12px;color:var(--ink);text-decoration:none;font-weight:700">View All →</a>
-    </div>
-    {% if recent_reports %}
-    {% for r in recent_reports %}
-    {% set type_colors = {'Hazard':'var(--red)','ASR':'var(--cy)','Voluntary':'var(--grn)','Confidential':'var(--vio)'} %}
-    <div class="recent-row">
-      <div class="type-dot" style="background:{{ type_colors.get(r.type,'var(--muted)') }}"></div>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:1px">
-          <span style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:{{ type_colors.get(r.type,'var(--muted)') }}">{{ r.type }}</span>
-          <span style="font-family:'B612 Mono',monospace;font-size:12px;color:var(--muted)">{{ r.id }}</span>
-        </div>
-        <div style="font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.desc or '(No description)' }}</div>
-      </div>
-      <div style="text-align:right;flex-shrink:0">
-        <div style="font-size:12px;color:var(--muted);white-space:nowrap">{{ r.date }}</div>
-        <div style="font-size:12px;font-weight:700;color:var(--muted)">{{ r.dept }}</div>
-      </div>
-    </div>
-    {% endfor %}
-    {% else %}
-    <div style="text-align:center;padding:24px;color:var(--muted);font-size:12px">No reports yet.</div>
     {% endif %}
   </div>
 
@@ -309,218 +277,6 @@
   </div>
   {% endfor %}
 </div>
-
-{# ════════════════════════════════════════════════════════════════════════
-   DATA TABS (All / Hazard / ASR / Voluntary / Confidential)
-   ════════════════════════════════════════════════════════════════════════ #}
-{% else %}
-
-{# ── FILTER BAR ── #}
-<div class="card" style="padding:14px 18px;margin-bottom:16px">
-  <form method="GET" action="/admin/safety-reports" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
-    <input type="hidden" name="tab" value="{{ tab }}"/>
-    <div style="flex:2;min-width:160px">
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">Search</label>
-      <input type="text" name="q" value="{{ f_q }}" placeholder="Reporter, captain, description, ref…"/>
-    </div>
-    <div style="flex:1;min-width:130px">
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">Department</label>
-      <select name="dept">
-        <option value="">All Departments</option>
-        {% for d in all_departments %}<option value="{{ d.id }}" {% if f_dept|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div style="flex:1;min-width:110px">
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">Status</label>
-      <select name="status">
-        <option value="">All Statuses</option>
-        {% for s in ['Submitted','Under Review','Actioned','Closed','Safety Closure'] %}<option {% if f_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select>
-    </div>
-    {% if tab in ('all','hazard') %}
-    <div style="flex:1;min-width:110px">
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">Severity</label>
-      <select name="severity">
-        <option value="">All Severities</option>
-        {% for s in ['Critical','High','Medium','Low'] %}<option {% if f_sev == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-      </select>
-    </div>
-    {% endif %}
-    <div>
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">From</label>
-      <input type="date" name="date_from" value="{{ f_from }}" style="width:130px"/>
-    </div>
-    <div>
-      <label style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--muted);display:block;margin-bottom:4px">To</label>
-      <input type="date" name="date_to" value="{{ f_to }}" style="width:130px"/>
-    </div>
-    <div style="display:flex;gap:6px">
-      <button type="submit" class="btn btn-nav" style="height:36px">Filter</button>
-      <a href="/admin/safety-reports?tab={{ tab }}" class="btn btn-outline" style="height:36px;display:flex;align-items:center">Clear</a>
-    </div>
-  </form>
-</div>
-
-{# ── HAZARD TABLE ── #}
-{% if tab in ('all','hazard') %}
-{% if tab == 'all' and haz_reports %}<div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--red);margin-bottom:6px">⚠ Hazard Reports ({{ haz_reports|length }})</div>{% endif %}
-{% if haz_reports %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
-  <table style="width:100%;border-collapse:collapse;font-size:12px">
-    <thead><tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
-      {% for h in ['ID','Department','Reporter','Location','Date','Severity','Status',''] %}
-      <th style="padding:8px 12px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
-      {% endfor %}
-    </tr></thead>
-    <tbody>
-    {% for r in haz_reports %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 12px;font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--ink)">{{ r.id }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.reporter or 'Anonymous' }}</td>
-      <td style="padding:8px 12px;font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:8px 12px">{% if r.reporter_severity %}<span class="ops-chip ops-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"><span class="ops-dot ops-dot-{% if r.reporter_severity=='Critical' or r.reporter_severity=='High' %}red{% elif r.reporter_severity=='Medium' %}amber{% else %}green{% endif %}"></span>{{ r.reporter_severity }}</span>{% else %}—{% endif %}</td>
-      <td style="padding:8px 12px">{% if r.status in ('Closed','Safety Closure') %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>{{ r.status }}</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Under Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px;white-space:nowrap"><a href="/hazard-reports/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
-        {% if may('reports.delete') %}
-        <form method="POST" action="/delete/hazard-report/{{ r.id }}" style="display:inline" onsubmit="return confirm('Permanently delete {{ r.id }} and its linked hazard, actions and risk records? This cannot be undone.')">
-          <input type="hidden" name="return_url" value="/admin/safety-reports"/>
-          <button type="submit" class="btn btn-sm" title="Delete report" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% elif tab == 'hazard' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">⚠</div><div style="font-size:13px">No hazard reports match your filters.</div><a href="?tab=hazard" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
-{% endif %}
-
-{# ── ASR TABLE ── #}
-{% if tab in ('all','asr') %}
-{% if tab == 'all' and asr_reports %}<div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--cy);margin-bottom:6px">✈ ASR Reports ({{ asr_reports|length }})</div>{% endif %}
-{% if asr_reports %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
-  <table style="width:100%;border-collapse:collapse;font-size:12px">
-    <thead><tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
-      {% for h in ['ID','Captain','Co-Pilot','Staff No.','Flight','Route','Phase','Date','Severity',''] %}
-      <th style="padding:8px 12px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
-      {% endfor %}
-    </tr></thead>
-    <tbody>
-    {% for r in asr_reports %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 12px;font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--cy)">{{ r.id }}</td>
-      <td style="padding:8px 12px;font-size:12px;font-weight:600">{{ r.captain or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.copilot or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;font-family:'B612 Mono',monospace">{{ r.captain_staff_no or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;font-family:'B612 Mono',monospace;font-weight:700">{{ r.flight_no or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;white-space:nowrap">{{ r.route_from or '?' }} → {{ r.route_to or '?' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.flight_phase or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:8px 12px">{% set sv = r.severity|int(0) if r.severity else 0 %}{% if sv >= 4 %}<span class="ops-chip ops-red"><span class="ops-dot ops-dot-red"></span>High</span>{% elif sv >= 3 %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Medium</span>{% elif sv > 0 %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Low</span>{% else %}—{% endif %}</td>
-      <td style="padding:8px 12px;white-space:nowrap"><a href="/asr/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
-        {% if may('reports.delete') %}
-        <form method="POST" action="/delete/asr/{{ r.id }}" style="display:inline" onsubmit="return confirm('Permanently delete {{ r.id }} and its linked hazard, actions and risk records? This cannot be undone.')">
-          <button type="submit" class="btn btn-sm" title="Delete report" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% elif tab == 'asr' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">✈</div><div style="font-size:13px">No ASR reports match your filters.</div><a href="?tab=asr" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
-{% endif %}
-
-{# ── VOLUNTARY TABLE ── #}
-{% if tab in ('all','voluntary') %}
-{% if tab == 'all' and vol_reports %}<div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--grn);margin-bottom:6px">Voluntary Reports ({{ vol_reports|length }})</div>{% endif %}
-{% if vol_reports %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
-  <table style="width:100%;border-collapse:collapse;font-size:12px">
-    <thead><tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
-      {% for h in ['Ref','Reporter','Position','Department','Type','Location','Date','Status',''] %}
-      <th style="padding:8px 12px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
-      {% endfor %}
-    </tr></thead>
-    <tbody>
-    {% for r in vol_reports %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 12px;font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--grn)">{{ r.ref_number or r.id }}</td>
-      <td style="padding:8px 12px;font-size:12px;font-weight:600">{{ r.reporter_name or 'Anonymous' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.position or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.report_type or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px;white-space:nowrap"><a href="/admin/reports/voluntary/{{ r.id }}/review" class="btn btn-sm btn-outline">Review</a>
-        {% if may('reports.delete') %}
-        <form method="POST" action="/admin/reports/voluntary/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('Permanently delete this voluntary report? This cannot be undone.')">
-          <button type="submit" class="btn btn-sm" title="Delete report" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% elif tab == 'voluntary' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">📝</div><div style="font-size:13px">No voluntary reports match your filters.</div><a href="?tab=voluntary" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
-{% endif %}
-
-{# ── CONFIDENTIAL TABLE ── #}
-{% if tab in ('all','confidential') %}
-{% if tab == 'all' and con_reports %}<div style="font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:var(--vio);margin-bottom:6px">Confidential Reports ({{ con_reports|length }})</div>{% endif %}
-{% if con_reports %}
-<div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
-  <div style="background:linear-gradient(90deg,var(--fill-vio),var(--fill-vio));padding:7px 14px;display:flex;align-items:center;gap:8px">
-    <span style="font-size:12px">🔒</span>
-    <span style="font-size:12px;color:rgba(255,255,255,.85);font-weight:700">Confidential — reporter identity is protected. All access is policy-logged.</span>
-  </div>
-  <table style="width:100%;border-collapse:collapse;font-size:12px">
-    <thead><tr style="background:var(--navy);border-bottom:2px solid var(--cy)">
-      {% for h in ['Ref','Position','Department','Type','Location','Date','Status',''] %}
-      <th style="padding:8px 12px;text-align:left;font-size:12px;font-weight:800;text-transform:none;letter-spacing:0;color:rgba(255,255,255,.65);white-space:nowrap">{{ h }}</th>
-      {% endfor %}
-    </tr></thead>
-    <tbody>
-    {% for r in con_reports %}
-    <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 12px;font-family:'B612 Mono',monospace;font-size:12px;font-weight:700;color:var(--vio)">{{ r.ref_number or r.id }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.position or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.department.name if r.department else '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px">{{ r.report_type or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.location or '—' }}</td>
-      <td style="padding:8px 12px;font-size:12px;white-space:nowrap">{{ r.date or '—' }}</td>
-      <td style="padding:8px 12px">{% if r.status=='Closed' %}<span class="ops-chip ops-green"><span class="ops-dot ops-dot-green"></span>Closed</span>{% elif r.status=='Under Review' %}<span class="ops-chip ops-amber"><span class="ops-dot ops-dot-amber"></span>Review</span>{% else %}<span class="ops-chip ops-blue"><span class="ops-dot ops-dot-blue"></span>{{ r.status or 'Submitted' }}</span>{% endif %}</td>
-      <td style="padding:8px 12px;white-space:nowrap"><a href="/confidential/{{ r.id }}" class="btn btn-sm btn-outline">View</a>
-        {% if may('reports.delete') %}
-        <form method="POST" action="/admin/reports/confidential/{{ r.id }}/delete" style="display:inline" onsubmit="return confirm('Permanently delete this confidential report? This cannot be undone.')">
-          <button type="submit" class="btn btn-sm" title="Delete report" style="background:var(--bred);color:var(--red);border:1px solid var(--red)">🗑</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% elif tab == 'confidential' %}<div style="text-align:center;padding:48px;color:var(--muted)"><div style="font-size:32px;margin-bottom:8px">🔒</div><div style="font-size:13px">No confidential reports match your filters.</div><a href="?tab=confidential" class="btn btn-outline" style="margin-top:12px">Clear Filters</a></div>{% endif %}
-{% endif %}
-
-{# All-tab empty state #}
-{% if tab == 'all' and all_total == 0 %}
-<div style="text-align:center;padding:60px;color:var(--muted)">
-  <div style="font-size:40px;margin-bottom:12px">📋</div>
-  <div style="font-size:14px;font-weight:600">No reports match your current filters.</div>
-  <a href="/admin/safety-reports?tab=all" class="btn btn-outline" style="margin-top:14px">Clear All Filters</a>
-</div>
-{% endif %}
 
 {% endif %}{# end data tabs #}
 {% endblock %}
