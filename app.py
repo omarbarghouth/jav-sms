@@ -4894,6 +4894,8 @@ ra_assignment.init_app(app, require_login)
 ra_responsibilities.init_app(app, require_login)
 import ra_review
 ra_review.init_app(app, require_login)
+import safety_authority
+safety_authority.init_app(app)
 
 
 def _register_original(rec):
