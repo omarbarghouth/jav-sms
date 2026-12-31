@@ -7,6 +7,7 @@ from reportlab.platypus import Flowable, PageBreak, Paragraph, Spacer
 
 import ra_assignment
 import ra_responsibilities
+import report_workflow
 import risk_register
 from models import db, ActionHistory, ASRReport, Department, HazardReport, TaskEvent
 from . import evidence as ev
@@ -262,14 +263,22 @@ def safety_summary(c, items, fields_too=True):
 def report_fields(r):
     """Fields and narrative rows of a hazard report or an air safety report."""
     if isinstance(r, ASRReport):
-        grid = [('Report type', 'Air safety report'), ('Status', Status(r.status or 'Submitted', 'value')),
-                ('Captain', r.captain), ('First officer', r.first_officer), ('Flight', r.flight_number),
-                ('Date', d(r.date)), ('UTC time', r.utc_time), ('Aircraft', r.aircraft_registration),
-                ('Type', r.aircraft_type), ('From', r.from_airport), ('To', r.to_airport),
-                ('Flight phase', r.flight_phase), ('Altitude', r.altitude),
-                ('Event classification', r.event_classification), ('Severity', r.event_severity)]
-        text = [('What happened', r.brief_description), ('Action taken', r.action_taken),
-                ('Consequence', r.event_consequence), ('Safety recommendation', r.safety_recommendation)]
+        copy = report_workflow.copy_of(r)
+        status = report_workflow.label(copy.status if copy else 'Submitted')
+        route = ' to '.join(x for x in (r.route_from, r.route_to) if x)
+        grid = [('Report reference', mono(r.id)), ('Submitted', d(r.created_at, True)),
+                ('Status', Status(status, 'value')), ('Occurrence type', r.occurrence_type),
+                ('Captain', r.captain), ('Co-pilot', r.copilot), ('Flight', r.flight_no), ('Event date', d(r.date)),
+                ('UTC time', r.time_utc), ('Local time', r.time_local), ('Route', route), ('Diverted to', r.diverted_to),
+                ('Aircraft type', r.aircraft_type), ('Registration', r.registration), ('Flight phase', r.flight_phase),
+                ('Altitude (ft)', r.altitude_ft), ('Passengers', r.pax), ('Crew', r.crew), ('Runway', r.runway),
+                ('Runway state', r.runway_state), ('Squawk', r.squawk), ('Wind', r.weather_wind),
+                ('Visibility / RVR', r.weather_vis_rvr), ('Clouds', r.weather_clouds),
+                ('Temperature (C)', r.weather_temp_c), ('QNH', r.weather_qnh), ('Severity', r.severity),
+                ('Likelihood', r.likelihood), ('Risk index', Risk(r.risk_index)),
+                ('Hazard', mono(r.hazard_id) if r.hazard_id else 'None')]
+        grid = [(k, '' if v is None else v if not isinstance(v, int) else str(v)) for k, v in grid]
+        text = [('What happened', r.event_description), ('Action taken', r.action_taken)]
         return grid, text
     grid = [('Report reference', mono(r.id)), ('Submitted', d(r.created_at, True)),
             ('Status', Status(r.status or 'New', 'value')), ('Department', department(r)),
@@ -341,6 +350,25 @@ def hazard_report(rep, user):
               signoff([('Hazard owner', c.hazard.owner if c.hazard else '', ''), ('Safety review', '', 'Safety Manager'),
                        ('Accountable Executive', '', 'Accountable Executive')])]
     return build(meta, story)
+
+
+def air_safety_report(asr, user):
+    c = records.chain(report=asr)
+    items = ev.collect(actions=c.actions, assessments=c.assessments, reports=c.reports, risks=c.risks)
+    dep = department(c.hazard) if c.hazard else 'Not recorded'
+    grid, text = report_fields(asr)
+    story = [title_block('Air safety report', asr.occurrence_type or 'Air safety report'), fields(grid),
+             section(1, 'What happened')]
+    story += [narrative(k, v) for k, v in text]
+    story += [section(2, 'Safety follow-up')]
+    story += table(['Action', 'Responsible', 'Due', 'Status'],
+                   [[a.description, manager_of(a) or NOT_RECORDED, d(a.due_date) or NOT_RECORDED,
+                     Status(action_status(a))] for a in c.actions], [48, 22, 14, 16],
+                   empty='Actions are not included: no access.' if withheld(c, 'Action') else 'No action has been raised.')
+    story += evidence_table(items, 'Files', with_record=True)
+    story += [subsection('', 'Sign-off'), signoff([('Captain', asr.captain or '', ''), ('Safety review', '', 'Safety Manager'),
+                                                   ('Accountable Executive', '', 'Accountable Executive')])]
+    return build(Meta(asr.id, 'Air safety report', dep, RESTRICTED, stamp(), user), story)
 
 
 # ── Risk assessment ──────────────────────────────────────────────────────────

@@ -34,7 +34,7 @@ def _start(kind, rid):
 
 def single(kind, rid):
     rec = _start(kind, rid)
-    make = {'hazard-report': layouts.hazard_report, 'risk-assessment': layouts.assessment,
+    make = {'hazard-report': layouts.hazard_report, 'asr': layouts.air_safety_report, 'risk-assessment': layouts.assessment,
             'action': layouts.corrective_action}[kind]
     ref = getattr(rec, 'control_number', None) or rec.id
     return _send(make(rec, _user()), str(ref))
