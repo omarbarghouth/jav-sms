@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "tasks/_macros.html" as m %}
+{% import "ui/register.html" as reg %}
+{% block title %}Responsible Manager Portal{% endblock %}
+{% block content %}{% include "auditm/_style.html" %}
+<style>.mp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.mp-item{display:block;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)}
+.mp-item:last-child{border-bottom:0}.mp-num{text-align:right}</style>
+<div class="mc-ph">
+  <div><h2>Responsible Manager Portal</h2>
+    <div class="mc-muted">{{ my_departments|join(', ') }}</div></div>
+  <a class="btn btn-sm" href="/tasks">My Tasks</a>
+</div>
+
+<div class="tiles">
+  {% for key,label,_ in statuses %}
+  <a class="tile {{ 'red' if key=='overdue' and counts[key] else 'amb' if key in ('submitted','returned') and counts[key] }}"
+     href="?{{ dict(keep, status=key)|urlencode }}#items" {{ 'aria-current=page'|safe if status==key }}>
+    <span>{{ label }}</span><b>{{ counts[key] }}</b></a>{% endfor %}
+</div>
+
+<form method="GET" class="fbar" id="items" action="#items">
+  <select name="cat" aria-label="Category"><option value="">All categories</option>{% for k,l in categories %}<option value="{{ k }}" {{ 'selected' if flt.cat==k }}>{{ l }}</option>{% endfor %}</select>
+  <select name="scope" aria-label="Who">{% for k,l in scopes %}<option value="{{ k }}" {{ 'selected' if flt.scope==k }}>{{ l }}</option>{% endfor %}</select>
+  <select name="status" aria-label="Status">{% for k,l,_ in statuses %}<option value="{{ k }}" {{ 'selected' if status==k }}>{{ l }}</option>{% endfor %}</select>
+  <select name="priority" aria-label="Priority"><option value="">All priorities</option>{% for x in ['Critical','High','Medium','Low'] %}<option {{ 'selected' if flt.priority==x }}>{{ x }}</option>{% endfor %}</select>
+  <label>Due from <input type="date" name="due_from" value="{{ flt.due_from }}"/></label>
+  <label>to <input type="date" name="due_to" value="{{ flt.due_to }}"/></label>
+  <button class="btn btn-sm" type="submit">Filter</button> <a class="btn btn-sm" href="/manager-portal">Clear</a>
+</form>
+
+<div class="reg reg-panel" data-page="25">
+  {{ reg.bar([], 'Search by title or reference') }}
+  <div class="reg-scroll"><table class="reg-tb">
+    <thead><tr><th data-sort style="width:34%">Item</th><th data-sort data-col>Category</th><th data-sort data-col>Assigned to</th>
+      <th data-sort data-col>Department</th><th data-sort data-col>Due</th><th data-sort data-col>Priority</th><th data-sort data-col>Status</th></tr></thead>
+    <tbody>
+    {% set names = dict(categories) %}
+    {% for r in rows %}{% set u = users.get(r.t.assigned_to) %}
+    <tr data-href="{{ r.url }}">
+      <td class="t"><a href="{{ r.url }}">{{ r.t.title|truncate(110) }}</a><span class="ref">{{ r.t.ref }}</span></td>
+      <td>{{ names[r.cat] }}</td>
+      <td>{{ (u.full_name or u.username) if u else '—' }}{% if r.scope=='mine' %}<div class="mc-muted">You</div>{% endif %}</td>
+      <td>{{ depts.get(r.t.department_id, '—') }}</td>
+      <td data-v="{{ r.t.due_date or '9999' }}" style="white-space:nowrap">{{ r.t.due_date or '—' }}<div>{{ m.due(r.t, days_left, is_overdue) }}</div></td>
+      <td>{{ r.t.priority or '—' }}</td>
+      <td>{{ m.badge(r.t.status) }}{% if r.record_status %}<div class="mc-muted">Record: {{ r.record_status }}</div>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="reg-empty">{% if flt.cat=='safety' %}Departmental responses to safety reports are not built yet. Actions raised from reports are under Corrective actions.{% else %}Nothing in this list.{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {{ reg.foot() }}
+</div>
+
+<div class="au-card"><h3>Department overview</h3><div class="reg-scroll"><table class="reg-tb">
+  <thead><tr><th>Category</th><th class="mp-num">Open</th><th class="mp-num">Pending response</th><th class="mp-num">Submitted</th>
+    <th class="mp-num">Returned</th><th class="mp-num">Overdue</th><th class="mp-num">Awaiting verification</th><th class="mp-num">Closed</th></tr></thead>
+  <tbody>{% for o in overview %}<tr>
+    <td><a href="?cat={{ o.key }}#items">{{ o.label }}</a></td>
+    {% for s in ('open','pending','submitted','returned','overdue','verification','closed') %}<td class="mp-num">{{ o[s] }}</td>{% endfor %}
+  </tr>{% endfor %}</tbody></table></div></div>
+
+<div class="mp-grid">
+  {% for title, items in panels %}<div class="au-card"><h3>{{ title }}</h3><div class="au-body">
+    {% for r in items %}<a class="mp-item" href="{{ r.url }}"><strong>{{ r.t.title|truncate(70) }}</strong>
+      <div class="mc-muted">{{ r.t.ref }} · {{ r.t.status }}{{ ' · due ' ~ r.t.due_date if r.t.due_date }}</div></a>
+    {% else %}<div class="mc-muted">Nothing here.</div>{% endfor %}
+  </div></div>{% endfor %}
+  <div class="au-card"><h3>Notifications</h3><div class="au-body">
+    {% for n in notices %}<a class="mp-item" href="{{ n.link }}"><strong>{{ n.title }}</strong><div class="mc-muted">{{ n.body|truncate(110) }}</div></a>
+    {% else %}<div class="mc-muted">No new notifications.</div>{% endfor %}
+  </div></div>
+</div>
+
+{% endblock %}
