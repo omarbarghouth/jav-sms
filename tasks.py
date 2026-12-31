@@ -630,9 +630,7 @@ def can_oversee(t):
 
 
 def can_review(t):
-    import safety_authority
-    return (rbac.has('tasks.review') and can_oversee(t) and not is_assignee(t)   # nobody approves their own work
-            and safety_authority.may_review_task(t))
+    return rbac.has('tasks.review') and can_oversee(t) and not is_assignee(t)   # nobody approves their own work
 
 
 def can_reassign(t):

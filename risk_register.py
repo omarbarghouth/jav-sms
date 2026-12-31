@@ -9,7 +9,7 @@ import io
 import re
 from datetime import date, datetime
 
-from flask import (abort, current_app, flash, g, redirect, render_template, request, send_file, session, url_for)
+from flask import (abort, current_app, flash, redirect, render_template, request, send_file, session, url_for)
 
 import rbac
 import tasks as task_module
@@ -543,7 +543,7 @@ def init_app(app, new_id, get_tolerance, is_scoped, user_dept_id, require_login)
 
     @app.after_request
     def keep_register_in_step(response):
-        if request.method != 'POST' or response.status_code >= 400 or g.get('safety_refused'):
+        if request.method != 'POST' or response.status_code >= 400:
             return response
         try:
             ra_id = row_id = None
