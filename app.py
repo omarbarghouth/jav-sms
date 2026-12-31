@@ -316,6 +316,8 @@ import rbac_admin
 import tasks as task_module
 task_module.init_app(app, send_email)
 rbac.init_app(app)
+import investigation_module
+investigation_module.init_app(app)
 rbac_admin.init_app(app, hash_pw=lambda pw: hash_pw(pw), generate=lambda: _generate_password(),
                     email=lambda u, pw: _send_credentials_email(u, pw),
                     stash=lambda u, pw: _stash_credentials(u, pw))
@@ -1123,7 +1125,7 @@ def resolve_report_status(hazard_id=None, hr_status=None):
                 responsible = 'Safety Manager'
                 next_step   = 'Safety Manager must review evidence and approve final closure'
 
-            elif investigations and any(i.status not in ('Closed','Completed') for i in investigations):
+            elif investigations and any(i.status not in ('Closed','Completed','Cancelled') for i in investigations):
                 status      = 'Investigation Open'
                 responsible = 'Investigation Team'
                 next_step   = 'Complete root cause analysis'
@@ -6935,6 +6937,9 @@ def investigations():
     try:
         db.session.rollback()
         qry = Investigation.query
+        if not investigation_module.is_safety():     # others see the ones they investigate
+            qry = qry.filter(Investigation.id.in_(
+                [i.id for i in Investigation.query.all() if investigation_module.can_access(i)]))
         if q_f:
             qry = qry.filter(db.or_(
                 Investigation.title.ilike(f'%{q_f}%'),
@@ -7054,7 +7059,7 @@ def new_investigation():
             from_stage=None,
             to_stage='Notified',
             note='Investigation opened.',
-            performed_by=session.get('username','system'))
+            performed_by=session.get('admin_user','system'))
         db.session.add(evt)
         # Auto-create action from recommendations
         if f.get('recommendations'):
@@ -7081,7 +7086,7 @@ def new_investigation():
                 category      = inv.classification or '',
                 severity      = 'Critical' if inv.classification in ('Accident','Serious Incident') else 'High',
                 extra_text    = (inv.description or '') + ' ' + (inv.occurrence_category or ''),
-                event_date    = inv.occurrence_date or '',
+                event_date    = inv.date_of_occurrence or '',
             )
         except Exception:
             pass
@@ -7194,14 +7199,15 @@ def advance_investigation(iid):
     note = request.form.get('note', '')
     prev = inv.lifecycle_stage or 'Notified'
     nxt  = _next_lifecycle_stage(prev)
+    if inv.status == 'Closed' or nxt == 'Closed':
+        flash('Use "Close Investigation" to close it: the closure checks run there.', 'error')
+        return redirect(url_for('investigation_detail', iid=iid))
     if nxt == prev:
         flash('Investigation is already at the final stage.', 'info')
         return redirect(url_for('investigation_detail', iid=iid))
     inv.lifecycle_stage = nxt
     if nxt == 'Under Investigation':
         inv.status = 'In Progress'
-    elif nxt == 'Closed':
-        inv.status = 'Closed'
     # Notify investigation lead if set
     if inv.investigator:
         push_notify_by_name(
@@ -7257,6 +7263,10 @@ def close_investigation(iid):
     inv = Investigation.query.get_or_404(iid)
     if inv.status == 'Closed':
         flash('Investigation is already closed.', 'info')
+        return redirect(url_for('investigation_detail', iid=iid))
+    missing = investigation_module.closure_blockers(inv)
+    if missing:
+        flash('⚠ The investigation cannot be closed yet: ' + '; '.join(missing) + '.', 'error')
         return redirect(url_for('investigation_detail', iid=iid))
     prev = inv.lifecycle_stage
     final_findings = request.form.get('final_findings', '')
@@ -11026,14 +11036,10 @@ def delete_audit_finding(fid):
 @require_login
 def delete_investigation(iid):
     inv = Investigation.query.get_or_404(iid)
+    if not investigation_module.is_empty(inv):
+        flash(f'{iid} has work or history and cannot be deleted. Open it and use "Cancel investigation".', 'error')
+        return redirect('/investigations')
     try:
-        # Step 1: Clean up SAG actions linked to this investigation
-        linked_acts = Action.query.filter_by(linked_ref_id=str(iid)).all()
-        for la in linked_acts:
-            ActionHistory.query.filter_by(action_id=la.id).delete(synchronize_session=False)
-            db.session.delete(la)
-        db.session.flush()
-
         # Step 2: Delete InvestigationEvent timeline records (NOT NULL FK — CRITICAL)
         InvestigationEvent.query.filter_by(
             investigation_id=iid).delete(synchronize_session=False)
@@ -11069,7 +11075,7 @@ def delete_investigation(iid):
         _avi_purge(source_record_id=iid, linked_investigation_id=iid)
         db.session.delete(inv)
         db.session.commit()
-        flash('✓ Investigation and all linked records deleted.', 'success')
+        flash(f'✓ Empty investigation {iid} deleted.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'⚠ Could not delete: {str(e)[:120]}', 'error')
@@ -18118,7 +18124,7 @@ def moc_export_excel():
 @require_login
 def investigation_export_excel():
     invs = Investigation.query.order_by(Investigation.created_at.desc()).all()
-    return export_investigation_register(invs)
+    return export_investigation_register([i for i in invs if investigation_module.can_access(i)])
 
 @app.route('/hazards/export-excel')
 @require_login

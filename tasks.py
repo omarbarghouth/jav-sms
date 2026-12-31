@@ -235,7 +235,8 @@ class InvestigationSource(Source):
     def read(self, o):
         return dict(names=(o.investigator,), title=f'Lead investigation {o.id}: {(o.title or "")[:100]}',
                     description=o.description, due=o.target_close_date or o.final_report_due,
-                    priority='', dept=o.department_id, state=DONE if o.status == 'Closed' else None,
+                    priority='', dept=o.department_id,
+                    state=DONE if o.status == 'Closed' else CANCELLED if o.status == 'Cancelled' else None,
                     module='Investigation', record=('investigation', o.id), parent=('', ''),
                     requirements='Submit your findings. The investigation is closed separately.')
 
@@ -630,15 +631,23 @@ def can_oversee(t):
 
 
 def can_review(t):
-    return rbac.has('tasks.review') and can_oversee(t) and not is_assignee(t)   # nobody approves their own work
+    return rbac.has('tasks.review') and can_oversee(t) and not is_assignee(t) and _inv_task(t, 'review')   # nobody approves their own work
 
 
 def can_reassign(t):
-    return rbac.has('tasks.reassign') and can_oversee(t)
+    return rbac.has('tasks.reassign') and can_oversee(t) and _inv_task(t, 'reassign')
+
+
+def _inv_task(t, what):
+    import investigation_module
+    return investigation_module.task_allowed(t, what)
 
 
 def can_assign_on(kind, obj):
     if not rbac.has('tasks.assign'):
+        return False
+    import investigation_module
+    if not investigation_module.assign_allowed(kind, obj):
         return False
     if rbac.has('tasks.view_all'):
         return True
